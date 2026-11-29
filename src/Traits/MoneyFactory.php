@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace JosefTraxler\LaravelMoney\Traits;
 
+use Illuminate\Support\Facades\App;
 use JosefTraxler\LaravelMoney\Contracts;
 use JosefTraxler\LaravelMoney\Currency;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
+use JosefTraxler\LaravelMoney\Support\AmountParser;
 
 /**
  * Provides factory methods for creating Money instances.
@@ -88,6 +91,17 @@ trait MoneyFactory
             self::centsToDecimal($cents, $currency->getPrecision()),
             $currency,
         );
+    }
+
+    /**
+     * @param non-empty-string|Contracts\Currencyable $currency
+     *
+     * @throws InvalidNumberException
+     */
+    public static function fromHumanReadable(string $amount, string|Contracts\Currencyable $currency, ?string $locale = null): static
+    {
+        $currency = Currency::of($currency);
+        return new static(AmountParser::parse($amount, $currency, $locale ?? App::getLocale()), $currency);
     }
 
     /**
