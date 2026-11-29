@@ -115,10 +115,6 @@ final class Calculator
         if ($unit === 0) {
             return $cents;
         }
-        // amounts with fewer digits than the unit are rounded to zero, as in moneyphp
-        if (strlen(ltrim($cents, '-')) < $unit) {
-            return '0';
-        }
         $factor = bcpow('10', (string) $unit, 0);
         return bcmul(self::round(bcdiv($cents, $factor, $unit), $mode), $factor, 0);
     }
@@ -159,6 +155,7 @@ final class Calculator
      */
     private static function isNegative(string $number): bool
     {
-        return bccomp($number, '0', self::SCALE) < 0;
+        // compared with all decimal places of the number, which may be more than the scale
+        return bccomp($number, '0', strlen($number)) < 0;
     }
 }
