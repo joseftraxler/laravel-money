@@ -8,6 +8,7 @@ use JosefTraxler\LaravelMoney\Enums\RoundMode;
 use JosefTraxler\LaravelMoney\Enums\RoundUnit;
 use JosefTraxler\LaravelMoney\Exceptions\DivisionByZeroException;
 use JosefTraxler\LaravelMoney\Exceptions\NoRatiosException;
+use JosefTraxler\LaravelMoney\Exceptions\ZeroPartsException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroRatiosSumException;
 
 interface MoneyCalculator
@@ -46,6 +47,8 @@ interface MoneyCalculator
      *
      * @param positive-int $n
      * @return non-empty-list<Money>
+     *
+     * @throws ZeroPartsException when the number of parts is zero
      */
     public function allocateTo(int $n): array;
 

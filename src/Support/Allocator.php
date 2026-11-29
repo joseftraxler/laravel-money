@@ -6,6 +6,7 @@ namespace JosefTraxler\LaravelMoney\Support;
 
 use JosefTraxler\LaravelMoney\Exceptions\MoneyAllocationException;
 use JosefTraxler\LaravelMoney\Exceptions\NoRatiosException;
+use JosefTraxler\LaravelMoney\Exceptions\ZeroPartsException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroRatiosSumException;
 
 /**
@@ -98,11 +99,15 @@ final class Allocator
      * @param numeric-string $cents
      * @return non-empty-list<numeric-string> parts in cents
      *
-     * @throws MoneyAllocationException
+     * @throws ZeroPartsException when the number of parts is zero
+     * @throws MoneyAllocationException when the number of parts is negative
      */
     public static function allocateTo(string $cents, int $n): array
     {
-        if ($n < 1) {
+        if ($n === 0) {
+            throw ZeroPartsException::make();
+        }
+        if ($n < 0) {
             throw MoneyAllocationException::invalidNumberOfParts($n);
         }
         return self::allocate($cents, ...array_fill(0, $n, 1));

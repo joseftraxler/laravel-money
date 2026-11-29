@@ -194,9 +194,10 @@ Arithmetic operations are currency-aware and usually delegated to `moneyphp/mone
 
 `divide()` throws `DivisionByZeroException` for a zero divisor (digits beyond 14 decimal places
 are ignored, so e.g. `"0.000000000000001"` is zero too). All exceptions
-thrown when a result is undefined because of division by zero – including `NoRatiosException` and
-`ZeroRatiosSumException` from [allocation](#allocation) – implement the `ZeroDivisorException` interface,
-so a zero divisor, which is often an ordinary state of the data, can be handled without hiding other errors:
+thrown when a result is undefined because of division by zero – including `NoRatiosException`,
+`ZeroRatiosSumException` and `ZeroPartsException` from [allocation](#allocation) – implement
+the `ZeroDivisorException` interface, so a zero divisor, which is often an ordinary state of the data,
+can be handled without hiding other errors:
 
 ```php
 try {
@@ -231,11 +232,11 @@ as `-0.01, -0.02, -0.02`.
 A zero ratio gives a zero part, but at least one ratio must be positive. Decimal ratios can be
 converted to integers by scaling, e.g. `0.25, 0.75` to `25, 75`. To keep the keys of an array of ratios,
 combine the keys with the result: `array_combine(array_keys($ratios), $money->allocate(...$ratios))`.
-A negative ratio or `allocateTo()` with `n < 1` throw `MoneyAllocationException`, which extends
+A negative ratio or `allocateTo()` with a negative `n` throw `MoneyAllocationException`, which extends
 `\InvalidArgumentException`. Calling `allocate()` without any ratio (e.g. with ratios from an empty data set)
-throws its subclass `NoRatiosException` and calling it with all ratios zero throws `ZeroRatiosSumException`
-(both implement [`ZeroDivisorException`](#division-by-zero)), so both can be caught separately,
-e.g. to split the amount equally instead:
+throws its subclass `NoRatiosException`, calling it with all ratios zero throws `ZeroRatiosSumException`
+and calling `allocateTo(0)` throws `ZeroPartsException` (all implement [`ZeroDivisorException`](#division-by-zero)),
+so they can be caught separately, e.g. to split the amount equally instead:
 
 ```php
 try {

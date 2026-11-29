@@ -6,6 +6,7 @@ use JosefTraxler\LaravelMoney\Contracts\Money as MoneyContract;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyAllocationException;
 use JosefTraxler\LaravelMoney\Exceptions\NoRatiosException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroDivisorException;
+use JosefTraxler\LaravelMoney\Exceptions\ZeroPartsException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroRatiosSumException;
 use JosefTraxler\LaravelMoney\Money;
 
@@ -139,10 +140,19 @@ it('throws no ratios exception catchable as allocation exception', function () {
     expect(fn () => Money::USD('10')->allocate())->toThrow(MoneyAllocationException::class);
 });
 
-it('throws exception for invalid number of parts', function (int $n) {
+it('throws exception for zero parts', function () {
+    expect(fn () => Money::USD('10')->allocateTo(0))
+        ->toThrow(ZeroPartsException::class, 'Cannot allocate money into zero parts.');
+});
+
+it('throws zero parts exception catchable as allocation exception', function () {
+    expect(fn () => Money::USD('10')->allocateTo(0))->toThrow(MoneyAllocationException::class);
+});
+
+it('throws exception for a negative number of parts', function (int $n) {
     expect(fn () => Money::USD('10')->allocateTo($n))
-        ->toThrow(MoneyAllocationException::class, "Number of parts must be greater than zero, {$n} given.");
-})->with([0, -1]);
+        ->toThrow(MoneyAllocationException::class, "Number of parts must be zero or positive, {$n} given.");
+})->with([-1, PHP_INT_MIN]);
 
 it('throws exceptions catchable as zero divisor when there is nothing to allocate into', function (Closure $operation) {
     // toThrow() cannot check an interface, it takes a name that is not a class for a message
@@ -156,6 +166,7 @@ it('throws exceptions catchable as zero divisor when there is nothing to allocat
 })->with([
     'no ratios' => fn () => Money::USD('10')->allocate(),
     'zero ratios' => fn () => Money::USD('10')->allocate(0, 0),
+    'zero parts' => fn () => Money::USD('10')->allocateTo(0),
 ]);
 
 it('does not treat misuse of allocation as zero divisor', function (Closure $operation) {
@@ -168,7 +179,7 @@ it('does not treat misuse of allocation as zero divisor', function (Closure $ope
     $this->fail('MoneyAllocationException was not thrown.');
 })->with([
     'negative ratio' => fn () => Money::USD('10')->allocate(1, -1),
-    'zero parts' => fn () => Money::USD('10')->allocateTo(0),
+    'negative number of parts' => fn () => Money::USD('10')->allocateTo(-1),
 ]);
 
 it('throws allocation exceptions catchable as invalid argument', function () {
