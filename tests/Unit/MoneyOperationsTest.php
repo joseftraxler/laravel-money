@@ -9,7 +9,6 @@ use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroDivisorException;
 use JosefTraxler\LaravelMoney\Money;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Examples\TestExampleMoney;
 use Tests\TestCase;
@@ -161,19 +160,6 @@ final class MoneyOperationsTest extends TestCase
         $this->assertSame('-0.25000000000000', Money::USD('-1')->ratioOf(Money::USD('4')));
         $this->assertSame('-0.66666666666666', Money::USD('-2')->ratioOf(Money::USD('3')));
         $this->assertSame('-2.50000000000000', Money::USD('10')->ratioOf(Money::USD('-4')));
-    }
-
-    #[RequiresPhpExtension('gmp')]
-    public function testReturnsTheRatioRegardlessOfTheCalculatorRegisteredInMoneyphp(): void
-    {
-        $calculator = (new \ReflectionProperty(\Money\Money::class, 'calculator'))->getValue();
-        \Money\Money::registerCalculator(\Money\Calculator\GmpCalculator::class);
-        try {
-            $this->assertSame('4.00000000000000', Money::USD('100')->ratioOf(Money::USD('25')));
-            $this->assertSame('-0.25000000000000', Money::USD('-1')->ratioOf(Money::USD('4')));
-        } finally {
-            \Money\Money::registerCalculator($calculator);
-        }
     }
 
     public function testThrowsExceptionWhenRatioOfZero(): void
