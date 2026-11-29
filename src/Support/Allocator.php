@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace JosefTraxler\LaravelMoney\Support;
 
+use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyAllocationException;
 use JosefTraxler\LaravelMoney\Exceptions\NoRatiosException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroPartsException;
@@ -25,27 +26,25 @@ final class Allocator
      * with the largest fractions cut off by rounding down, on equal fractions to the first ones.
      * A single ratio gets the whole amount. A zero ratio gives a zero part, but at least one
      * ratio must be positive. Negative amounts are split symmetrically to positive ones
-     * (e.g. -5 / 3 => -2, -2, -1).
+     * (e.g. -5 / 3 => -2, -2, -1). Decimal ratios are calculated exactly with all their decimal places.
      *
      * @param numeric-string $cents
-     * @param int ...$ratios
+     * @param int|string ...$ratios integers or numbers in decimal notation
      * @return non-empty-list<numeric-string> parts in cents, in the order of the ratios
      *
      * @throws NoRatiosException when no ratios are given
      * @throws ZeroRatiosSumException when all ratios are zero
+     * @throws InvalidNumberException when a ratio is not in decimal notation
      * @throws MoneyAllocationException when a ratio is negative
      */
-    public static function allocate(string $cents, int ...$ratios): array
+    public static function allocate(string $cents, int|string ...$ratios): array
     {
         if ($ratios === []) {
             throw NoRatiosException::make();
         }
-        foreach ($ratios as $ratio) {
-            if ($ratio < 0) {
-                throw MoneyAllocationException::negativeRatio($ratio);
-            }
-        }
-        if (max($ratios) === 0) {
+        $ratios = self::integerRatios(array_values($ratios));
+        $total = self::sum(...$ratios);
+        if ($total === '0') {
             throw ZeroRatiosSumException::make();
         }
         if (count($ratios) === 1) {
@@ -54,9 +53,6 @@ final class Allocator
         if ($cents === '0') {
             return array_fill(0, count($ratios), '0');
         }
-        // sums of large ratios would overflow int, so all calculations are done in bcmath
-        $ratios = array_map(static fn (int $ratio): string => (string) $ratio, $ratios);
-        $total = self::sum(...$ratios);
 
         $negative = bccomp($cents, '0', 0) < 0;
 
@@ -107,6 +103,36 @@ final class Allocator
             throw MoneyAllocationException::invalidNumberOfParts($n);
         }
         return self::allocate($cents, ...array_fill(0, $n, 1));
+    }
+
+    /**
+     * Validates the ratios and scales them to integers with the same proportions, e.g. 1.5 and 0.25
+     * to 150 and 25. All calculations are done in bcmath, so sums of large ratios do not overflow int.
+     *
+     * @param non-empty-list<int|string> $ratios
+     * @return non-empty-list<numeric-string>
+     *
+     * @throws InvalidNumberException when a ratio is not in decimal notation
+     * @throws MoneyAllocationException when a ratio is negative
+     */
+    private static function integerRatios(array $ratios): array
+    {
+        $decimalPlaces = 0;
+        $numbers = [];
+        foreach ($ratios as $ratio) {
+            $number = (string) $ratio;
+            if (! Calculator::isDecimalNotation($number)) {
+                throw InvalidNumberException::ratio($number);
+            }
+            /** @var numeric-string $number */
+            if (str_starts_with($number, '-') && bccomp($number, '0', strlen($number)) !== 0) {
+                throw MoneyAllocationException::negativeRatio($ratio);
+            }
+            $decimalPlaces = max($decimalPlaces, strlen(explode('.', $number, 2)[1] ?? ''));
+            $numbers[] = $number;
+        }
+        $factor = bcpow('10', (string) $decimalPlaces, 0);
+        return array_map(static fn (string $number): string => bcmul($number, $factor, 0), $numbers);
     }
 
     /**
