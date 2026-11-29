@@ -69,6 +69,36 @@ trait MoneyCalculator
         );
     }
 
+    /**
+     * @throws MoneyMismatchCurrencyException
+     * @throws DivisionByZeroException
+     */
+    public function mod(Money $divisor): Money
+    {
+        $this->assertSameCurrency($divisor);
+        if ($divisor->isZero()) {
+            throw DivisionByZeroException::mod();
+        }
+        return static::fromCents(
+            self::toMoneyPhp($this)->mod(self::toMoneyPhp($divisor))->getAmount(),
+            $this->getCurrency(),
+        );
+    }
+
+    /**
+     * @throws MoneyMismatchCurrencyException
+     * @throws DivisionByZeroException
+     */
+    public function ratioOf(Money $money): string
+    {
+        $this->assertSameCurrency($money);
+        if ($money->isZero()) {
+            throw DivisionByZeroException::ratioOf();
+        }
+        // computed directly, the result of moneyphp depends on its globally registered calculator
+        return bcdiv($this->getCents(), $money->getCents(), 14);
+    }
+
     public function absolute(): Money
     {
         return static::fromCents(

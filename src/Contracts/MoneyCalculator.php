@@ -7,6 +7,7 @@ namespace JosefTraxler\LaravelMoney\Contracts;
 use JosefTraxler\LaravelMoney\Enums\RoundMode;
 use JosefTraxler\LaravelMoney\Enums\RoundUnit;
 use JosefTraxler\LaravelMoney\Exceptions\DivisionByZeroException;
+use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\Exceptions\NoRatiosException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroPartsException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroRatiosSumException;
@@ -28,6 +29,25 @@ interface MoneyCalculator
      * @throws DivisionByZeroException when the divisor is zero (digits beyond 14 decimal places are ignored)
      */
     public function divide(int|string $divisor): Money;
+
+    /**
+     * Remainder after dividing the amount by another amount in the same currency.
+     * The remainder has the sign of the dividend.
+     *
+     * @throws MoneyMismatchCurrencyException
+     * @throws DivisionByZeroException when the divisor is zero
+     */
+    public function mod(Money $divisor): Money;
+
+    /**
+     * Ratio of the amount to another amount in the same currency, truncated to 14 decimal places.
+     *
+     * @return numeric-string
+     *
+     * @throws MoneyMismatchCurrencyException
+     * @throws DivisionByZeroException when the given amount is zero
+     */
+    public function ratioOf(Money $money): string;
 
     public function absolute(): Money;
 

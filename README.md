@@ -186,16 +186,21 @@ $ten->add($fiveFifty)->getDecimal(); // "15.50"
 $ten->subtract($fiveFifty)->getDecimal(); // "4.50"
 $ten->multiply(2)->getDecimal(); // "20.00"
 $ten->divide(2)->getDecimal(); // "5.00"
+$ten->mod(Money::EUR('3.00'))->getDecimal(); // "1.00"
+$fiveFifty->ratioOf($ten); // "0.55000000000000"
 Money::EUR('-10.00')->absolute()->getDecimal(); // "10.00"
 $ten->negative()->getDecimal(); // "-10.00"
 ```
 
 Arithmetic operations are currency-aware and usually delegated to `moneyphp/money`.
+`mod()` returns the remainder with the sign of the dividend and `ratioOf()` returns a numeric-string
+truncated to 14 decimal places. Both accept only an amount in the same currency, otherwise they throw
+`MoneyMismatchCurrencyException`.
 
 ### Division by zero
 
-`divide()` throws `DivisionByZeroException` for a zero divisor (digits beyond 14 decimal places
-are ignored, so e.g. `"0.000000000000001"` is zero too). All exceptions
+`divide()`, `mod()` and `ratioOf()` throw `DivisionByZeroException` for a zero divisor (`divide()` ignores
+digits beyond 14 decimal places, so e.g. `"0.000000000000001"` is zero too). All exceptions
 thrown when a result is undefined because of division by zero – including `NoRatiosException`,
 `ZeroRatiosSumException` and `ZeroPartsException` from [allocation](#allocation) – implement
 the `ZeroDivisorException` interface, so a zero divisor, which is often an ordinary state of the data,
@@ -203,9 +208,9 @@ can be handled without hiding other errors:
 
 ```php
 try {
-    $perMember = $budget->divide($members);
+    $share = $part->ratioOf($total);
 } catch (ZeroDivisorException) {
-    $perMember = null; // e.g. a team without members yet
+    $share = null; // e.g. no income in the period yet
 }
 ```
 
