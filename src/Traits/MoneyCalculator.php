@@ -88,7 +88,7 @@ trait MoneyCalculator
      */
     public function multiply(int|string $multiplier): static
     {
-        if (is_string($multiplier) && ! self::isDecimalNotation($multiplier)) {
+        if (is_string($multiplier) && ! Calculator::isDecimalNotation($multiplier)) {
             throw InvalidNumberException::multiplier($multiplier);
         }
         return static::fromCents(
@@ -105,7 +105,7 @@ trait MoneyCalculator
      */
     public function divide(int|string $divisor): static
     {
-        if (is_string($divisor) && ! self::isDecimalNotation($divisor)) {
+        if (is_string($divisor) && ! Calculator::isDecimalNotation($divisor)) {
             throw InvalidNumberException::divisor($divisor);
         }
         $divisor = (string) $divisor;
@@ -164,7 +164,12 @@ trait MoneyCalculator
         );
     }
 
-    public function allocate(int ...$ratios): array
+    /**
+     * @param int<0, max>|numeric-string ...$ratios
+     *
+     * @throws InvalidNumberException
+     */
+    public function allocate(int|string ...$ratios): array
     {
         return array_map(
             fn (string $cents): static => static::fromCents($cents, $this->getCurrency()),
@@ -261,14 +266,6 @@ trait MoneyCalculator
     private static function asStatic(Money $money): static
     {
         return $money instanceof static ? $money : static::fromCents($money->getCents(), $money->getCurrency());
-    }
-
-    /**
-     * Excludes numeric strings that bcmath does not accept, e.g. "1e2" or " 2".
-     */
-    private static function isDecimalNotation(string $number): bool
-    {
-        return preg_match('/^[+-]?(\d+(\.\d*)?|\.\d+)\z/', $number) === 1;
     }
 
     /**

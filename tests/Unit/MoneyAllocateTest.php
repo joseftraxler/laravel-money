@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use JosefTraxler\LaravelMoney\Contracts\Money as MoneyContract;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyAllocationException;
 use JosefTraxler\LaravelMoney\Exceptions\NoRatiosException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroDivisorException;
@@ -23,6 +24,49 @@ final class MoneyAllocateTest extends TestCase
         $this->assertSame(['0.02', '0.03'], self::decimals(Money::USD('0.05')->allocate(3, 7)));
         $this->assertSame(['70.00', '30.00'], self::decimals(Money::USD('100')->allocate(70, 30)));
         $this->assertSame(['0.50', '0.25', '0.25'], self::decimals(Money::USD('1')->allocate(50, 25, 25)));
+    }
+
+    public function testAllocatesMoneyByDecimalRatios(): void
+    {
+        $this->assertSame(['0.03', '0.07'], self::decimals(Money::USD('0.10')->allocate('0.25', '0.75')));
+        $this->assertSame(['50.00', '25.00', '25.00'], self::decimals(Money::USD('100')->allocate(1, '0.5', '0.50')));
+        // e.g. cubic metres of water read from meters
+        $this->assertSame(['61.73', '38.27'], self::decimals(Money::USD('100')->allocate('12.345', '7.655')));
+        $this->assertSame(['0.25', '0.75'], self::decimals(Money::USD('1')->allocate('0.000000000000000001', '0.000000000000000003')));
+        $this->assertSame(['0.25', '0.50', '0.25'], self::decimals(Money::USD('1')->allocate('.5', '1.', '+0.5')));
+    }
+
+    public function testAllocatesByDecimalRatiosAsByIntegerRatiosInTheSameProportion(): void
+    {
+        $this->assertSame(
+            self::decimals(Money::USD('999.99')->allocate(1, 2, 7)),
+            self::decimals(Money::USD('999.99')->allocate('0.1', '0.2', '0.7')),
+        );
+    }
+
+    #[TestWith(['1e2'], 'exponent')]
+    #[TestWith([' 1'], 'leading whitespace')]
+    #[TestWith(["1\n"], 'trailing newline')]
+    #[TestWith([''], 'empty string')]
+    public function testThrowsExceptionForARatioNotInDecimalNotation(string $ratio): void
+    {
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage("Ratio must be an integer or a number in decimal notation, \"{$ratio}\" given.");
+
+        Money::USD('10')->allocate(1, $ratio);
+    }
+
+    public function testThrowsExceptionForANegativeDecimalRatio(): void
+    {
+        $this->expectException(MoneyAllocationException::class);
+        $this->expectExceptionMessage('Ratios must be zero or positive, -0.5 given.');
+
+        Money::USD('10')->allocate('1', '-0.5');
+    }
+
+    public function testTreatsANegativeZeroRatioAsZero(): void
+    {
+        $this->assertSame(['0.00', '10.00'], self::decimals(Money::USD('10')->allocate('-0.0', 1)));
     }
 
     public function testAllocatesMoneyByVeryLargeRatios(): void
@@ -186,6 +230,7 @@ final class MoneyAllocateTest extends TestCase
     {
         yield 'no ratios' => [static fn () => Money::USD('10')->allocate()];
         yield 'zero ratios' => [static fn () => Money::USD('10')->allocate(0, 0)];
+        yield 'zero decimal ratios' => [static fn () => Money::USD('10')->allocate('0.00', '0')];
         yield 'zero parts' => [static fn () => Money::USD('10')->allocateTo(0)];
     }
 

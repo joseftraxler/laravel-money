@@ -83,15 +83,16 @@ interface MoneyCalculator
     /**
      * Splits the amount by the given ratios without losing any minor units. A single ratio
      * gets the whole amount; a zero ratio gives a zero part, but at least one ratio must be
-     * positive.
+     * positive. Decimal ratios are calculated exactly with all their decimal places.
      *
-     * @param int<0, max> ...$ratios
+     * @param int<0, max>|numeric-string ...$ratios integers or non-negative numbers in decimal notation
      * @return non-empty-list<static> parts in the order of the ratios
      *
      * @throws NoRatiosException when no ratios are given
      * @throws ZeroRatiosSumException when all ratios are zero
+     * @throws InvalidNumberException when a ratio is not in decimal notation (e.g. "1e2")
      */
-    public function allocate(int ...$ratios): array;
+    public function allocate(int|string ...$ratios): array;
 
     /**
      * Splits the amount into n equal parts without losing any minor units.
