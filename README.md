@@ -209,7 +209,8 @@ Arithmetic operations are currency-aware and calculated exactly with `bcmath` on
 `multiply()` and `divide()` calculate with 14 decimal places and round the result half up to minor units.
 The multiplier and the divisor must be an integer or a numeric-string in decimal notation (e.g. `"2.5"`),
 other strings such as `"1e2"` throw `InvalidNumberException`, which extends `\InvalidArgumentException`.
-The results are the same as those of `moneyphp/money` with `BcMathCalculator`.
+The results are the same as those of `moneyphp/money` with `BcMathCalculator`, except that `round()`
+rounds amounts smaller than the rounding unit up and down to the unit instead of to zero.
 `mod()` returns the remainder with the sign of the dividend and `ratioOf()` returns a numeric-string
 truncated to 14 decimal places. Both accept only an amount in the same currency, otherwise they throw
 `MoneyMismatchCurrencyException`.
