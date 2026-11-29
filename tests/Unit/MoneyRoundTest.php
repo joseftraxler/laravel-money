@@ -8,6 +8,7 @@ use JosefTraxler\LaravelMoney\Enums\RoundMode;
 use JosefTraxler\LaravelMoney\Enums\RoundUnit;
 use JosefTraxler\LaravelMoney\Money;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 final class MoneyRoundTest extends TestCase
@@ -85,6 +86,49 @@ final class MoneyRoundTest extends TestCase
     public function testRoundsToTheGivenUnit(RoundUnit $unit, string $expected): void
     {
         $this->assertSame($expected, Money::USD('1555555555555.55')->round(RoundMode::HalfUp, $unit)->getDecimal());
+    }
+
+    /**
+     * @return iterable<string, array{numeric-string, RoundMode, RoundUnit, numeric-string}>
+     */
+    public static function dataRoundsAmountsSmallerThanTheUnitProvider(): iterable
+    {
+        yield 'up' => ['0.05', RoundMode::Up, RoundUnit::MajorUnit, '1.00'];
+        yield 'up, negative' => ['-0.05', RoundMode::Up, RoundUnit::MajorUnit, '0.00'];
+        yield 'down' => ['0.05', RoundMode::Down, RoundUnit::MajorUnit, '0.00'];
+        yield 'down, negative' => ['-0.05', RoundMode::Down, RoundUnit::MajorUnit, '-1.00'];
+        yield 'half up' => ['0.05', RoundMode::HalfUp, RoundUnit::MajorUnit, '0.00'];
+        yield 'up to hundred' => ['5', RoundMode::Up, RoundUnit::Hundred, '100.00'];
+        yield 'down to hundred, negative' => ['-5', RoundMode::Down, RoundUnit::Hundred, '-100.00'];
+        yield 'half up to hundred' => ['50', RoundMode::HalfUp, RoundUnit::Hundred, '100.00'];
+    }
+
+    /**
+     * @param numeric-string $amount
+     * @param numeric-string $expected
+     */
+    #[DataProvider('dataRoundsAmountsSmallerThanTheUnitProvider')]
+    public function testRoundsAmountsSmallerThanTheUnit(string $amount, RoundMode $mode, RoundUnit $unit, string $expected): void
+    {
+        $this->assertSame($expected, Money::USD($amount)->round($mode, $unit)->getDecimal());
+    }
+
+    #[TestWith([RoundMode::Up, '0'])]
+    #[TestWith([RoundMode::Down, '-1000000000000000'])]
+    #[TestWith([RoundMode::HalfUp, '0'])]
+    public function testRoundsAmountsSmallerThanAUnitWithMoreDigitsThanTheScale(RoundMode $mode, string $expected): void
+    {
+        // a trillion of BHD (precision 3) has 15 zeros in cents, more than the scale of 14 decimal places
+        $this->assertSame($expected, Money::fromCents('-1', 'BHD')->round($mode, RoundUnit::Trillion)->getCents());
+    }
+
+    public function testRoundsZeroToAnyUnit(): void
+    {
+        foreach (RoundUnit::cases() as $unit) {
+            foreach (RoundMode::cases() as $mode) {
+                $this->assertSame('0.00', Money::USD('0')->round($mode, $unit)->getDecimal(), "{$mode->name} to {$unit->name}");
+            }
+        }
     }
 
     public function testRoundsToUnitsRelativeToTheCurrencyPrecision(): void
