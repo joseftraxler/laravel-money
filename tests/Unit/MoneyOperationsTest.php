@@ -7,6 +7,7 @@ use JosefTraxler\LaravelMoney\Exceptions\DivisionByZeroException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroDivisorException;
 use JosefTraxler\LaravelMoney\Money;
+use Tests\Examples\TestExampleMoney;
 
 $usd = Currency::of('USD');
 
@@ -153,3 +154,20 @@ it('throws exception when ratio of different currencies')
     ->expect(fn () => Money::USD('10')->ratioOf(Money::EUR('10')))
     ->throws(MoneyMismatchCurrencyException::class)
 ;
+
+it('returns money of the same class as the original', function (string $method, array $arguments) {
+    $result = TestExampleMoney::USD('10')->{$method}(...$arguments);
+
+    expect(is_array($result) ? $result : [$result])->not->toBeEmpty()->each->toBeInstanceOf(TestExampleMoney::class);
+})->with([
+    'add' => ['add', [Money::USD('1')]],
+    'subtract' => ['subtract', [Money::USD('1')]],
+    'multiply' => ['multiply', [2]],
+    'divide' => ['divide', [2]],
+    'mod' => ['mod', [Money::USD('3')]],
+    'absolute' => ['absolute', []],
+    'negative' => ['negative', []],
+    'round' => ['round', []],
+    'allocate' => ['allocate', [1, 2]],
+    'allocateTo' => ['allocateTo', [3]],
+]);

@@ -7,6 +7,7 @@ use JosefTraxler\LaravelMoney\Exceptions\MoneyAllocationException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\Money;
 use JosefTraxler\LaravelMoney\NullableMoney;
+use Tests\Examples\TestExampleMoney;
 
 /**
  * @param list<MoneyContract>|null $parts
@@ -39,9 +40,21 @@ it('returns the result of the operation when it is defined', function () {
         ->and(nullableDecimals($money->nullable()->allocateTo(2)))->toBe(['2.75', '2.75']);
 });
 
-it('still throws on a currency mismatch', function () {
-    Money::USD('10')->nullable()->ratioOf(Money::EUR('0'));
-})->throws(MoneyMismatchCurrencyException::class);
+it('returns money of the same class as the original', function (string $method, array $arguments) {
+    $result = TestExampleMoney::USD('10')->nullable()->{$method}(...$arguments);
+
+    expect(is_array($result) ? $result : [$result])->not->toBeEmpty()->each->toBeInstanceOf(TestExampleMoney::class);
+})->with([
+    'divide' => ['divide', [2]],
+    'mod' => ['mod', [Money::USD('3')]],
+    'allocate' => ['allocate', [1, 2]],
+    'allocateTo' => ['allocateTo', [3]],
+]);
+
+it('still throws on a currency mismatch', function (string $method) {
+    // a zero amount in another currency also checks that the currency is checked before the zero
+    Money::USD('10')->nullable()->{$method}(Money::EUR('0'));
+})->with(['ratioOf', 'mod'])->throws(MoneyMismatchCurrencyException::class);
 
 it('still throws on a negative ratio', function () {
     Money::USD('10')->nullable()->allocate(1, -1);
