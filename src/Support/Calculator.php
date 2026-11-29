@@ -1,0 +1,164 @@
+<?php
+
+declare(strict_types=1);
+
+namespace JosefTraxler\LaravelMoney\Support;
+
+use JosefTraxler\LaravelMoney\Enums\RoundMode;
+
+/**
+ * Exact arithmetic on amounts in cents using bcmath. Results of multiplication and division
+ * are calculated with 14 decimal places (further digits are cut off) and rounded half up to cents.
+ *
+ * @internal
+ */
+final class Calculator
+{
+    /** Number of decimal places of intermediate results of multiplication and division */
+    public const int SCALE = 14;
+
+    /**
+     * @param numeric-string $cents
+     * @param numeric-string ...$addends
+     * @return numeric-string
+     */
+    public static function add(string $cents, string ...$addends): string
+    {
+        foreach ($addends as $addend) {
+            $cents = bcadd($cents, $addend, 0);
+        }
+        return $cents;
+    }
+
+    /**
+     * @param numeric-string $cents
+     * @param numeric-string ...$subtrahends
+     * @return numeric-string
+     */
+    public static function subtract(string $cents, string ...$subtrahends): string
+    {
+        foreach ($subtrahends as $subtrahend) {
+            $cents = bcsub($cents, $subtrahend, 0);
+        }
+        return $cents;
+    }
+
+    /**
+     * @param numeric-string $cents
+     * @param numeric-string $multiplier
+     * @return numeric-string
+     */
+    public static function multiply(string $cents, string $multiplier): string
+    {
+        return self::round(bcmul($cents, $multiplier, self::SCALE), RoundMode::HalfUp);
+    }
+
+    /**
+     * @param numeric-string $cents
+     * @param numeric-string $divisor must not be zero within the scale
+     * @return numeric-string
+     */
+    public static function divide(string $cents, string $divisor): string
+    {
+        return self::round(bcdiv($cents, $divisor, self::SCALE), RoundMode::HalfUp);
+    }
+
+    /**
+     * Remainder with the sign of the dividend.
+     *
+     * @param numeric-string $cents
+     * @param numeric-string $divisor must not be zero
+     * @return numeric-string
+     */
+    public static function mod(string $cents, string $divisor): string
+    {
+        return bcmod($cents, $divisor, 0);
+    }
+
+    /**
+     * @param numeric-string $a
+     * @param numeric-string $b
+     * @return -1|0|1
+     */
+    public static function compare(string $a, string $b): int
+    {
+        return bccomp($a, $b, 0);
+    }
+
+    /**
+     * @param numeric-string $cents
+     * @return numeric-string
+     */
+    public static function absolute(string $cents): string
+    {
+        return self::isNegative($cents) ? bcsub('0', $cents, 0) : $cents;
+    }
+
+    /**
+     * @param numeric-string $cents
+     * @return numeric-string
+     */
+    public static function negative(string $cents): string
+    {
+        return bcsub('0', $cents, 0);
+    }
+
+    /**
+     * Rounds the amount to a multiple of 10^$unit cents.
+     *
+     * @param numeric-string $cents
+     * @param non-negative-int $unit
+     * @return numeric-string
+     */
+    public static function roundToUnit(string $cents, int $unit, RoundMode $mode): string
+    {
+        if ($unit === 0) {
+            return $cents;
+        }
+        // amounts with fewer digits than the unit are rounded to zero, as in moneyphp
+        if (strlen(ltrim($cents, '-')) < $unit) {
+            return '0';
+        }
+        $factor = bcpow('10', (string) $unit, 0);
+        return bcmul(self::round(bcdiv($cents, $factor, $unit), $mode), $factor, 0);
+    }
+
+    /**
+     * Rounds a decimal number to an integer.
+     *
+     * @param numeric-string $number
+     * @return numeric-string
+     */
+    private static function round(string $number, RoundMode $mode): string
+    {
+        $negative = self::isNegative($number);
+        // bcmath truncates towards zero
+        $truncated = bcadd($number, '0', 0);
+        $fraction = rtrim(explode('.', $number, 2)[1] ?? '', '0');
+
+        if ($fraction === '') {
+            return $truncated;
+        }
+
+        $awayFromZero = match ($mode) {
+            RoundMode::Up => ! $negative,
+            RoundMode::Down => $negative,
+            default => match (true) {
+                $fraction !== '5' => $fraction[0] >= '5',
+                $mode === RoundMode::HalfUp => true,
+                $mode === RoundMode::HalfDown => false,
+                $mode === RoundMode::HalfEven => (int) substr($truncated, -1) % 2 === 1,
+            },
+        };
+
+        return $awayFromZero ? bcadd($truncated, $negative ? '-1' : '1', 0) : $truncated;
+    }
+
+    /**
+     * @param numeric-string $number
+     */
+    private static function isNegative(string $number): bool
+    {
+        return bccomp($number, '0', self::SCALE) < 0;
+    }
+}

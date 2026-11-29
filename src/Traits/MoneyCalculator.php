@@ -11,6 +11,7 @@ use JosefTraxler\LaravelMoney\Exceptions\DivisionByZeroException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\NullableMoney;
 use JosefTraxler\LaravelMoney\Support\Allocator;
+use JosefTraxler\LaravelMoney\Support\Calculator;
 
 /**
  * @phpstan-require-implements \JosefTraxler\LaravelMoney\Contracts\MoneyGettable
@@ -25,7 +26,7 @@ trait MoneyCalculator
     {
         $this->assertSameCurrency(...$money);
         return static::fromCents(
-            self::toMoneyPhp($this)->add(...array_map(self::toMoneyPhp(...), $money))->getAmount(),
+            Calculator::add($this->getCents(), ...array_map(static fn (Money $m): string => $m->getCents(), $money)),
             $this->getCurrency(),
         );
     }
@@ -37,7 +38,7 @@ trait MoneyCalculator
     {
         $this->assertSameCurrency(...$money);
         return static::fromCents(
-            self::toMoneyPhp($this)->subtract(...array_map(self::toMoneyPhp(...), $money))->getAmount(),
+            Calculator::subtract($this->getCents(), ...array_map(static fn (Money $m): string => $m->getCents(), $money)),
             $this->getCurrency(),
         );
     }
@@ -48,7 +49,7 @@ trait MoneyCalculator
     public function multiply(int|string $multiplier): static
     {
         return static::fromCents(
-            self::toMoneyPhp($this)->multiply($multiplier)->getAmount(),
+            Calculator::multiply($this->getCents(), (string) $multiplier),
             $this->getCurrency(),
         );
     }
@@ -60,12 +61,12 @@ trait MoneyCalculator
      */
     public function divide(int|string $divisor): static
     {
-        // moneyphp ignores digits beyond its scale of 14 decimal places when checking for zero
-        if (bccomp((string) $divisor, '0', 14) === 0) {
+        // digits beyond the scale of the calculation are ignored, so they make no divisor non-zero
+        if (bccomp((string) $divisor, '0', Calculator::SCALE) === 0) {
             throw DivisionByZeroException::divide();
         }
         return static::fromCents(
-            self::toMoneyPhp($this)->divide($divisor)->getAmount(),
+            Calculator::divide($this->getCents(), (string) $divisor),
             $this->getCurrency(),
         );
     }
@@ -81,7 +82,7 @@ trait MoneyCalculator
             throw DivisionByZeroException::mod();
         }
         return static::fromCents(
-            self::toMoneyPhp($this)->mod(self::toMoneyPhp($divisor))->getAmount(),
+            Calculator::mod($this->getCents(), $divisor->getCents()),
             $this->getCurrency(),
         );
     }
@@ -96,14 +97,13 @@ trait MoneyCalculator
         if ($money->isZero()) {
             throw DivisionByZeroException::ratioOf();
         }
-        // computed directly, the result of moneyphp depends on its globally registered calculator
-        return bcdiv($this->getCents(), $money->getCents(), 14);
+        return bcdiv($this->getCents(), $money->getCents(), Calculator::SCALE);
     }
 
     public function absolute(): static
     {
         return static::fromCents(
-            self::toMoneyPhp($this)->absolute()->getAmount(),
+            Calculator::absolute($this->getCents()),
             $this->getCurrency(),
         );
     }
@@ -111,7 +111,7 @@ trait MoneyCalculator
     public function negative(): static
     {
         return static::fromCents(
-            self::toMoneyPhp($this)->negative()->getAmount(),
+            Calculator::negative($this->getCents()),
             $this->getCurrency(),
         );
     }
@@ -166,8 +166,7 @@ trait MoneyCalculator
      */
     public function greaterThan(Money $money): bool
     {
-        $this->assertSameCurrency($money);
-        return self::toMoneyPhp($this)->greaterThan(self::toMoneyPhp($money));
+        return $this->compare($money) > 0;
     }
 
     /**
@@ -175,8 +174,7 @@ trait MoneyCalculator
      */
     public function greaterThanOrEqual(Money $money): bool
     {
-        $this->assertSameCurrency($money);
-        return self::toMoneyPhp($this)->greaterThanOrEqual(self::toMoneyPhp($money));
+        return $this->compare($money) >= 0;
     }
 
     /**
@@ -184,8 +182,7 @@ trait MoneyCalculator
      */
     public function lessThan(Money $money): bool
     {
-        $this->assertSameCurrency($money);
-        return self::toMoneyPhp($this)->lessThan(self::toMoneyPhp($money));
+        return $this->compare($money) < 0;
     }
 
     /**
@@ -193,32 +190,23 @@ trait MoneyCalculator
      */
     public function lessThanOrEqual(Money $money): bool
     {
-        $this->assertSameCurrency($money);
-        return self::toMoneyPhp($this)->lessThanOrEqual(self::toMoneyPhp($money));
+        return $this->compare($money) <= 0;
     }
 
+    /**
+     * @throws MoneyMismatchCurrencyException
+     */
     public function compare(Money $money): int
     {
         $this->assertSameCurrency($money);
-        return self::toMoneyPhp($this)->compare(self::toMoneyPhp($money));
+        return Calculator::compare($this->getCents(), $money->getCents());
     }
 
     public function round(RoundMode $mode = RoundMode::HalfUp, RoundUnit $unit = RoundUnit::MajorUnit): static
     {
         return static::fromCents(
-            self::toMoneyPhp($this)->roundToUnit(
-                $unit->toCentsUnit($this->getCurrency()),
-                $mode->value,
-            )->getAmount(),
+            Calculator::roundToUnit($this->getCents(), $unit->toCentsUnit($this->getCurrency()), $mode),
             $this->getCurrency(),
-        );
-    }
-
-    private static function toMoneyPhp(Money $money): \Money\Money
-    {
-        return new \Money\Money(
-            $money->getCents(),
-            new \Money\Currency($money->getCurrency()->getCode()),
         );
     }
 
