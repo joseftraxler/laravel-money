@@ -17,4 +17,9 @@ interface MoneyFactory
      * @param non-empty-string|Currencyable $currency
      */
     public static function fromCents(int|string $cents, string|Currencyable $currency): static;
+
+    /**
+     * @param non-empty-string|Currencyable $currency
+     */
+    public static function zero(string|Currencyable $currency): static;
 }

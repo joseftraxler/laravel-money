@@ -91,6 +91,14 @@ trait MoneyFactory
     }
 
     /**
+     * @param non-empty-string|Contracts\Currencyable $currency
+     */
+    public static function zero(string|Contracts\Currencyable $currency): static
+    {
+        return new static('0', $currency);
+    }
+
+    /**
      * @param string $name
      * @param array<array-key, mixed> $arguments
      * @return mixed
