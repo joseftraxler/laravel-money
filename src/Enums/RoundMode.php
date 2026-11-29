@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace JosefTraxler\LaravelMoney\Enums;
 
-enum RoundMode: int
+enum RoundMode
 {
-    case Up = 5;
-    case Down = 6;
-    case HalfUp = 1;
-    case HalfDown = 2;
-    case HalfEven = 3;
+    /** Towards positive infinity */
+    case Up;
+    /** Towards negative infinity */
+    case Down;
+    /** To the nearest, halves away from zero */
+    case HalfUp;
+    /** To the nearest, halves towards zero */
+    case HalfDown;
+    /** To the nearest, halves to the even number */
+    case HalfEven;
 }
