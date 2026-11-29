@@ -6,6 +6,7 @@ namespace Tests\Unit;
 
 use JosefTraxler\LaravelMoney\Currency;
 use JosefTraxler\LaravelMoney\Money;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 final class MoneyJsonSerializableTest extends TestCase
@@ -22,5 +23,30 @@ final class MoneyJsonSerializableTest extends TestCase
         $this->assertInstanceOf(Money::class, $money);
         $this->assertSame('100.50', $money->getDecimal());
         $this->assertSame(Currency::of('USD'), $money->getCurrency());
+    }
+
+    public function testConvertsMoneyToJson(): void
+    {
+        $this->assertSame('{"decimal":"100.50","currency":"USD"}', Money::USD(100.5)->toJson());
+    }
+
+    #[TestWith(['{"currency":"USD"}', 'JSON data must contain "decimal" and "currency" keys'], 'missing decimal')]
+    #[TestWith(['{"decimal":"1.00"}', 'JSON data must contain "decimal" and "currency" keys'], 'missing currency')]
+    #[TestWith(['{"decimal":"abc","currency":"USD"}', 'JSON decimal must be numeric'], 'non-numeric decimal')]
+    #[TestWith(['{"decimal":"1.00","currency":""}', 'JSON currency must be a non-empty string'], 'empty currency')]
+    #[TestWith(['{"decimal":"1.00","currency":840}', 'JSON currency must be a non-empty string'], 'non-string currency')]
+    public function testThrowsExceptionForInvalidJsonData(string $json, string $message): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        Money::fromJson($json);
+    }
+
+    public function testThrowsExceptionForInvalidJson(): void
+    {
+        $this->expectException(\JsonException::class);
+
+        Money::fromJson('{');
     }
 }

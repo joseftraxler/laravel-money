@@ -202,4 +202,55 @@ final class MoneyCastsTest extends TestCase
 
         Money::castUsing(['currency', 'invalid']);
     }
+
+    public function testStoresANumericValueAsItIs(): void
+    {
+        $model = new TestExampleModel();
+
+        $model->price_eur = '12.3';
+
+        $this->assertSame('12.3', $model->getRawAttribute('price_eur'));
+    }
+
+    public function testRejectsSettingANonNumericValue(): void
+    {
+        $model = new TestExampleModel();
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Value must be Money instance or a numeric value.');
+
+        $model->price_eur = 'abc';
+    }
+
+    public function testRejectsACurrencyColumnOfAnInvalidType(): void
+    {
+        $model = new TestExampleModel(['paid' => '1.00', 'paid_currency' => 978]);
+        $model->mergeCasts(['paid_currency' => 'integer']);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Currency must be a string or instance of Currency');
+
+        $model->getAttribute('paid');
+    }
+
+    public function testUsesTheDefaultCurrencyWhenTheCastHasNoCurrency(): void
+    {
+        $this->app->make('config')->set('money.default_currency', 'EUR');
+        try {
+            $money = Money::castUsing([])->get(new TestExampleModel(), 'price', '1.00', []);
+        } finally {
+            $this->app->make('config')->set('money.default_currency', null);
+        }
+
+        $this->assertInstanceOf(Money::class, $money);
+        $this->assertSame(Currency::of('EUR'), $money->getCurrency());
+    }
+
+    public function testRejectsACastWithoutCurrencyWhenThereIsNoDefaultCurrency(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Money cast requires currency argument.');
+
+        Money::castUsing([]);
+    }
 }

@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use JosefTraxler\LaravelMoney\Currency;
+use JosefTraxler\LaravelMoney\Facades\MoneyFormatter;
 use JosefTraxler\LaravelMoney\Money;
+use Tests\Examples\TestExampleCurrencyEnum;
 use Tests\TestCase;
 
 final class MoneyHumanReadableTest extends TestCase
@@ -61,5 +64,17 @@ final class MoneyHumanReadableTest extends TestCase
     private static function nbsp(string $string): string
     {
         return str_replace(' ', "\u{00A0}", $string);
+    }
+
+    public function testConvertsToHumanReadableString(): void
+    {
+        $this->assertSame('€100.00', (string) Money::EUR(100));
+        $this->assertSame('€100.00', Money::EUR(100)->toHtml());
+    }
+
+    public function testFormatsTheSymbolOfACurrency(): void
+    {
+        $this->assertSame('€', MoneyFormatter::humanReadableCurrency(Currency::of('EUR')));
+        $this->assertSame('Kč', MoneyFormatter::humanReadableCurrency(TestExampleCurrencyEnum::CZK, 'cs_CZ'));
     }
 }

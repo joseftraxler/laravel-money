@@ -8,6 +8,7 @@ use JosefTraxler\LaravelMoney\Contracts\Money as MoneyContract;
 use JosefTraxler\LaravelMoney\Currency;
 use JosefTraxler\LaravelMoney\Money;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 final class MoneyInitiatorsTest extends TestCase
@@ -113,5 +114,32 @@ final class MoneyInitiatorsTest extends TestCase
     {
         self::assertSame($decimal, $money->getDecimal());
         self::assertSame(Currency::of($currency), $money->getCurrency());
+    }
+
+    public function testCreatesZeroMoneyUsingStaticMagicMethodWithoutAmount(): void
+    {
+        self::assertMoney('0.00', 'EUR', Money::EUR());
+    }
+
+    #[TestWith(['eur'], 'lowercase currency code')]
+    #[TestWith(['EURO'], 'longer name')]
+    public function testThrowsExceptionForUnknownStaticMethod(string $method): void
+    {
+        $this->expectException(\BadMethodCallException::class);
+        $this->expectExceptionMessage("Method {$method} does not exist in " . Money::class);
+
+        Money::{$method}('1');
+    }
+
+    #[TestWith(['abc'])]
+    #[TestWith(['1e5'])]
+    #[TestWith(['1.'])]
+    #[TestWith([''])]
+    public function testThrowsExceptionForAnInvalidAmount(string $amount): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Amount must be a numeric-string or a float.');
+
+        new Money($amount, 'EUR');
     }
 }

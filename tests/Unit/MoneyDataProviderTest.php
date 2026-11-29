@@ -1,0 +1,91 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit;
+
+use JosefTraxler\LaravelMoney\Currency;
+use JosefTraxler\LaravelMoney\Providers\MoneyDataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
+use Tests\Stubs\FakeConfig;
+use Tests\TestCase;
+
+final class MoneyDataProviderTest extends TestCase
+{
+    private FakeConfig $config;
+    private MoneyDataProvider $provider;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->config = new FakeConfig();
+        $this->provider = new MoneyDataProvider($this->config);
+    }
+
+    #[TestWith([null])]
+    #[TestWith([''])]
+    public function testHasNoDefaultCurrencyWhenItIsNotConfigured(?string $currency): void
+    {
+        $this->config->set('money.default_currency', $currency);
+
+        $this->assertNull($this->provider->defaultCurrency());
+    }
+
+    public function testReturnsTheConfiguredDefaultCurrency(): void
+    {
+        $this->config->set('money.default_currency', 'eur');
+
+        $this->assertSame(Currency::of('EUR'), $this->provider->defaultCurrency());
+    }
+
+    public function testThrowsExceptionWhenTheDefaultCurrencyIsNotAString(): void
+    {
+        $this->config->set('money.default_currency', 978);
+
+        $this->expectException(\UnexpectedValueException::class);
+        $this->expectExceptionMessage('Invalid default currency, value must be a string.');
+
+        $this->provider->defaultCurrency();
+    }
+
+    public function testCachesThePrecisionUntilTheCacheIsFlushed(): void
+    {
+        $this->config->set('money.currencies.EUR.precision', 3);
+        $this->assertSame(3, $this->provider->precision(Currency::of('EUR')));
+
+        $this->config->set('money.currencies.EUR.precision', 4);
+        $this->assertSame(3, $this->provider->precision(Currency::of('EUR')));
+
+        $this->provider->flushCache();
+        $this->assertSame(4, $this->provider->precision(Currency::of('EUR')));
+    }
+
+    public function testUsesTheConfiguredDefaultPrecisionInsteadOfTheDetectedOne(): void
+    {
+        $this->config->set('money.default_precision', 4);
+
+        $this->assertSame(4, $this->provider->precision(Currency::of('JPY')));
+        $this->assertSame(4, $this->provider->getDefaultPrecision(Currency::of('EUR')));
+    }
+
+    public function testThrowsExceptionWhenTheDefaultPrecisionIsNotAnInteger(): void
+    {
+        $this->config->set('money.default_precision', 'invalid');
+
+        $this->expectException(\UnexpectedValueException::class);
+        $this->expectExceptionMessage('Invalid default precision, value must be an integer.');
+
+        $this->provider->getDefaultPrecision(Currency::of('EUR'));
+    }
+
+    public function testThrowsExceptionWhenTheDefaultPrecisionIsNegative(): void
+    {
+        $this->config->set('money.default_precision', -1);
+
+        $this->expectException(\UnexpectedValueException::class);
+        $this->expectExceptionMessage('Invalid default precision, value must be greater than or equal to 0.');
+
+        $this->provider->getDefaultPrecision(Currency::of('EUR'));
+    }
+}

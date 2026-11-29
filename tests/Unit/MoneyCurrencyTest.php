@@ -73,4 +73,9 @@ final class MoneyCurrencyTest extends TestCase
         $this->assertSame(3, Currency::of('BHD')->getPrecision());
         $this->assertSame(2, Currency::of('EUR')->getPrecision());
     }
+
+    public function testConvertsToTheCurrencyCode(): void
+    {
+        $this->assertSame('CZK', (string) Currency::of('czk'));
+    }
 }
