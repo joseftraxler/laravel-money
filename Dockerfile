@@ -16,9 +16,6 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 ENV COMPOSER_HOME=/etc/composer
 ENV COMPOSER_CACHE_DIR=/tmp/composer-cache
 
-# the Pest plugin is not needed, disabled like in CI so that a non-interactive install does not fail on it
-# (written directly, `composer config --global` creates files readable only by root)
-RUN mkdir -p "$COMPOSER_HOME" \
-    && printf '{"config": {"allow-plugins": {"pestphp/pest-plugin": false}}}\n' > "$COMPOSER_HOME/config.json"
+RUN mkdir -p "$COMPOSER_HOME"
 
 WORKDIR /app

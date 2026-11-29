@@ -2,65 +2,75 @@
 
 declare(strict_types=1);
 
+namespace Tests\Unit;
+
 use JosefTraxler\LaravelMoney\Currency;
 use Tests\Examples\TestExampleCurrencyEnum;
 use Tests\Examples\TestExampleCurrencyModel;
+use Tests\TestCase;
 
-it('creates a Currency instance from currency string')
-    ->expect(fn () => Currency::of('CZK'))
-    ->toBeInstanceOf(Currency::class)
-;
+final class MoneyCurrencyTest extends TestCase
+{
+    public function testCreatesACurrencyInstanceFromCurrencyString(): void
+    {
+        $this->assertInstanceOf(Currency::class, Currency::of('CZK'));
+    }
 
-it('creates a Currency instance once')
-    ->expect(fn () => Currency::of('CZK'))
-    ->toBe(Currency::of('CZK'))
-;
+    public function testCreatesACurrencyInstanceOnce(): void
+    {
+        $this->assertSame(Currency::of('CZK'), Currency::of('CZK'));
+    }
 
-it('creates a Currency instance from Currencyable object')
-    ->expect(fn () => Currency::of(TestExampleCurrencyEnum::CZK))
-    ->getCode()->toBe(TestExampleCurrencyEnum::CZK->value)
-;
+    public function testCreatesACurrencyInstanceFromCurrencyableObject(): void
+    {
+        $this->assertSame(TestExampleCurrencyEnum::CZK->value, Currency::of(TestExampleCurrencyEnum::CZK)->getCode());
+    }
 
-it('creates a Currency instance from Currencyable model')
-    ->expect(fn () => Currency::of(new TestExampleCurrencyModel(['code' => 'CZK'])))
-    ->getCode()->toBe('CZK')
-;
+    public function testCreatesACurrencyInstanceFromCurrencyableModel(): void
+    {
+        $this->assertSame('CZK', Currency::of(new TestExampleCurrencyModel(['code' => 'CZK']))->getCode());
+    }
 
-it('creates case insensitive Currency instance')
-    ->expect(fn () => Currency::of('Czk'))
-    ->toBe(Currency::of('CZK'))
-    ->getCode()->toBe('CZK')
-;
+    public function testCreatesCaseInsensitiveCurrencyInstance(): void
+    {
+        $this->assertSame(Currency::of('CZK'), Currency::of('Czk'));
+        $this->assertSame('CZK', Currency::of('Czk')->getCode());
+    }
 
-it('returns true when comparing currencies with different cases')
-    ->expect(fn () => Currency::of('CZK')->equals('czk'))
-    ->toBeTrue()
-;
+    public function testComparesCurrenciesWithDifferentCases(): void
+    {
+        $this->assertTrue(Currency::of('CZK')->equals('czk'));
+    }
 
-it('reads precision from configured currencies', function () {
-    \Illuminate\Support\Facades\App::make('config')->set('money.currencies.XAA.precision', 4);
+    public function testReadsPrecisionFromConfiguredCurrencies(): void
+    {
+        $this->app->make('config')->set('money.currencies.XAA.precision', 4);
 
-    expect(Currency::of('XAA')->getPrecision())->toBe(4);
-});
+        $this->assertSame(4, Currency::of('XAA')->getPrecision());
+    }
 
-it('throws exception when configured currency precision is not an integer', function () {
-    \Illuminate\Support\Facades\App::make('config')->set('money.currencies.XAB.precision', 'invalid');
+    public function testThrowsExceptionWhenConfiguredCurrencyPrecisionIsNotAnInteger(): void
+    {
+        $this->app->make('config')->set('money.currencies.XAB.precision', 'invalid');
 
-    expect(fn () => Currency::of('XAB')->getPrecision())
-        ->toThrow(\UnexpectedValueException::class);
-});
+        $this->expectException(\UnexpectedValueException::class);
 
-it('throws exception when configured currency precision is negative', function () {
-    \Illuminate\Support\Facades\App::make('config')->set('money.currencies.XAC.precision', -1);
+        Currency::of('XAB')->getPrecision();
+    }
 
-    expect(fn () => Currency::of('XAC')->getPrecision())
-        ->toThrow(\UnexpectedValueException::class);
-});
+    public function testThrowsExceptionWhenConfiguredCurrencyPrecisionIsNegative(): void
+    {
+        $this->app->make('config')->set('money.currencies.XAC.precision', -1);
 
-it('uses default precision detection')
-    ->expect(Currency::of('JPY')->getPrecision())
-    ->toBe(0)
-    ->and(Currency::of('BHD')->getPrecision())
-    ->toBe(3)
-    ->and(Currency::of('EUR')->getPrecision())
-    ->toBe(2);
+        $this->expectException(\UnexpectedValueException::class);
+
+        Currency::of('XAC')->getPrecision();
+    }
+
+    public function testUsesDefaultPrecisionDetection(): void
+    {
+        $this->assertSame(0, Currency::of('JPY')->getPrecision());
+        $this->assertSame(3, Currency::of('BHD')->getPrecision());
+        $this->assertSame(2, Currency::of('EUR')->getPrecision());
+    }
+}

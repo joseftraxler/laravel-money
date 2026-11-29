@@ -2,150 +2,116 @@
 
 declare(strict_types=1);
 
+namespace Tests\Unit;
+
+use JosefTraxler\LaravelMoney\Contracts\Money as MoneyContract;
 use JosefTraxler\LaravelMoney\Currency;
 use JosefTraxler\LaravelMoney\Money;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
 
-it('creates new Money correctly with int value')
-    ->expect(fn () => new Money(600, Currency::of('EUR')))
-    ->getDecimal()->toBe('600.00')
-    ->getCents()->toBe('60000')
-    ->getCurrency()->toBe(Currency::of('EUR'))
-    ->multiply('2.5')->getDecimal()->toBe('1500.00');
+final class MoneyInitiatorsTest extends TestCase
+{
+    /**
+     * @return iterable<string, array{numeric-string|float|int, string, string}>
+     */
+    public static function dataCreatesMoneyFromDecimalProvider(): iterable
+    {
+        yield 'int' => [600, '600.00', '60000'];
+        yield 'float' => [0.1, '0.10', '10'];
+        yield 'zero' => [0, '0.00', '0'];
+        yield 'string' => ['600.50', '600.50', '60050'];
+        yield 'string zero' => ['0', '0.00', '0'];
+        yield 'plus sign' => ['+600', '600.00', '60000'];
+        yield 'negative int' => [-200, '-200.00', '-20000'];
+        yield 'negative float' => [-200.65, '-200.65', '-20065'];
+        yield 'negative string' => ['-600.5', '-600.50', '-60050'];
+    }
 
-it('creates new Money correctly with float value')
-    ->expect(fn () => new Money(0.1, Currency::of('EUR')))
-    ->getDecimal()->toBe('0.10')
-    ->getCents()->toBe('10')
-    ->getCurrency()->toBe(Currency::of('EUR'));
+    /**
+     * @param numeric-string|float|int $decimal
+     */
+    #[DataProvider('dataCreatesMoneyFromDecimalProvider')]
+    public function testCreatesMoneyFromDecimal(string|float|int $decimal, string $expectedDecimal, string $expectedCents): void
+    {
+        $money = new Money($decimal, Currency::of('EUR'));
 
-it('creates new Money correctly with 0 value')
-    ->expect(fn () => new Money(0, Currency::of('EUR')))
-    ->getDecimal()->toBe('0.00')
-    ->getCents()->toBe('0')
-    ->getCurrency()->toBe(Currency::of('EUR'));
+        $this->assertSame($expectedDecimal, $money->getDecimal());
+        $this->assertSame($expectedCents, $money->getCents());
+        $this->assertSame(Currency::of('EUR'), $money->getCurrency());
+    }
 
-it('creates new Money correctly with string value')
-    ->expect(fn () => new Money('600.50', Currency::of('EUR')))
-    ->getDecimal()->toBe('600.50')
-    ->getCents()->toBe('60050')
-    ->getCurrency()->toBe(Currency::of('EUR'));
+    public function testMultipliesCreatedMoney(): void
+    {
+        $this->assertSame('1500.00', (new Money(600, Currency::of('EUR')))->multiply('2.5')->getDecimal());
+    }
 
-it('creates new Money correctly with "0" value')
-    ->expect(fn () => new Money('0', Currency::of('EUR')))
-    ->getDecimal()->toBe('0.00')
-    ->getCents()->toBe('0')
-    ->getCurrency()->toBe(Currency::of('EUR'));
+    public function testCreatesMoneyByFromDecimalMethod(): void
+    {
+        self::assertMoney('600.50', 'EUR', Money::fromDecimal('600.50', Currency::of('EUR')));
+        self::assertMoney('300.00', 'USD', Money::fromDecimal(300, Currency::of('USD')));
+        self::assertMoney('0.10', 'EUR', Money::fromDecimal(0.1, Currency::of('EUR')));
+    }
 
-it('creates new Money correctly with plus sign value')
-    ->expect(fn () => new Money('+600', Currency::of('EUR')))
-    ->getDecimal()->toBe('600.00')
-    ->getCents()->toBe('60000')
-    ->getCurrency()->toBe(Currency::of('EUR'));
+    public function testCreatesMoneyByFromCentsMethod(): void
+    {
+        $this->assertSame('60050', Money::fromCents('60050', Currency::of('EUR'))->getCents());
+        $this->assertSame(Currency::of('EUR'), Money::fromCents('60050', Currency::of('EUR'))->getCurrency());
+        $this->assertSame('30000', Money::fromCents(30000, Currency::of('USD'))->getCents());
+        $this->assertSame(Currency::of('USD'), Money::fromCents(30000, Currency::of('USD'))->getCurrency());
+        $this->assertSame('10', Money::fromCents(10, Currency::of('EUR'))->getCents());
+        $this->assertSame(Currency::of('EUR'), Money::fromCents(10, Currency::of('EUR'))->getCurrency());
+    }
 
-it('creates new Money correctly with negative int value')
-    ->expect(fn () => new Money(-200, Currency::of('EUR')))
-    ->getDecimal()->toBe('-200.00')
-    ->getCents()->toBe('-20000')
-    ->getCurrency()->toBe(Currency::of('EUR'));
+    public function testCreatesMoneyUsingStaticMagicMethodByCurrencyCode(): void
+    {
+        self::assertMoney('600.50', 'EUR', Money::EUR('600.50'));
+        self::assertMoney('300.00', 'USD', Money::USD(300));
+        self::assertMoney('0.10', 'EUR', Money::EUR(0.1));
+        self::assertMoney('0.00', 'USD', Money::USD(0));
+        self::assertMoney('0.00', 'EUR', Money::EUR(0));
+    }
 
-it('creates new Money correctly with negative float value')
-    ->expect(fn () => new Money(-200.65, Currency::of('EUR')))
-    ->getDecimal()->toBe('-200.65')
-    ->getCents()->toBe('-20065')
-    ->getCurrency()->toBe(Currency::of('EUR'));
+    public function testCreatesMoneyWithNegativeDecimal(): void
+    {
+        self::assertMoney('-0.50', 'EUR', Money::EUR('-0.50'));
+        $this->assertSame('-50', Money::EUR('-0.50')->getCents());
+        self::assertMoney('-0.05', 'EUR', Money::EUR('-0.05'));
+        $this->assertSame('-5', Money::EUR('-0.05')->getCents());
+        self::assertMoney('0.00', 'EUR', Money::EUR('-0.00'));
+        $this->assertSame('0', Money::EUR('-0.00')->getCents());
+        self::assertMoney('0', 'JPY', Money::JPY('-0'));
+        $this->assertSame('0', Money::JPY('-0')->getCents());
+    }
 
-it('creates new Money correctly with negative string value')
-    ->expect(fn () => new Money('-600.5', Currency::of('EUR')))
-    ->getDecimal()->toBe('-600.50')
-    ->getCents()->toBe('-60050')
-    ->getCurrency()->toBe(Currency::of('EUR'));
+    public function testNormalizesNegativeZeroFromFloatValues(): void
+    {
+        $money = Money::EUR(-0.001);
+        $this->assertSame('0.00', $money->getDecimal());
+        $this->assertSame('0', $money->getCents());
+        $this->assertFalse($money->isNegative());
+        $this->assertTrue($money->isZero());
+        $this->assertTrue($money->equals(Money::EUR(0)));
 
-it('creates new Money correctly by fromDecimal method')
-    ->expect(fn () => Money::fromDecimal('600.50', Currency::of('EUR')))
-        ->getDecimal()->toBe('600.50')
-        ->getCurrency()->toBe(Currency::of('EUR'))
-    ->and(fn () => Money::fromDecimal(300, Currency::of('USD')))
-        ->getDecimal()->toBe('300.00')
-        ->getCurrency()->toBe(Currency::of('USD'))
-    ->and(fn () => Money::fromDecimal(0.1, Currency::of('EUR')))
-        ->getDecimal()->toBe('0.10')
-        ->getCurrency()->toBe(Currency::of('EUR'))
-;
+        $this->assertSame('0.00', Money::EUR(-0.0)->getDecimal());
+        $this->assertFalse(Money::EUR(-0.0)->isNegative());
 
-it('creates new Money correctly by fromCents method')
-    ->expect(fn () => Money::fromCents('60050', Currency::of('EUR')))
-    ->getCents()->toBe('60050')
-    ->getCurrency()->toBe(Currency::of('EUR'))
-    ->and(fn () => Money::fromCents(30000, Currency::of('USD')))
-    ->getCents()->toBe('30000')
-    ->getCurrency()->toBe(Currency::of('USD'))
-    ->and(fn () => Money::fromCents(10, Currency::of('EUR')))
-    ->getCents()->toBe('10')
-    ->getCurrency()->toBe(Currency::of('EUR'))
-;
-it('creates new Money using static magic method by currency code')
-    ->expect(fn () => Money::EUR('600.50'))
-        ->getDecimal()->toBe('600.50')
-        ->getCurrency()->toBe(Currency::of('EUR'))
-    ->and(fn () => Money::USD(300))
-        ->getDecimal()->toBe('300.00')
-        ->getCurrency()->toBe(Currency::of('USD'))
-    ->and(fn () => Money::EUR(0.1))
-        ->getDecimal()->toBe('0.10')
-        ->getCurrency()->toBe(Currency::of('EUR'))
-    ->and(fn () => Money::USD(0))
-        ->getDecimal()->toBe('0.00')
-        ->getCurrency()->toBe(Currency::of('USD'))
-;
+        $this->assertSame('0', Money::JPY(-0.4)->getDecimal());
+        $this->assertSame('0', Money::JPY(-0.4)->getCents());
+        $this->assertFalse(Money::JPY(-0.4)->isNegative());
+    }
 
-it('creates new Money using static magic method by currency code with zero decimal')
-    ->expect(fn () => Money::EUR(0))
-        ->getDecimal()->toBe('0.00')
-        ->getCurrency()->toBe(Currency::of('EUR'))
-    ->and(fn () => Money::USD(0))
-        ->getDecimal()->toBe('0.00')
-        ->getCurrency()->toBe(Currency::of('USD'))
-;
+    public function testNormalizesAmountFromCentsWithZeroPrecision(): void
+    {
+        $this->assertSame('1', Money::fromCents('+001', 'JPY')->getDecimal());
+        $this->assertSame('1', Money::fromCents('+001', 'JPY')->getCents());
+        $this->assertSame('0', Money::fromCents('-0', 'JPY')->getDecimal());
+        $this->assertSame('0', Money::fromCents('-0', 'JPY')->getCents());
+    }
 
-it('creates new Money with negative decimal')
-    ->expect(fn () => Money::EUR('-0.50'))
-        ->getDecimal()->toBe('-0.50')
-        ->getCents()->toBe('-50')
-        ->getCurrency()->toBe(Currency::of('EUR'))
-    ->and(fn () => Money::EUR('-0.05'))
-        ->getDecimal()->toBe('-0.05')
-        ->getCents()->toBe('-5')
-        ->getCurrency()->toBe(Currency::of('EUR'))
-    ->and(fn () => Money::EUR('-0.00'))
-        ->getDecimal()->toBe('0.00')
-        ->getCents()->toBe('0')
-        ->getCurrency()->toBe(Currency::of('EUR'))
-    ->and(fn () => Money::JPY('-0'))
-        ->getDecimal()->toBe('0')
-        ->getCents()->toBe('0')
-;
-
-it('normalizes negative zero from float values')
-    ->expect(fn () => Money::EUR(-0.001))
-        ->getDecimal()->toBe('0.00')
-        ->getCents()->toBe('0')
-        ->isNegative()->toBeFalse()
-        ->isZero()->toBeTrue()
-        ->equals(Money::EUR(0))->toBeTrue()
-    ->and(fn () => Money::EUR(-0.0))
-        ->getDecimal()->toBe('0.00')
-        ->isNegative()->toBeFalse()
-    ->and(fn () => Money::JPY(-0.4))
-        ->getDecimal()->toBe('0')
-        ->getCents()->toBe('0')
-        ->isNegative()->toBeFalse()
-;
-
-it('normalizes amount from cents with zero precision')
-    ->expect(Money::fromCents('+001', 'JPY'))
-        ->getDecimal()->toBe('1')
-        ->getCents()->toBe('1')
-    ->expect(Money::fromCents('-0', 'JPY'))
-        ->getDecimal()->toBe('0')
-        ->getCents()->toBe('0')
-;
+    private static function assertMoney(string $decimal, string $currency, MoneyContract $money): void
+    {
+        self::assertSame($decimal, $money->getDecimal());
+        self::assertSame(Currency::of($currency), $money->getCurrency());
+    }
+}

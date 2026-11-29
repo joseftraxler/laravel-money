@@ -2,17 +2,25 @@
 
 declare(strict_types=1);
 
+namespace Tests\Unit;
+
 use JosefTraxler\LaravelMoney\Currency;
 use JosefTraxler\LaravelMoney\Money;
+use Tests\TestCase;
 
-it('serializes money object to JSON')
-    ->expect(fn () => json_encode(Money::USD(100.5)))
-    ->toBe('{"decimal":"100.50","currency":"USD"}')
-;
+final class MoneyJsonSerializableTest extends TestCase
+{
+    public function testSerializesMoneyObjectToJson(): void
+    {
+        $this->assertSame('{"decimal":"100.50","currency":"USD"}', json_encode(Money::USD(100.5)));
+    }
 
-it('deserializes money object from JSON')
-    ->expect(fn () => Money::fromJson('{"decimal":"100.50","currency":"USD"}'))
-    ->toBeInstanceOf(Money::class)
-    ->getDecimal()->toBe('100.50')
-    ->getCurrency()->toBe(Currency::of('USD'))
-;
+    public function testDeserializesMoneyObjectFromJson(): void
+    {
+        $money = Money::fromJson('{"decimal":"100.50","currency":"USD"}');
+
+        $this->assertInstanceOf(Money::class, $money);
+        $this->assertSame('100.50', $money->getDecimal());
+        $this->assertSame(Currency::of('USD'), $money->getCurrency());
+    }
+}

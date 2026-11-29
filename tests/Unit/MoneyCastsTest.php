@@ -2,223 +2,204 @@
 
 declare(strict_types=1);
 
+namespace Tests\Unit;
+
 use JosefTraxler\LaravelMoney\Currency;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\Money;
 use Tests\Examples\TestExampleCurrencyEnum;
 use Tests\Examples\TestExampleModel;
+use Tests\TestCase;
 
-it('casts money:EUR to model attribute', function () {
-    $model = new TestExampleModel([
-        'price_eur' => '1.00',
-    ]);
+final class MoneyCastsTest extends TestCase
+{
+    public function testCastsMoneyWithFixedCurrencyToModelAttribute(): void
+    {
+        $model = new TestExampleModel(['price_eur' => '1.00']);
 
-    expect($model->price_eur)->toBeInstanceOf(Money::class);
-    expect($model->price_eur->getDecimal())->toBe('1.00');
-    expect($model->price_eur->getCurrency())->toBe(Currency::of('EUR'));
-});
+        $this->assertInstanceOf(Money::class, $model->price_eur);
+        $this->assertSame('1.00', $model->price_eur->getDecimal());
+        $this->assertSame(Currency::of('EUR'), $model->price_eur->getCurrency());
+    }
 
-it('casts money:currency to model attribute', function () {
-    $model = new TestExampleModel([
-        'paid' => '1.00',
-        'paid_currency' => 'USD',
-    ]);
+    public function testCastsMoneyWithCurrencyColumnToModelAttribute(): void
+    {
+        $model = new TestExampleModel(['paid' => '1.00', 'paid_currency' => 'USD']);
 
-    expect($model->paid)->toBeInstanceOf(Money::class);
-    expect($model->paid->getDecimal())->toBe('1.00');
-    expect($model->paid->getCurrency())->toBe(Currency::of('USD'));
-});
+        $this->assertInstanceOf(Money::class, $model->paid);
+        $this->assertSame('1.00', $model->paid->getDecimal());
+        $this->assertSame(Currency::of('USD'), $model->paid->getCurrency());
+    }
 
-it('sets money attribute', function () {
-    $model = new TestExampleModel([
-        'price_eur' => '1.00',
-    ]);
+    public function testSetsMoneyAttribute(): void
+    {
+        $model = new TestExampleModel(['price_eur' => '1.00']);
 
-    $model->price_eur = new Money(2, Currency::of('EUR'));
+        $model->price_eur = new Money(2, Currency::of('EUR'));
 
-    expect($model->price_eur->getDecimal())->toBe('2.00');
-});
+        $this->assertSame('2.00', $model->price_eur->getDecimal());
+    }
 
-it('sets currency attribute when change money', function () {
-    $model = new TestExampleModel([
-        'paid' => '1.00',
-        'paid_currency' => 'USD',
-    ]);
+    public function testSetsCurrencyAttributeWhenMoneyChanges(): void
+    {
+        $model = new TestExampleModel(['paid' => '1.00', 'paid_currency' => 'USD']);
 
-    $model->paid = new Money(2, Currency::of('EUR'));
+        $model->paid = new Money(2, Currency::of('EUR'));
 
-    expect($model->paid->getCurrency()->getCode())->toBe('EUR');
-});
+        $this->assertSame('EUR', $model->paid->getCurrency()->getCode());
+    }
 
-it('casts null money with fixed currency', function () {
-    $model = new TestExampleModel([
-        'price_eur' => null,
-    ]);
+    public function testCastsNullMoneyWithFixedCurrency(): void
+    {
+        $model = new TestExampleModel(['price_eur' => null]);
 
-    expect($model->price_eur)->toBeNull();
-});
+        $this->assertNull($model->price_eur);
+    }
 
-it('casts null money with dynamic currency', function () {
-    $model = new TestExampleModel([
-        'paid' => null,
-        'paid_currency' => 'USD',
-    ]);
+    public function testCastsNullMoneyWithDynamicCurrency(): void
+    {
+        $model = new TestExampleModel(['paid' => null, 'paid_currency' => 'USD']);
 
-    expect($model->paid)->toBeNull();
-});
+        $this->assertNull($model->paid);
+    }
 
-it('casts money in cents with fixed currency')
-    ->expect((new TestExampleModel([
-        'paid_in_cents' => 150,
-        'paid_in_cents_currency' => TestExampleCurrencyEnum::USD,
-    ]))->paid_in_cents)
-    ->toBeInstanceOf(Money::class)
-    ->getDecimal()->toBe('1.50')
-    ->getCents()->toBe('150')
-    ->getCurrency()->toBe(Currency::of(TestExampleCurrencyEnum::USD))
-;
+    public function testCastsMoneyInCents(): void
+    {
+        $money = (new TestExampleModel([
+            'paid_in_cents' => 150,
+            'paid_in_cents_currency' => TestExampleCurrencyEnum::USD,
+        ]))->paid_in_cents;
 
-it('stores cents value in database attribute', function () {
-    $model = new TestExampleModel([
-        'paid_in_cents' => 100,
-        'paid_in_cents_currency' => 'USD',
-    ]);
+        $this->assertInstanceOf(Money::class, $money);
+        $this->assertSame('1.50', $money->getDecimal());
+        $this->assertSame('150', $money->getCents());
+        $this->assertSame(Currency::of(TestExampleCurrencyEnum::USD), $money->getCurrency());
+    }
 
-    $model->paid_in_cents = Money::fromCents('250', Currency::of('EUR'));
+    public function testStoresCentsValueInDatabaseAttribute(): void
+    {
+        $model = new TestExampleModel(['paid_in_cents' => 100, 'paid_in_cents_currency' => 'USD']);
 
-    expect($model->getRawAttribute('paid_in_cents'))->toBe('250');
-    expect($model->getAttribute('paid_in_cents_currency'))->toBe(TestExampleCurrencyEnum::EUR);
-});
+        $model->paid_in_cents = Money::fromCents('250', Currency::of('EUR'));
 
-it('sets null money attribute', function () {
-    $model = new TestExampleModel([
-        'price_eur' => '1.00',
-    ]);
+        $this->assertSame('250', $model->getRawAttribute('paid_in_cents'));
+        $this->assertSame(TestExampleCurrencyEnum::EUR, $model->getAttribute('paid_in_cents_currency'));
+    }
 
-    $model->price_eur = null;
+    public function testSetsNullMoneyAttribute(): void
+    {
+        $model = new TestExampleModel(['price_eur' => '1.00']);
 
-    expect($model->price_eur)->toBeNull();
-});
+        $model->price_eur = null;
 
-it('stores decimal value in database attribute', function () {
-    $model = new TestExampleModel([
-        'price_eur' => '1.00',
-    ]);
+        $this->assertNull($model->price_eur);
+    }
 
-    $model->price_eur = new Money('123.45', Currency::of('EUR'));
+    public function testStoresDecimalValueInDatabaseAttribute(): void
+    {
+        $model = new TestExampleModel(['price_eur' => '1.00']);
 
-    expect($model->getRawAttribute('price_eur'))->toBe('123.45');
-});
+        $model->price_eur = new Money('123.45', Currency::of('EUR'));
 
-it('stores currency code in separate column', function () {
-    $model = new TestExampleModel([
-        'paid' => '1.00',
-        'paid_currency' => 'USD',
-    ]);
+        $this->assertSame('123.45', $model->getRawAttribute('price_eur'));
+    }
 
-    $model->paid = new Money(3, Currency::of('GBP'));
+    public function testStoresCurrencyCodeInSeparateColumn(): void
+    {
+        $model = new TestExampleModel(['paid' => '1.00', 'paid_currency' => 'USD']);
 
-    expect($model->getAttribute('paid_currency'))->toBe('GBP');
-});
+        $model->paid = new Money(3, Currency::of('GBP'));
 
-it('returns null when currency column is null', function () {
-    $model = new TestExampleModel([
-        'paid' => '1.00',
-        'paid_currency' => null,
-    ]);
+        $this->assertSame('GBP', $model->getAttribute('paid_currency'));
+    }
 
-    expect($model->paid)->toBeNull();
-});
+    public function testReturnsNullWhenCurrencyColumnIsNull(): void
+    {
+        $model = new TestExampleModel(['paid' => '1.00', 'paid_currency' => null]);
 
-it('stores cents cast as cents, not decimal', function () {
-    $model = new TestExampleModel([
-        'paid_in_cents' => 100,
-        'paid_in_cents_currency' => 'USD',
-    ]);
+        $this->assertNull($model->paid);
+    }
 
-    $model->paid_in_cents = Money::fromCents('299', Currency::of('EUR'));
+    public function testStoresCentsCastAsCentsNotDecimal(): void
+    {
+        $model = new TestExampleModel(['paid_in_cents' => 100, 'paid_in_cents_currency' => 'USD']);
 
-    expect($model->getRawAttribute('paid_in_cents'))->toBe('299');
-    expect($model->paid_in_cents->getCents())->toBe('299');
-    expect($model->paid_in_cents->getDecimal())->toBe('2.99');
-});
+        $model->paid_in_cents = Money::fromCents('299', Currency::of('EUR'));
 
-it('rejects invalid currency codes', function () {
-    (new TestExampleModel([
-        'price_eur' => '10.00',
-        'paid' => '5.00',
-        'paid_currency' => 'INVALID',
-    ]))->paid;
-})->throws(\InvalidArgumentException::class, 'Currency code must be a valid ISO 4217 code.');
+        $this->assertSame('299', $model->getRawAttribute('paid_in_cents'));
+        $this->assertSame('299', $model->paid_in_cents->getCents());
+        $this->assertSame('2.99', $model->paid_in_cents->getDecimal());
+    }
 
-it('formats different currency precisions without leaking formatter state', function () {
-    $modelJpy = new TestExampleModel([
-        'paid' => '1000',
-        'paid_currency' => TestExampleCurrencyEnum::JPY->value,
-    ]);
+    public function testRejectsInvalidCurrencyCodes(): void
+    {
+        $model = new TestExampleModel(['price_eur' => '10.00', 'paid' => '5.00', 'paid_currency' => 'INVALID']);
 
-    $modelEur = new TestExampleModel([
-        'price_eur' => '10.50',
-    ]);
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Currency code must be a valid ISO 4217 code.');
 
-    expect($modelJpy->paid->getCurrency()->getPrecision())->toBe(0);
-    expect($modelJpy->paid->getDecimal())->toBe('1000');
+        $model->getAttribute('paid');
+    }
 
-    expect($modelEur->price_eur->getCurrency()->getPrecision())->toBe(2);
-    expect($modelEur->price_eur->getDecimal())->toBe('10.50');
+    public function testFormatsDifferentCurrencyPrecisionsWithoutLeakingFormatterState(): void
+    {
+        $modelJpy = new TestExampleModel(['paid' => '1000', 'paid_currency' => TestExampleCurrencyEnum::JPY->value]);
+        $modelEur = new TestExampleModel(['price_eur' => '10.50']);
 
-    // Verify JPY still has correct precision after EUR
-    expect($modelJpy->paid->getCurrency()->getPrecision())->toBe(0);
-});
+        $this->assertSame(0, $modelJpy->paid->getCurrency()->getPrecision());
+        $this->assertSame('1000', $modelJpy->paid->getDecimal());
 
-it('uses resolved app locale in currency symbol cache key', function () {
-    $model1 = new TestExampleModel([
-        'price_eur' => '10.00',
-    ]);
+        $this->assertSame(2, $modelEur->price_eur->getCurrency()->getPrecision());
+        $this->assertSame('10.50', $modelEur->price_eur->getDecimal());
 
-    $model2 = new TestExampleModel([
-        'paid' => '20.00',
-        'paid_currency' => 'EUR',
-    ]);
+        // JPY still has the correct precision after EUR
+        $this->assertSame(0, $modelJpy->paid->getCurrency()->getPrecision());
+    }
 
-    expect($model1->price_eur->getCurrency())->toBe($model2->paid->getCurrency());
-    expect($model1->price_eur->getCurrency()->getCode())->toBe('EUR');
-});
+    public function testUsesTheSameCurrencyInstanceForFixedAndDynamicCurrency(): void
+    {
+        $model1 = new TestExampleModel(['price_eur' => '10.00']);
+        $model2 = new TestExampleModel(['paid' => '20.00', 'paid_currency' => 'EUR']);
 
-it('accepts integer decimal values through fromDecimal', function () {
-    $model = new TestExampleModel([
-        'price_eur' => '1.00',
-    ]);
+        $this->assertSame($model2->paid->getCurrency(), $model1->price_eur->getCurrency());
+        $this->assertSame('EUR', $model1->price_eur->getCurrency()->getCode());
+    }
 
-    $model->price_eur = Money::fromDecimal(50, Currency::of('EUR'));
+    public function testAcceptsIntegerDecimalValuesThroughFromDecimal(): void
+    {
+        $model = new TestExampleModel(['price_eur' => '1.00']);
 
-    expect($model->price_eur->getDecimal())->toBe('50.00');
-    expect($model->price_eur->getCents())->toBe('5000');
-});
+        $model->price_eur = Money::fromDecimal(50, Currency::of('EUR'));
 
-it('detects zero without float conversion', function () {
-    $model1 = new TestExampleModel([
-        'price_eur' => '0.00',
-    ]);
+        $this->assertSame('50.00', $model->price_eur->getDecimal());
+        $this->assertSame('5000', $model->price_eur->getCents());
+    }
 
-    $model2 = new TestExampleModel([
-        'price_eur' => 0,
-    ]);
+    public function testDetectsZeroWithoutFloatConversion(): void
+    {
+        $model1 = new TestExampleModel(['price_eur' => '0.00']);
+        $model2 = new TestExampleModel(['price_eur' => 0]);
 
-    expect($model1->price_eur->isZero())->toBeTrue();
-    expect($model1->price_eur->getCents())->toBe('0');
+        $this->assertTrue($model1->price_eur->isZero());
+        $this->assertSame('0', $model1->price_eur->getCents());
 
-    expect($model2->price_eur->isZero())->toBeTrue();
-    expect($model2->price_eur->getCents())->toBe('0');
-});
+        $this->assertTrue($model2->price_eur->isZero());
+        $this->assertSame('0', $model2->price_eur->getCents());
+    }
 
-it('rejects setting different currency into fixed currency cast')
-    ->expect(function () {
+    public function testRejectsSettingDifferentCurrencyIntoFixedCurrencyCast(): void
+    {
         $model = new TestExampleModel();
-        $model->price_eur = Money::USD('10.00');
-    })
-    ->throws(MoneyMismatchCurrencyException::class);
 
-it('rejects invalid money cast storage mode', function () {
-    Money::castUsing(['currency', 'invalid']);
-})->throws(\InvalidArgumentException::class);
+        $this->expectException(MoneyMismatchCurrencyException::class);
+
+        $model->price_eur = Money::USD('10.00');
+    }
+
+    public function testRejectsInvalidMoneyCastStorageMode(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        Money::castUsing(['currency', 'invalid']);
+    }
+}

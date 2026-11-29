@@ -2,172 +2,215 @@
 
 declare(strict_types=1);
 
-use JosefTraxler\LaravelMoney\Currency;
+namespace Tests\Unit;
+
 use JosefTraxler\LaravelMoney\Exceptions\DivisionByZeroException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroDivisorException;
 use JosefTraxler\LaravelMoney\Money;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Examples\TestExampleMoney;
+use Tests\TestCase;
 
-$usd = Currency::of('USD');
+final class MoneyOperationsTest extends TestCase
+{
+    public function testAddsTwoMoneyAmounts(): void
+    {
+        $this->assertSame('5.00', Money::USD(2)->add(Money::USD(3))->getDecimal());
+    }
 
-$usd1 = new Money(1, $usd);
-$usd2 = new Money(2, $usd);
-$usd3 = new Money(3, $usd);
-$usd5 = new Money(5, $usd);
-$usd6 = new Money(6, $usd);
+    public function testSubtractsTwoMoneyAmounts(): void
+    {
+        $this->assertSame('4.00', Money::USD(6)->subtract(Money::USD(2))->getDecimal());
+    }
 
-it('adds two money amounts correctly')
-    ->expect($usd2->add($usd3)->getDecimal())
-    ->toBe("5.00")
-;
+    public function testMultipliesMoneyAmountByANumber(): void
+    {
+        $this->assertSame('6.00', Money::USD(2)->multiply(3)->getDecimal());
+    }
 
-it('subtracts two money amounts correctly')
-    ->expect($usd6->subtract($usd2)->getDecimal())
-    ->toBe("4.00")
-;
+    public function testDividesMoneyAmountByANumber(): void
+    {
+        $this->assertSame('3.00', Money::USD(6)->divide(2)->getDecimal());
+    }
 
-it('multiplies money amount by a number correctly')
-    ->expect($usd2->multiply(3)->getDecimal())
-    ->toBe("6.00")
-;
+    /**
+     * @param int|numeric-string $divisor
+     */
+    #[TestWith([0])]
+    #[TestWith(['0'])]
+    #[TestWith(['0.00'])]
+    #[TestWith(['-0'])]
+    #[TestWith(['0.000000000000001'])]
+    #[TestWith(['-0.000000000000009'])]
+    public function testThrowsExceptionWhenDividingByZero(int|string $divisor): void
+    {
+        $this->expectException(DivisionByZeroException::class);
+        $this->expectExceptionMessage('Cannot divide money by zero.');
 
-it('divides money amount by a number correctly')
-    ->expect($usd6->divide(2)->getDecimal())
-    ->toBe("3.00");
+        Money::USD(6)->divide($divisor);
+    }
 
-it('throws exception when divide by zero', function (int|string $divisor) use ($usd6) {
-    expect(fn () => $usd6->divide($divisor))
-        ->toThrow(DivisionByZeroException::class, 'Cannot divide money by zero.');
-})->with([0, '0', '0.00', '-0', '0.000000000000001', '-0.000000000000009']);
+    public function testDividesByTheSmallestNonZeroDivisor(): void
+    {
+        $this->assertSame('1000000000000.00', Money::USD('0.01')->divide('0.00000000000001')->getDecimal());
+    }
 
-it('divides by the smallest non-zero divisor')
-    ->expect(Money::USD('0.01')->divide('0.00000000000001')->getDecimal())->toBe('1000000000000.00')
-;
+    /**
+     * @return iterable<string, array{\Closure(): mixed}>
+     */
+    public static function dataThrowsDivisionByZeroExceptionsCatchableAsZeroDivisorAndInvalidArgumentProvider(): iterable
+    {
+        yield 'divide' => [static fn () => Money::USD('10')->divide(0)];
+        yield 'mod' => [static fn () => Money::USD('10')->mod(Money::USD('0'))];
+        yield 'ratioOf' => [static fn () => Money::USD('10')->ratioOf(Money::USD('0'))];
+    }
 
-it('throws division by zero exceptions catchable as zero divisor and invalid argument', function (Closure $operation) {
-    // toThrow() cannot check an interface, it takes a name that is not a class for a message
-    try {
+    /**
+     * @param \Closure(): mixed $operation
+     */
+    #[DataProvider('dataThrowsDivisionByZeroExceptionsCatchableAsZeroDivisorAndInvalidArgumentProvider')]
+    public function testThrowsDivisionByZeroExceptionsCatchableAsZeroDivisorAndInvalidArgument(\Closure $operation): void
+    {
+        try {
+            $operation();
+        } catch (ZeroDivisorException $e) {
+            $this->assertInstanceOf(\InvalidArgumentException::class, $e);
+            return;
+        }
+        $this->fail('ZeroDivisorException was not thrown.');
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(): mixed}>
+     */
+    public static function dataThrowsExceptionForDifferentCurrenciesProvider(): iterable
+    {
+        yield 'add' => [static fn () => Money::EUR('5')->add(Money::USD('10'))];
+        yield 'subtract' => [static fn () => Money::EUR('10')->subtract(Money::USD('5'))];
+        yield 'equals' => [static fn () => Money::EUR('10')->equals(Money::USD('10'))];
+        yield 'compare' => [static fn () => Money::EUR('10')->compare(Money::USD('10'))];
+        yield 'lessThan' => [static fn () => Money::EUR('10')->lessThan(Money::USD('10'))];
+        yield 'lessThanOrEqual' => [static fn () => Money::EUR('10')->lessThanOrEqual(Money::USD('10'))];
+        yield 'greaterThan' => [static fn () => Money::EUR('10')->greaterThan(Money::USD('10'))];
+        yield 'greaterThanOrEqual' => [static fn () => Money::EUR('10')->greaterThanOrEqual(Money::USD('10'))];
+        yield 'mod' => [static fn () => Money::USD('10')->mod(Money::EUR('3'))];
+        yield 'ratioOf' => [static fn () => Money::USD('10')->ratioOf(Money::EUR('10'))];
+    }
+
+    /**
+     * @param \Closure(): mixed $operation
+     */
+    #[DataProvider('dataThrowsExceptionForDifferentCurrenciesProvider')]
+    public function testThrowsExceptionForDifferentCurrencies(\Closure $operation): void
+    {
+        $this->expectException(MoneyMismatchCurrencyException::class);
+
         $operation();
-    } catch (ZeroDivisorException $e) {
-        expect($e)->toBeInstanceOf(\InvalidArgumentException::class);
-        return;
     }
-    $this->fail('ZeroDivisorException was not thrown.');
-})->with([
-    'divide' => fn () => Money::USD('10')->divide(0),
-    'mod' => fn () => Money::USD('10')->mod(Money::USD('0')),
-    'ratioOf' => fn () => Money::USD('10')->ratioOf(Money::USD('0')),
-]);
 
-it('throws exception add different currencies')
-    ->expect(fn () => Money::EUR('5')->add(Money::USD('10')))
-    ->throws(MoneyMismatchCurrencyException::class)
-;
-
-it('throws exception subtract different currencies')
-    ->expect(fn () => Money::EUR('10')->subtract(Money::USD('5')))
-    ->throws(MoneyMismatchCurrencyException::class)
-;
-
-it('throws exception when compare different currencies')
-    ->expect(fn () => Money::EUR('10')->equals(Money::USD('10')))
-    ->throws(MoneyMismatchCurrencyException::class)
-    ->and(fn () => Money::EUR('10')->compare(Money::USD('10')))
-    ->throws(MoneyMismatchCurrencyException::class)
-    ->and(fn () => Money::EUR('10')->lessThan(Money::USD('10')))
-    ->throws(MoneyMismatchCurrencyException::class)
-    ->and(fn () => Money::EUR('10')->lessThanOrEqual(Money::USD('10')))
-    ->throws(MoneyMismatchCurrencyException::class)
-    ->and(fn () => Money::EUR('10')->greaterThan(Money::USD('10')))
-    ->throws(MoneyMismatchCurrencyException::class)
-    ->and(fn () => Money::EUR('10')->greaterThanOrEqual(Money::USD('10')))
-    ->throws(MoneyMismatchCurrencyException::class)
-;
-
-it('returns the absolute value of an amount')
-    ->expect(Money::USD('-10.50')->absolute()->getDecimal())->toBe('10.50')
-    ->and(Money::USD('10.50')->absolute()->getDecimal())->toBe('10.50')
-    ->and(Money::USD('0')->absolute()->getDecimal())->toBe('0.00')
-    ->and(Money::USD('-10.50')->absolute()->getCurrency()->getCode())->toBe('USD')
-;
-
-it('returns the amount with the opposite sign')
-    ->expect(Money::USD('10.50')->negative()->getDecimal())->toBe('-10.50')
-    ->and(Money::USD('-10.50')->negative()->getDecimal())->toBe('10.50')
-    ->and(Money::USD('0')->negative()->getDecimal())->toBe('0.00')
-    ->and(Money::USD('0')->negative()->isNegative())->toBeFalse()
-    ->and(Money::JPY('-100')->negative()->getDecimal())->toBe('100')
-;
-
-it('returns the remainder after dividing by another amount')
-    ->expect(Money::USD('10')->mod(Money::USD('3'))->getDecimal())->toBe('1.00')
-    ->and(Money::USD('10.00')->mod(Money::USD('0.03'))->getDecimal())->toBe('0.01')
-    ->and(Money::USD('9')->mod(Money::USD('3'))->getDecimal())->toBe('0.00')
-    ->and(Money::USD('2')->mod(Money::USD('3'))->getDecimal())->toBe('2.00')
-    ->and(Money::JPY('1000')->mod(Money::JPY('300'))->getDecimal())->toBe('100')
-;
-
-it('keeps the sign of the dividend in the remainder')
-    ->expect(Money::USD('-10')->mod(Money::USD('3'))->getDecimal())->toBe('-1.00')
-    ->and(Money::USD('10')->mod(Money::USD('-3'))->getDecimal())->toBe('1.00')
-;
-
-it('throws exception when mod by zero')
-    ->expect(fn () => Money::USD('10')->mod(Money::USD('0')))
-    ->throws(DivisionByZeroException::class, 'Cannot calculate the remainder of money divided by a zero amount.')
-;
-
-it('throws exception when mod different currencies')
-    ->expect(fn () => Money::USD('10')->mod(Money::EUR('3')))
-    ->throws(MoneyMismatchCurrencyException::class)
-;
-
-it('returns the ratio of two amounts')
-    ->expect(Money::USD('25')->ratioOf(Money::USD('100')))->toBe('0.25000000000000')
-    ->and(Money::USD('1')->ratioOf(Money::USD('3')))->toBe('0.33333333333333')
-    ->and(Money::USD('100')->ratioOf(Money::USD('25')))->toBe('4.00000000000000')
-    ->and(Money::USD('-5')->ratioOf(Money::USD('10')))->toBe('-0.50000000000000')
-    ->and(Money::USD('0')->ratioOf(Money::USD('10')))->toBe('0.00000000000000')
-    ->and(Money::USD('-1')->ratioOf(Money::USD('4')))->toBe('-0.25000000000000')
-    ->and(Money::USD('-2')->ratioOf(Money::USD('3')))->toBe('-0.66666666666666')
-    ->and(Money::USD('10')->ratioOf(Money::USD('-4')))->toBe('-2.50000000000000')
-;
-
-it('returns the ratio regardless of the calculator registered in moneyphp', function () {
-    $calculator = (new ReflectionProperty(\Money\Money::class, 'calculator'))->getValue();
-    \Money\Money::registerCalculator(\Money\Calculator\GmpCalculator::class);
-    try {
-        expect(Money::USD('100')->ratioOf(Money::USD('25')))->toBe('4.00000000000000')
-            ->and(Money::USD('-1')->ratioOf(Money::USD('4')))->toBe('-0.25000000000000');
-    } finally {
-        \Money\Money::registerCalculator($calculator);
+    public function testReturnsTheAbsoluteValueOfAnAmount(): void
+    {
+        $this->assertSame('10.50', Money::USD('-10.50')->absolute()->getDecimal());
+        $this->assertSame('10.50', Money::USD('10.50')->absolute()->getDecimal());
+        $this->assertSame('0.00', Money::USD('0')->absolute()->getDecimal());
+        $this->assertSame('USD', Money::USD('-10.50')->absolute()->getCurrency()->getCode());
     }
-})->skip(! extension_loaded('gmp'), 'ext-gmp is not installed');
 
-it('throws exception when ratio of zero')
-    ->expect(fn () => Money::USD('10')->ratioOf(Money::USD('0')))
-    ->throws(DivisionByZeroException::class, 'Cannot calculate the ratio of money to a zero amount.')
-;
+    public function testReturnsTheAmountWithTheOppositeSign(): void
+    {
+        $this->assertSame('-10.50', Money::USD('10.50')->negative()->getDecimal());
+        $this->assertSame('10.50', Money::USD('-10.50')->negative()->getDecimal());
+        $this->assertSame('0.00', Money::USD('0')->negative()->getDecimal());
+        $this->assertFalse(Money::USD('0')->negative()->isNegative());
+        $this->assertSame('100', Money::JPY('-100')->negative()->getDecimal());
+    }
 
-it('throws exception when ratio of different currencies')
-    ->expect(fn () => Money::USD('10')->ratioOf(Money::EUR('10')))
-    ->throws(MoneyMismatchCurrencyException::class)
-;
+    public function testReturnsTheRemainderAfterDividingByAnotherAmount(): void
+    {
+        $this->assertSame('1.00', Money::USD('10')->mod(Money::USD('3'))->getDecimal());
+        $this->assertSame('0.01', Money::USD('10.00')->mod(Money::USD('0.03'))->getDecimal());
+        $this->assertSame('0.00', Money::USD('9')->mod(Money::USD('3'))->getDecimal());
+        $this->assertSame('2.00', Money::USD('2')->mod(Money::USD('3'))->getDecimal());
+        $this->assertSame('100', Money::JPY('1000')->mod(Money::JPY('300'))->getDecimal());
+    }
 
-it('returns money of the same class as the original', function (string $method, array $arguments) {
-    $result = TestExampleMoney::USD('10')->{$method}(...$arguments);
+    public function testKeepsTheSignOfTheDividendInTheRemainder(): void
+    {
+        $this->assertSame('-1.00', Money::USD('-10')->mod(Money::USD('3'))->getDecimal());
+        $this->assertSame('1.00', Money::USD('10')->mod(Money::USD('-3'))->getDecimal());
+    }
 
-    expect(is_array($result) ? $result : [$result])->not->toBeEmpty()->each->toBeInstanceOf(TestExampleMoney::class);
-})->with([
-    'add' => ['add', [Money::USD('1')]],
-    'subtract' => ['subtract', [Money::USD('1')]],
-    'multiply' => ['multiply', [2]],
-    'divide' => ['divide', [2]],
-    'mod' => ['mod', [Money::USD('3')]],
-    'absolute' => ['absolute', []],
-    'negative' => ['negative', []],
-    'round' => ['round', []],
-    'allocate' => ['allocate', [1, 2]],
-    'allocateTo' => ['allocateTo', [3]],
-]);
+    public function testThrowsExceptionWhenModByZero(): void
+    {
+        $this->expectException(DivisionByZeroException::class);
+        $this->expectExceptionMessage('Cannot calculate the remainder of money divided by a zero amount.');
+
+        Money::USD('10')->mod(Money::USD('0'));
+    }
+
+    public function testReturnsTheRatioOfTwoAmounts(): void
+    {
+        $this->assertSame('0.25000000000000', Money::USD('25')->ratioOf(Money::USD('100')));
+        $this->assertSame('0.33333333333333', Money::USD('1')->ratioOf(Money::USD('3')));
+        $this->assertSame('4.00000000000000', Money::USD('100')->ratioOf(Money::USD('25')));
+        $this->assertSame('-0.50000000000000', Money::USD('-5')->ratioOf(Money::USD('10')));
+        $this->assertSame('0.00000000000000', Money::USD('0')->ratioOf(Money::USD('10')));
+        $this->assertSame('-0.25000000000000', Money::USD('-1')->ratioOf(Money::USD('4')));
+        $this->assertSame('-0.66666666666666', Money::USD('-2')->ratioOf(Money::USD('3')));
+        $this->assertSame('-2.50000000000000', Money::USD('10')->ratioOf(Money::USD('-4')));
+    }
+
+    #[RequiresPhpExtension('gmp')]
+    public function testReturnsTheRatioRegardlessOfTheCalculatorRegisteredInMoneyphp(): void
+    {
+        $calculator = (new \ReflectionProperty(\Money\Money::class, 'calculator'))->getValue();
+        \Money\Money::registerCalculator(\Money\Calculator\GmpCalculator::class);
+        try {
+            $this->assertSame('4.00000000000000', Money::USD('100')->ratioOf(Money::USD('25')));
+            $this->assertSame('-0.25000000000000', Money::USD('-1')->ratioOf(Money::USD('4')));
+        } finally {
+            \Money\Money::registerCalculator($calculator);
+        }
+    }
+
+    public function testThrowsExceptionWhenRatioOfZero(): void
+    {
+        $this->expectException(DivisionByZeroException::class);
+        $this->expectExceptionMessage('Cannot calculate the ratio of money to a zero amount.');
+
+        Money::USD('10')->ratioOf(Money::USD('0'));
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(TestExampleMoney): mixed}>
+     */
+    public static function dataReturnsMoneyOfTheSameClassAsTheOriginalProvider(): iterable
+    {
+        yield 'add' => [static fn (TestExampleMoney $money) => $money->add(Money::USD('1'))];
+        yield 'subtract' => [static fn (TestExampleMoney $money) => $money->subtract(Money::USD('1'))];
+        yield 'multiply' => [static fn (TestExampleMoney $money) => $money->multiply(2)];
+        yield 'divide' => [static fn (TestExampleMoney $money) => $money->divide(2)];
+        yield 'mod' => [static fn (TestExampleMoney $money) => $money->mod(Money::USD('3'))];
+        yield 'absolute' => [static fn (TestExampleMoney $money) => $money->absolute()];
+        yield 'negative' => [static fn (TestExampleMoney $money) => $money->negative()];
+        yield 'round' => [static fn (TestExampleMoney $money) => $money->round()];
+        yield 'allocate' => [static fn (TestExampleMoney $money) => $money->allocate(1, 2)];
+        yield 'allocateTo' => [static fn (TestExampleMoney $money) => $money->allocateTo(3)];
+    }
+
+    /**
+     * @param \Closure(TestExampleMoney): mixed $operation
+     */
+    #[DataProvider('dataReturnsMoneyOfTheSameClassAsTheOriginalProvider')]
+    public function testReturnsMoneyOfTheSameClassAsTheOriginal(\Closure $operation): void
+    {
+        $result = $operation(TestExampleMoney::USD('10'));
+
+        $parts = is_array($result) ? $result : [$result];
+        $this->assertNotEmpty($parts);
+        $this->assertContainsOnlyInstancesOf(TestExampleMoney::class, $parts);
+    }
+}

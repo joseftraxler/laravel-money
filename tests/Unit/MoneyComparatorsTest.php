@@ -2,33 +2,39 @@
 
 declare(strict_types=1);
 
-use JosefTraxler\LaravelMoney\Currency;
+namespace Tests\Unit;
+
 use JosefTraxler\LaravelMoney\Money;
+use Tests\TestCase;
 
-$eur = Currency::of('EUR');
+final class MoneyComparatorsTest extends TestCase
+{
+    public function testComparesEqualAmounts(): void
+    {
+        $this->assertTrue(Money::EUR(1)->equals(Money::EUR(1)));
+        $this->assertTrue(Money::EUR(1)->greaterThanOrEqual(Money::EUR(1)));
+        $this->assertTrue(Money::EUR(1)->lessThanOrEqual(Money::EUR(1)));
+        $this->assertFalse(Money::EUR(1)->greaterThan(Money::EUR(1)));
+        $this->assertFalse(Money::EUR(1)->lessThan(Money::EUR(1)));
+        $this->assertSame(0, Money::EUR(1)->compare(Money::EUR(1)));
+    }
 
-$eur1 = new Money(1, $eur);
-$Eur1b = new Money(1, $eur);
-$eur2 = new Money(2, $eur);
+    public function testComparesGreaterAmount(): void
+    {
+        $this->assertFalse(Money::EUR(2)->equals(Money::EUR(1)));
+        $this->assertTrue(Money::EUR(2)->greaterThan(Money::EUR(1)));
+        $this->assertTrue(Money::EUR(2)->greaterThanOrEqual(Money::EUR(1)));
+        $this->assertFalse(Money::EUR(2)->lessThan(Money::EUR(1)));
+        $this->assertFalse(Money::EUR(2)->lessThanOrEqual(Money::EUR(1)));
+        $this->assertSame(1, Money::EUR(2)->compare(Money::EUR(1)));
+    }
 
-it('returns true when comparing equal money amounts with equals()')
-    ->assertTrue($eur1->equals($Eur1b));
-
-it('returns true when comparing equal money amounts with greaterThanOrEqual()')
-    ->assertTrue($eur1->greaterThanOrEqual($Eur1b));
-
-it('returns true when comparing equal money amounts with lessThanOrEqual()')
-    ->assertTrue($eur1->lessThanOrEqual($Eur1b));
-
-it('returns true when comparing greater money amount with greaterThan()')
-    ->assertTrue($eur2->greaterThan($eur1));
-
-it('returns true when comparing greater money amount with greaterThanOrEqual()')
-    ->assertTrue($eur2->greaterThanOrEqual($eur1));
-
-it('returns true when comparing lesser money amount with lessThan()')
-    ->assertTrue($eur1->lessThan($eur2));
-
-it('returns true when comparing lesser money amount with lessThanOrEqual()')
-    ->assertTrue($eur1->lessThanOrEqual($eur2))
-;
+    public function testComparesLesserAmount(): void
+    {
+        $this->assertTrue(Money::EUR(1)->lessThan(Money::EUR(2)));
+        $this->assertTrue(Money::EUR(1)->lessThanOrEqual(Money::EUR(2)));
+        $this->assertFalse(Money::EUR(1)->greaterThan(Money::EUR(2)));
+        $this->assertFalse(Money::EUR(1)->greaterThanOrEqual(Money::EUR(2)));
+        $this->assertSame(-1, Money::EUR(1)->compare(Money::EUR(2)));
+    }
+}

@@ -2,57 +2,64 @@
 
 declare(strict_types=1);
 
+namespace Tests\Unit;
+
 use JosefTraxler\LaravelMoney\Money;
+use Tests\TestCase;
 
-function nbsp(string $string): string
+final class MoneyHumanReadableTest extends TestCase
 {
-    return str_replace(' ', "\u{00A0}", $string);
+    public function testPrintsHumanReadableMoney(): void
+    {
+        $this->assertSame('€100.00', Money::EUR(100)->toHumanReadable());
+        $this->assertSame('100.00', Money::EUR(100)->toHumanReadableAmount());
+        $this->assertSame('€', Money::EUR(100)->toHumanReadableCurrency());
+
+        $this->assertSame('¥100', Money::JPY(100)->toHumanReadable());
+        $this->assertSame('100', Money::JPY(100)->toHumanReadableAmount());
+        $this->assertSame('¥', Money::JPY(100)->toHumanReadableCurrency());
+
+        $this->assertSame('$0.00', Money::USD(0)->toHumanReadable());
+        $this->assertSame('0.00', Money::USD(0)->toHumanReadableAmount());
+        $this->assertSame('$', Money::USD(0)->toHumanReadableCurrency());
+
+        $this->assertSame(self::nbsp('CZK 0.00'), Money::CZK(0)->toHumanReadable());
+        $this->assertSame('0.00', Money::CZK(0)->toHumanReadableAmount());
+        $this->assertSame('CZK', Money::CZK(0)->toHumanReadableCurrency());
+    }
+
+    public function testPrintsHumanReadableMoneyInSpecificLocale(): void
+    {
+        $this->assertSame(self::nbsp('100,00 €'), Money::EUR(100)->toHumanReadable('cs_CZ'));
+        $this->assertSame('100,00', Money::EUR(100)->toHumanReadableAmount('cs_CZ'));
+        $this->assertSame('€', Money::EUR(100)->toHumanReadableCurrency('cs_CZ'));
+
+        $this->assertSame(self::nbsp('100 JP¥'), Money::JPY(100)->toHumanReadable('cs_CZ'));
+        $this->assertSame('100', Money::JPY(100)->toHumanReadableAmount('cs_CZ'));
+        $this->assertSame('JP¥', Money::JPY(100)->toHumanReadableCurrency('cs_CZ'));
+
+        $this->assertSame(self::nbsp('0,00 US$'), Money::USD(0)->toHumanReadable('cs_CZ'));
+        $this->assertSame('0,00', Money::USD(0)->toHumanReadableAmount('cs_CZ'));
+        $this->assertSame('US$', Money::USD(0)->toHumanReadableCurrency('cs_CZ'));
+
+        $this->assertSame(self::nbsp('0,00 Kč'), Money::CZK(0)->toHumanReadable('cs_CZ'));
+        $this->assertSame('0,00', Money::CZK(0)->toHumanReadableAmount('cs_CZ'));
+        $this->assertSame('Kč', Money::CZK(0)->toHumanReadableCurrency('cs_CZ'));
+
+        $czk = Money::CZK(1234567.89);
+        $this->assertSame(self::nbsp('1 234 567,89 Kč'), $czk->toHumanReadable('cs_CZ'));
+        $this->assertSame(self::nbsp('1 234 567,89'), $czk->toHumanReadableAmount('cs_CZ'));
+        $this->assertSame(self::nbsp('1 234 567,89 Kč'), $czk->toHumanReadable('cs'));
+        $this->assertSame(self::nbsp('1 234 567,89'), $czk->toHumanReadableAmount('cs'));
+        $this->assertSame(self::nbsp('CZK 1,234,567.89'), $czk->toHumanReadable('en'));
+        $this->assertSame('1,234,567.89', $czk->toHumanReadableAmount('en'));
+
+        $this->assertSame('-₩1,234,567', Money::KRW(-1234567)->toHumanReadable('ko_KR'));
+        $this->assertSame('-1,234,567', Money::KRW(-1234567)->toHumanReadableAmount('ko_KR'));
+    }
+
+    private static function nbsp(string $string): string
+    {
+        return str_replace(' ', "\u{00A0}", $string);
+    }
 }
-
-it('prints human readable money')
-    ->expect(fn () => Money::EUR(100))
-        ->toHumanReadable()->toBe('€100.00')
-        ->toHumanReadableAmount()->toBe('100.00')
-        ->toHumanReadableCurrency()->toBe('€')
-    ->expect(fn () => Money::JPY(100))
-        ->toHumanReadable()->toBe('¥100')
-        ->toHumanReadableAmount()->toBe('100')
-        ->toHumanReadableCurrency()->toBe('¥')
-    ->expect(fn () => Money::USD(0))
-        ->toHumanReadable()->toBe('$0.00')
-        ->toHumanReadableAmount()->toBe('0.00')
-        ->toHumanReadableCurrency()->toBe('$')
-    ->expect(fn () => Money::CZK(0))
-        ->toHumanReadable()->toBe(nbsp("CZK 0.00"))
-        ->toHumanReadableAmount()->toBe('0.00')
-        ->toHumanReadableCurrency()->toBe('CZK')
-;
-
-it('prints human readable money in specific locale')
-    ->expect(fn () => Money::EUR(100))
-        ->toHumanReadable('cs_CZ')->toBe(nbsp("100,00 €"))
-        ->toHumanReadableAmount('cs_CZ')->toBe('100,00')
-        ->toHumanReadableCurrency('cs_CZ')->toBe('€')
-    ->expect(fn () => Money::JPY(100))
-        ->toHumanReadable('cs_CZ')->toBe(nbsp("100 JP¥"))
-        ->toHumanReadableAmount('cs_CZ')->toBe('100')
-        ->toHumanReadableCurrency('cs_CZ')->toBe('JP¥')
-    ->expect(fn () => Money::USD(0))
-        ->toHumanReadable('cs_CZ')->toBe(nbsp("0,00 US$"))
-        ->toHumanReadableAmount('cs_CZ')->toBe('0,00')
-        ->toHumanReadableCurrency('cs_CZ')->toBe('US$')
-    ->expect(fn () => Money::CZK(0))
-        ->toHumanReadable('cs_CZ')->toBe(nbsp("0,00 Kč"))
-        ->toHumanReadableAmount('cs_CZ')->toBe('0,00')
-        ->toHumanReadableCurrency('cs_CZ')->toBe('Kč')
-    ->expect(fn () => Money::CZK(1234567.89))
-        ->toHumanReadable('cs_CZ')->toBe(nbsp("1 234 567,89 Kč"))
-        ->toHumanReadableAmount('cs_CZ')->toBe(nbsp("1 234 567,89"))
-        ->toHumanReadable('cs')->toBe(nbsp("1 234 567,89 Kč"))
-        ->toHumanReadableAmount('cs')->toBe(nbsp("1 234 567,89"))
-        ->toHumanReadable('en')->toBe(nbsp("CZK 1,234,567.89"))
-        ->toHumanReadableAmount('en')->toBe(nbsp("1,234,567.89"))
-    ->expect(fn () => Money::KRW(-1234567))
-        ->toHumanReadable('ko_KR')->toBe(nbsp("-₩1,234,567"))
-        ->toHumanReadableAmount('ko_KR')->toBe(nbsp("-1,234,567"))
-;

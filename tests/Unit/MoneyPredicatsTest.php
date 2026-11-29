@@ -2,34 +2,23 @@
 
 declare(strict_types=1);
 
-use JosefTraxler\LaravelMoney\Currency;
+namespace Tests\Unit;
+
 use JosefTraxler\LaravelMoney\Money;
+use PHPUnit\Framework\Attributes\TestWith;
+use Tests\TestCase;
 
-$eur = Currency::of('EUR');
+final class MoneyPredicatsTest extends TestCase
+{
+    #[TestWith([1, true, false, false], 'positive')]
+    #[TestWith([-1, false, false, true], 'negative')]
+    #[TestWith([0, false, true, false], 'zero')]
+    public function testDetectsTheSignOfTheAmount(int $amount, bool $positive, bool $zero, bool $negative): void
+    {
+        $money = Money::EUR($amount);
 
-it('returns true for isPositive when amount is positive')
-    ->assertTrue((new Money(1, $eur))->isPositive());
-
-it('returns false for isZero when amount is positive')
-    ->assertFalse((new Money(1, $eur))->isZero());
-
-it('returns false for isNegative when amount is positive')
-    ->assertFalse((new Money(1, $eur))->isNegative());
-
-it('returns true for isNegative when amount is negative')
-    ->assertTrue((new Money(-1, $eur))->isNegative());
-
-it('returns false for isZero when amount is negative')
-    ->assertFalse((new Money(-1, $eur))->isZero());
-
-it('returns false for isPositive when amount is negative')
-    ->assertFalse((new Money(-1, $eur))->isPositive());
-
-it('returns true for isZero when amount is zero')
-    ->assertTrue((new Money(0, $eur))->isZero());
-
-it('returns false for isPositive when amount is zero')
-    ->assertFalse((new Money(0, $eur))->isPositive());
-
-it('returns false for isNegative when amount is zero')
-    ->assertFalse((new Money(0, $eur))->isNegative());
+        $this->assertSame($positive, $money->isPositive());
+        $this->assertSame($zero, $money->isZero());
+        $this->assertSame($negative, $money->isNegative());
+    }
+}

@@ -42,7 +42,7 @@
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.95",
         "phpstan/phpstan": "^2.1",
-        "pestphp/pest": "^4.6"
+        "phpunit/phpunit": "^12.5"
     },
     "conflict": {
         "illuminate/database": "<12"
@@ -51,7 +51,7 @@
         "cs-fix": "php-cs-fixer fix",
         "cs": "php-cs-fixer check",
         "stan": "phpstan analyse -c phpstan.neon",
-        "test": "pest"
+        "test": "phpunit"
     },
     "extra": {
         "laravel": {
