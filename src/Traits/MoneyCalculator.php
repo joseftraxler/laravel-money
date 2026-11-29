@@ -8,6 +8,7 @@ use JosefTraxler\LaravelMoney\Contracts\Money;
 use JosefTraxler\LaravelMoney\Enums\RoundMode;
 use JosefTraxler\LaravelMoney\Enums\RoundUnit;
 use JosefTraxler\LaravelMoney\Exceptions\DivisionByZeroException;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\NullableMoney;
 use JosefTraxler\LaravelMoney\Support\Allocator;
@@ -45,9 +46,14 @@ trait MoneyCalculator
 
     /**
      * @param int|numeric-string $multiplier
+     *
+     * @throws InvalidNumberException
      */
     public function multiply(int|string $multiplier): static
     {
+        if (is_string($multiplier) && ! self::isDecimalNotation($multiplier)) {
+            throw InvalidNumberException::multiplier($multiplier);
+        }
         return static::fromCents(
             Calculator::multiply($this->getCents(), (string) $multiplier),
             $this->getCurrency(),
@@ -57,16 +63,21 @@ trait MoneyCalculator
     /**
      * @param int|numeric-string $divisor
      *
+     * @throws InvalidNumberException
      * @throws DivisionByZeroException
      */
     public function divide(int|string $divisor): static
     {
+        if (is_string($divisor) && ! self::isDecimalNotation($divisor)) {
+            throw InvalidNumberException::divisor($divisor);
+        }
+        $divisor = (string) $divisor;
         // digits beyond the scale of the calculation are ignored, so they make no divisor non-zero
-        if (bccomp((string) $divisor, '0', Calculator::SCALE) === 0) {
+        if (bccomp($divisor, '0', Calculator::SCALE) === 0) {
             throw DivisionByZeroException::divide();
         }
         return static::fromCents(
-            Calculator::divide($this->getCents(), (string) $divisor),
+            Calculator::divide($this->getCents(), $divisor),
             $this->getCurrency(),
         );
     }
@@ -208,6 +219,14 @@ trait MoneyCalculator
             Calculator::roundToUnit($this->getCents(), $unit->toCentsUnit($this->getCurrency()), $mode),
             $this->getCurrency(),
         );
+    }
+
+    /**
+     * Excludes numeric strings that bcmath does not accept, e.g. "1e2" or " 2".
+     */
+    private static function isDecimalNotation(string $number): bool
+    {
+        return preg_match('/^[+-]?(\d+(\.\d*)?|\.\d+)\z/', $number) === 1;
     }
 
     /**

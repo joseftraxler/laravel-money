@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use JosefTraxler\LaravelMoney\Exceptions\DivisionByZeroException;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroDivisorException;
 use JosefTraxler\LaravelMoney\Money;
@@ -50,6 +51,47 @@ final class MoneyOperationsTest extends TestCase
         $this->expectExceptionMessage('Cannot divide money by zero.');
 
         Money::USD(6)->divide($divisor);
+    }
+
+    #[TestWith(['2.5', '25.00'])]
+    #[TestWith(['+2', '20.00'])]
+    #[TestWith(['-2', '-20.00'])]
+    #[TestWith(['.5', '5.00'])]
+    #[TestWith(['2.', '20.00'])]
+    public function testAcceptsNumbersInDecimalNotation(string $number, string $product): void
+    {
+        $this->assertSame($product, Money::USD(10)->multiply($number)->getDecimal());
+        $this->assertSame('10.00', Money::USD(10)->multiply($number)->divide($number)->getDecimal());
+    }
+
+    #[TestWith(['1e2'], 'exponent')]
+    #[TestWith(['2.5E-3'], 'exponent with a decimal point')]
+    #[TestWith([' 2'], 'leading whitespace')]
+    #[TestWith(['2 '], 'trailing whitespace')]
+    #[TestWith(["2\n"], 'trailing newline')]
+    #[TestWith([''], 'empty string')]
+    #[TestWith(['-'], 'sign only')]
+    #[TestWith(['0x1A'], 'hexadecimal')]
+    #[TestWith(['1_000'], 'digit separator')]
+    public function testRejectsAMultiplierNotInDecimalNotation(string $multiplier): void
+    {
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage("Multiplier must be an integer or a number in decimal notation, \"{$multiplier}\" given.");
+
+        Money::USD(10)->multiply($multiplier);
+    }
+
+    #[TestWith(['1e2'], 'exponent')]
+    #[TestWith(['0e0'], 'zero in exponent notation')]
+    #[TestWith([' 2'], 'leading whitespace')]
+    #[TestWith(["2\n"], 'trailing newline')]
+    #[TestWith([''], 'empty string')]
+    public function testRejectsADivisorNotInDecimalNotation(string $divisor): void
+    {
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage("Divisor must be an integer or a number in decimal notation, \"{$divisor}\" given.");
+
+        Money::USD(10)->divide($divisor);
     }
 
     public function testDividesByTheSmallestNonZeroDivisor(): void
