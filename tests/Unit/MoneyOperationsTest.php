@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use JosefTraxler\LaravelMoney\Currency;
+use JosefTraxler\LaravelMoney\Exceptions\DivisionByZeroException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
+use JosefTraxler\LaravelMoney\Exceptions\ZeroDivisorException;
 use JosefTraxler\LaravelMoney\Money;
 
 $usd = Currency::of('USD');
@@ -33,10 +35,27 @@ it('divides money amount by a number correctly')
     ->expect($usd6->divide(2)->getDecimal())
     ->toBe("3.00");
 
-it('throws exception when divide by zero')
-    ->expect(fn () => $usd6->divide(0))
-    ->throws(\InvalidArgumentException::class)
+it('throws exception when divide by zero', function (int|string $divisor) use ($usd6) {
+    expect(fn () => $usd6->divide($divisor))
+        ->toThrow(DivisionByZeroException::class, 'Cannot divide money by zero.');
+})->with([0, '0', '0.00', '-0', '0.000000000000001', '-0.000000000000009']);
+
+it('divides by the smallest non-zero divisor')
+    ->expect(Money::USD('0.01')->divide('0.00000000000001')->getDecimal())->toBe('1000000000000.00')
 ;
+
+it('throws division by zero exceptions catchable as zero divisor and invalid argument', function (Closure $operation) {
+    // toThrow() cannot check an interface, it takes a name that is not a class for a message
+    try {
+        $operation();
+    } catch (ZeroDivisorException $e) {
+        expect($e)->toBeInstanceOf(\InvalidArgumentException::class);
+        return;
+    }
+    $this->fail('ZeroDivisorException was not thrown.');
+})->with([
+    'divide' => fn () => Money::USD('10')->divide(0),
+]);
 
 it('throws exception add different currencies')
     ->expect(fn () => Money::EUR('5')->add(Money::USD('10')))

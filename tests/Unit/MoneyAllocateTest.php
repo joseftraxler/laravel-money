@@ -5,6 +5,7 @@ declare(strict_types=1);
 use JosefTraxler\LaravelMoney\Contracts\Money as MoneyContract;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyAllocationException;
 use JosefTraxler\LaravelMoney\Exceptions\NoRatiosException;
+use JosefTraxler\LaravelMoney\Exceptions\ZeroDivisorException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroRatiosSumException;
 use JosefTraxler\LaravelMoney\Money;
 
@@ -142,6 +143,33 @@ it('throws exception for invalid number of parts', function (int $n) {
     expect(fn () => Money::USD('10')->allocateTo($n))
         ->toThrow(MoneyAllocationException::class, "Number of parts must be greater than zero, {$n} given.");
 })->with([0, -1]);
+
+it('throws exceptions catchable as zero divisor when there is nothing to allocate into', function (Closure $operation) {
+    // toThrow() cannot check an interface, it takes a name that is not a class for a message
+    try {
+        $operation();
+    } catch (ZeroDivisorException $e) {
+        expect($e)->toBeInstanceOf(MoneyAllocationException::class);
+        return;
+    }
+    $this->fail('ZeroDivisorException was not thrown.');
+})->with([
+    'no ratios' => fn () => Money::USD('10')->allocate(),
+    'zero ratios' => fn () => Money::USD('10')->allocate(0, 0),
+]);
+
+it('does not treat misuse of allocation as zero divisor', function (Closure $operation) {
+    try {
+        $operation();
+    } catch (MoneyAllocationException $e) {
+        expect($e)->not->toBeInstanceOf(ZeroDivisorException::class);
+        return;
+    }
+    $this->fail('MoneyAllocationException was not thrown.');
+})->with([
+    'negative ratio' => fn () => Money::USD('10')->allocate(1, -1),
+    'zero parts' => fn () => Money::USD('10')->allocateTo(0),
+]);
 
 it('throws allocation exceptions catchable as invalid argument', function () {
     expect(fn () => Money::USD('10')->allocate())->toThrow(\InvalidArgumentException::class);

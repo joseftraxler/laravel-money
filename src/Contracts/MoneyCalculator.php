@@ -6,6 +6,7 @@ namespace JosefTraxler\LaravelMoney\Contracts;
 
 use JosefTraxler\LaravelMoney\Enums\RoundMode;
 use JosefTraxler\LaravelMoney\Enums\RoundUnit;
+use JosefTraxler\LaravelMoney\Exceptions\DivisionByZeroException;
 use JosefTraxler\LaravelMoney\Exceptions\NoRatiosException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroRatiosSumException;
 
@@ -22,6 +23,8 @@ interface MoneyCalculator
 
     /**
      * @param int|numeric-string $divisor
+     *
+     * @throws DivisionByZeroException when the divisor is zero (digits beyond 14 decimal places are ignored)
      */
     public function divide(int|string $divisor): Money;
 

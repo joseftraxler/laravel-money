@@ -7,6 +7,7 @@ namespace JosefTraxler\LaravelMoney\Traits;
 use JosefTraxler\LaravelMoney\Contracts\Money;
 use JosefTraxler\LaravelMoney\Enums\RoundMode;
 use JosefTraxler\LaravelMoney\Enums\RoundUnit;
+use JosefTraxler\LaravelMoney\Exceptions\DivisionByZeroException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\Support\Allocator;
 
@@ -53,11 +54,14 @@ trait MoneyCalculator
 
     /**
      * @param int|numeric-string $divisor
+     *
+     * @throws DivisionByZeroException
      */
     public function divide(int|string $divisor): Money
     {
-        if ((float) $divisor === 0.0) {
-            throw new \InvalidArgumentException('Division by zero is not allowed');
+        // moneyphp ignores digits beyond its scale of 14 decimal places when checking for zero
+        if (bccomp((string) $divisor, '0', 14) === 0) {
+            throw DivisionByZeroException::divide();
         }
         return static::fromCents(
             self::toMoneyPhp($this)->divide($divisor)->getAmount(),
