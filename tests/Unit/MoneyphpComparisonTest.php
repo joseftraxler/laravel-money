@@ -106,6 +106,16 @@ final class MoneyphpComparisonTest extends TestCase
                             $this->assertSame('0', $money->round($mode, $unit)->getCents());
                             continue;
                         }
+                        if (strlen(ltrim($amount, '-')) < $centsUnit && in_array($mode, [RoundMode::Up, RoundMode::Down], true)) {
+                            // moneyphp rounds amounts with fewer digits than the unit to zero even up or down,
+                            // the correct result is zero or the unit with the sign of the rounding direction
+                            $this->assertSame(
+                                self::roundedUpOrDownToALargerUnit($amount, $centsUnit, $mode),
+                                $money->round($mode, $unit)->getCents(),
+                                "{$amount} {$currency} rounded {$mode->name} to {$unit->name}",
+                            );
+                            continue;
+                        }
                         $this->assertSame(
                             self::moneyphp($amount)->roundToUnit($centsUnit, self::moneyphpRoundingMode($mode))->getAmount(),
                             $money->round($mode, $unit)->getCents(),
@@ -164,6 +174,22 @@ final class MoneyphpComparisonTest extends TestCase
             $pairs[] = [$amount, Money::fromCents($amount, 'USD')->negative()->getCents()];
         }
         return $pairs;
+    }
+
+    /**
+     * Result of rounding up or down an amount with fewer digits than the unit.
+     *
+     * @param numeric-string $amount
+     * @return numeric-string
+     */
+    private static function roundedUpOrDownToALargerUnit(string $amount, int $centsUnit, RoundMode $mode): string
+    {
+        $unit = bcpow('10', (string) $centsUnit);
+        return match (true) {
+            $amount === '0' => '0',
+            $mode === RoundMode::Up => str_starts_with($amount, '-') ? '0' : $unit,
+            default => str_starts_with($amount, '-') ? '-' . $unit : '0',
+        };
     }
 
     /**
