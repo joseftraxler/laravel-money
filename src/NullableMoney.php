@@ -1,0 +1,99 @@
+<?php
+
+declare(strict_types=1);
+
+namespace JosefTraxler\LaravelMoney;
+
+use JosefTraxler\LaravelMoney\Contracts\Money as MoneyContract;
+use JosefTraxler\LaravelMoney\Exceptions\MoneyAllocationException;
+use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
+use JosefTraxler\LaravelMoney\Exceptions\ZeroDivisorException;
+
+/**
+ * Proxy returned by Money::nullable(). It forwards the dividing operations to the wrapped money
+ * and returns null instead of throwing when the result is undefined because of division by zero
+ * (any ZeroDivisorException). Other errors, e.g. a currency mismatch or a negative ratio, still throw.
+ *
+ * Only the dividing operations are available, new dividing operations are added here.
+ */
+final class NullableMoney
+{
+    private function __construct(
+        private readonly MoneyContract $money,
+    ) {
+    }
+
+    /**
+     * @internal use Money::nullable()
+     */
+    public static function of(MoneyContract $money): self
+    {
+        return new self($money);
+    }
+
+    /**
+     * @return numeric-string|null null when the given amount is zero
+     *
+     * @throws MoneyMismatchCurrencyException
+     */
+    public function ratioOf(MoneyContract $money): ?string
+    {
+        return self::nullOnZeroDivisor(fn (): string => $this->money->ratioOf($money));
+    }
+
+    /**
+     * @param int|numeric-string $divisor
+     * @return MoneyContract|null null when the divisor is zero
+     */
+    public function divide(int|string $divisor): ?MoneyContract
+    {
+        return self::nullOnZeroDivisor(fn (): MoneyContract => $this->money->divide($divisor));
+    }
+
+    /**
+     * @return MoneyContract|null null when the divisor is zero
+     *
+     * @throws MoneyMismatchCurrencyException
+     */
+    public function mod(MoneyContract $divisor): ?MoneyContract
+    {
+        return self::nullOnZeroDivisor(fn (): MoneyContract => $this->money->mod($divisor));
+    }
+
+    /**
+     * @param int<0, max> ...$ratios
+     * @return non-empty-list<MoneyContract>|null null when no ratios are given or all ratios are zero
+     *
+     * @throws MoneyAllocationException when a ratio is negative
+     */
+    public function allocate(int ...$ratios): ?array
+    {
+        return self::nullOnZeroDivisor(fn (): array => $this->money->allocate(...$ratios));
+    }
+
+    /**
+     * @param int<0, max> $n
+     * @return non-empty-list<MoneyContract>|null null when the number of parts is zero
+     *
+     * @throws MoneyAllocationException when the number of parts is negative
+     */
+    public function allocateTo(int $n): ?array
+    {
+        // the contract accepts only a positive number of parts, zero parts is the undefined result here
+        return $n === 0 ? null : $this->money->allocateTo($n);
+    }
+
+    /**
+     * @template T
+     * @param \Closure(): T $operation
+     * @return T|null
+     */
+    private static function nullOnZeroDivisor(\Closure $operation): mixed
+    {
+        try {
+            return $operation();
+        } catch (ZeroDivisorException) {
+            return null;
+        }
+    }
+}

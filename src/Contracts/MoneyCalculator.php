@@ -11,6 +11,7 @@ use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\Exceptions\NoRatiosException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroPartsException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroRatiosSumException;
+use JosefTraxler\LaravelMoney\NullableMoney;
 
 interface MoneyCalculator
 {
@@ -75,6 +76,13 @@ interface MoneyCalculator
      * @throws ZeroPartsException when the number of parts is zero
      */
     public function allocateTo(int $n): array;
+
+    /**
+     * Proxy for the dividing operations (ratioOf(), divide(), mod(), allocate(), allocateTo())
+     * that returns null instead of throwing when the result is undefined because of division by zero.
+     * Other errors, e.g. a currency mismatch, still throw.
+     */
+    public function nullable(): NullableMoney;
 
     public function isNegative(): bool;
 

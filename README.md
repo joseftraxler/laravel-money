@@ -216,6 +216,17 @@ try {
 
 All of them also extend `\InvalidArgumentException`.
 
+When a missing result is fine (e.g. to show a placeholder), call the operation through `nullable()`.
+It returns `null` instead of throwing when the result is undefined because of division by zero:
+
+```php
+$share = $part->nullable()->ratioOf($total) ?? '-';
+$parts = $budget->nullable()->allocate(...$ratios) ?? [];
+```
+
+Only `ratioOf()`, `divide()`, `mod()`, `allocate()` and `allocateTo()` can be called through `nullable()`.
+Other errors still throw, e.g. `MoneyMismatchCurrencyException` or `MoneyAllocationException` for a negative ratio.
+
 ### Allocation
 
 `divide()` rounds the result on its own, so splitting an amount into parts this way can lose minor units

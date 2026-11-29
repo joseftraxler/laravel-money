@@ -9,6 +9,7 @@ use JosefTraxler\LaravelMoney\Enums\RoundMode;
 use JosefTraxler\LaravelMoney\Enums\RoundUnit;
 use JosefTraxler\LaravelMoney\Exceptions\DivisionByZeroException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
+use JosefTraxler\LaravelMoney\NullableMoney;
 use JosefTraxler\LaravelMoney\Support\Allocator;
 
 /**
@@ -129,6 +130,11 @@ trait MoneyCalculator
             fn (string $cents): Money => static::fromCents($cents, $this->getCurrency()),
             Allocator::allocateTo($this->getCents(), $n),
         );
+    }
+
+    public function nullable(): NullableMoney
+    {
+        return NullableMoney::of($this);
     }
 
     public function isNegative(): bool
