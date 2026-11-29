@@ -21,6 +21,7 @@ for Laravel – currency precision from configuration, Eloquent casts and value 
 - Decimal and cents-based factory methods
 - Exact arithmetic operations using `bcmath`
 - Lossless allocation of amounts by ratios or into equal parts
+- Sum, minimum and maximum of amounts
 - Human-readable formatting using PHP `intl`
 - Eloquent casts for decimal and cents database columns
 - Support for fixed currency and currency-column casts
@@ -314,6 +315,22 @@ Money::EUR('10.00')->isPositive(); // => true
 Money::EUR('-10.00')->isNegative(); // => true
 Money::EUR('0.00')->isZero(); // => true
 ```
+
+## Aggregation
+
+```php
+Money::sum($a, $b, $c); // the sum
+Money::min($a, $b, $c); // the smallest amount
+Money::max($debt->negative(), Money::zero('EUR')); // a debt as a positive amount, otherwise zero
+
+// a list that may be empty is summed from zero
+Money::zero('EUR')->add(...$invoice->items->pluck('price'));
+```
+
+All of them need at least one amount, `min()` and `max()` return the first one of equal amounts.
+Any iterable can be unpacked into them as well as into `add()` and `subtract()`. PHP unpacks string keys
+as named arguments, so pass a list with string keys without them (e.g. `->values()`).
+They throw `MoneyMismatchCurrencyException` for an amount in another currency.
 
 ## Formatting
 
