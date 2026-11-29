@@ -127,6 +127,13 @@ Money::fromDecimal('123.45', Currency::of('EUR'));
 Money::fromCents(12345, 'EUR'); // 123.45 EUR
 ```
 
+### Zero
+
+```php
+Money::zero('EUR'); // 0.00 EUR
+Money::zero($currency); // the currency can come from a variable
+```
+
 ### Numeric strings are recommended
 
 The package accepts integers, floats, and numeric strings for convenience:
