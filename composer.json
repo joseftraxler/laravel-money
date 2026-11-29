@@ -51,7 +51,8 @@
         "cs-fix": "php-cs-fixer fix",
         "cs": "php-cs-fixer check",
         "stan": "phpstan analyse -c phpstan.neon",
-        "test": "phpunit"
+        "test": "phpunit",
+        "coverage": "phpunit --coverage-text"
     },
     "extra": {
         "laravel": {

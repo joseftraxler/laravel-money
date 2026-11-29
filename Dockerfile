@@ -9,6 +9,10 @@ RUN apt-get update \
     && docker-php-ext-install bcmath gmp intl \
     && rm -rf /var/lib/apt/lists/*
 
+# code coverage driver for `composer coverage`
+RUN pecl install pcov \
+    && docker-php-ext-enable pcov
+
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 # the global configuration is owned by root and only read by the host user the container runs as,

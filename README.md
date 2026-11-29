@@ -439,6 +439,13 @@ Run the test suite:
 composer test
 ```
 
+Show code coverage (requires a coverage driver such as PCOV or Xdebug, the development image below has PCOV).
+CI requires 100 % line coverage:
+
+```bash
+composer coverage
+```
+
 Run static analysis:
 
 ```bash
@@ -464,6 +471,7 @@ To run them without installing PHP and its extensions locally, use the developme
 docker build -t laravel-money-dev .
 docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev composer install
 docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev composer test
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev composer coverage
 ```
 
 ## Contributing
@@ -473,6 +481,7 @@ Contributions are welcome.
 Before opening a pull request, please ensure:
 
 - tests pass: `composer test`
+- code coverage stays at 100 %: `composer coverage`
 - code style passes: `composer cs`
 - static analysis passes: `composer stan`
 
