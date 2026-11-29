@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace JosefTraxler\LaravelMoney\Traits;
 
-use JosefTraxler\LaravelMoney\Contracts\Money;
-
 /**
  * @phpstan-require-implements \JosefTraxler\LaravelMoney\Contracts\MoneyGettable
  * @phpstan-require-implements \JosefTraxler\LaravelMoney\Contracts\MoneyFactory
@@ -26,7 +24,7 @@ trait MoneySerializable
         return json_encode($this->jsonSerialize(), flags: JSON_THROW_ON_ERROR);
     }
 
-    public static function fromJson(string $json): Money
+    public static function fromJson(string $json): static
     {
         $data = (array) json_decode($json, true, flags: JSON_THROW_ON_ERROR);
 

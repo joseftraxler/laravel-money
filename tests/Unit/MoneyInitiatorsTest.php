@@ -9,6 +9,7 @@ use JosefTraxler\LaravelMoney\Currency;
 use JosefTraxler\LaravelMoney\Money;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
+use Tests\Examples\TestExampleMoney;
 use Tests\TestCase;
 
 final class MoneyInitiatorsTest extends TestCase
@@ -108,6 +109,14 @@ final class MoneyInitiatorsTest extends TestCase
         $this->assertSame('1', Money::fromCents('+001', 'JPY')->getCents());
         $this->assertSame('0', Money::fromCents('-0', 'JPY')->getDecimal());
         $this->assertSame('0', Money::fromCents('-0', 'JPY')->getCents());
+    }
+
+    public function testCreatesMoneyOfTheClassItIsCalledOn(): void
+    {
+        $this->assertInstanceOf(TestExampleMoney::class, TestExampleMoney::fromDecimal('1.00', 'USD'));
+        $this->assertInstanceOf(TestExampleMoney::class, TestExampleMoney::fromCents(100, 'USD'));
+        $this->assertInstanceOf(TestExampleMoney::class, TestExampleMoney::fromJson('{"decimal":"1.00","currency":"USD"}'));
+        $this->assertInstanceOf(TestExampleMoney::class, TestExampleMoney::USD('1.00'));
     }
 
     private static function assertMoney(string $decimal, string $currency, MoneyContract $money): void

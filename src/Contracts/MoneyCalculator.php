@@ -15,40 +15,30 @@ use JosefTraxler\LaravelMoney\NullableMoney;
 
 interface MoneyCalculator
 {
-    /**
-     * @return static&Money
-     */
-    public function add(Money ...$money): Money;
+    public function add(Money ...$money): static;
 
-    /**
-     * @return static&Money
-     */
-    public function subtract(Money ...$money): Money;
+    public function subtract(Money ...$money): static;
 
     /**
      * @param int|numeric-string $multiplier
-     * @return static&Money
      */
-    public function multiply(int|string $multiplier): Money;
+    public function multiply(int|string $multiplier): static;
 
     /**
      * @param int|numeric-string $divisor
-     * @return static&Money
      *
      * @throws DivisionByZeroException when the divisor is zero (digits beyond 14 decimal places are ignored)
      */
-    public function divide(int|string $divisor): Money;
+    public function divide(int|string $divisor): static;
 
     /**
      * Remainder after dividing the amount by another amount in the same currency.
      * The remainder has the sign of the dividend.
      *
-     * @return static&Money
-     *
      * @throws MoneyMismatchCurrencyException
      * @throws DivisionByZeroException when the divisor is zero
      */
-    public function mod(Money $divisor): Money;
+    public function mod(Money $divisor): static;
 
     /**
      * Ratio of the amount to another amount in the same currency, truncated to 14 decimal places.
@@ -60,15 +50,9 @@ interface MoneyCalculator
      */
     public function ratioOf(Money $money): string;
 
-    /**
-     * @return static&Money
-     */
-    public function absolute(): Money;
+    public function absolute(): static;
 
-    /**
-     * @return static&Money
-     */
-    public function negative(): Money;
+    public function negative(): static;
 
     /**
      * Splits the amount by the given ratios without losing any minor units. A single ratio
@@ -76,7 +60,7 @@ interface MoneyCalculator
      * positive.
      *
      * @param int<0, max> ...$ratios
-     * @return non-empty-list<static&Money> parts in the order of the ratios
+     * @return non-empty-list<static> parts in the order of the ratios
      *
      * @throws NoRatiosException when no ratios are given
      * @throws ZeroRatiosSumException when all ratios are zero
@@ -87,7 +71,7 @@ interface MoneyCalculator
      * Splits the amount into n equal parts without losing any minor units.
      *
      * @param positive-int $n
-     * @return non-empty-list<static&Money>
+     * @return non-empty-list<static>
      *
      * @throws ZeroPartsException when the number of parts is zero
      */
@@ -120,11 +104,8 @@ interface MoneyCalculator
 
     public function compare(Money $money): int;
 
-    /**
-     * @return static&Money
-     */
     public function round(
         RoundMode $mode = RoundMode::HalfUp,
         RoundUnit $unit = RoundUnit::MajorUnit
-    ): Money;
+    ): static;
 }
