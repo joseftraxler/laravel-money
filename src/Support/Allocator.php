@@ -20,10 +20,6 @@ use JosefTraxler\LaravelMoney\Exceptions\ZeroRatiosSumException;
  */
 final class Allocator
 {
-    private function __construct()
-    {
-    }
-
     /**
      * Splits the amount by the given ratios. Leftover cents go one by one to the parts
      * with the largest fractions cut off by rounding down, on equal fractions to the first ones.
