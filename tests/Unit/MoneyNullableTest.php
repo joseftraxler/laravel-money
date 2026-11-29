@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyAllocationException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\Money;
@@ -71,6 +72,13 @@ final class MoneyNullableTest extends TestCase
 
         // a zero amount in another currency also checks that the currency is checked before the zero
         Money::USD('10')->nullable()->{$method}(Money::EUR('0'));
+    }
+
+    public function testStillThrowsOnADivisorNotInDecimalNotation(): void
+    {
+        $this->expectException(InvalidNumberException::class);
+
+        Money::USD('10')->nullable()->divide('0e0');
     }
 
     public function testStillThrowsOnANegativeRatio(): void
