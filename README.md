@@ -10,6 +10,8 @@
 A lightweight Laravel package for working with money values, currencies, formatting, arithmetic operations, and Eloquent casts.
 
 Laravel Money provides a small immutable `Money` value object with currency-aware precision handling and convenient integration for Laravel applications.
+It is inspired by [`moneyphp/money`](https://github.com/moneyphp/money), but has no dependency on it and is designed
+for Laravel – currency precision from configuration, Eloquent casts and value objects that are easy to work with in tests.
 
 ## Features
 
@@ -17,7 +19,7 @@ Laravel Money provides a small immutable `Money` value object with currency-awar
 - ISO 4217-style currency code validation
 - Currency-specific precision support
 - Decimal and cents-based factory methods
-- Arithmetic operations usually powered by [`moneyphp/money`](https://github.com/moneyphp/money)
+- Exact arithmetic operations using `bcmath`
 - Lossless allocation of amounts by ratios or into equal parts
 - Human-readable formatting using PHP `intl`
 - Eloquent casts for decimal and cents database columns
@@ -29,7 +31,7 @@ Laravel Money provides a small immutable `Money` value object with currency-awar
 
 - PHP 8.4+
 - Laravel 12+
-- PHP `intl` extension
+- PHP `bcmath` and `intl` extensions
 
 ## Installation
 
@@ -203,7 +205,9 @@ Money::EUR('-10.00')->absolute(); // => 10.00 EUR
 $ten->negative(); // => -10.00 EUR
 ```
 
-Arithmetic operations are currency-aware and usually delegated to `moneyphp/money`.
+Arithmetic operations are currency-aware and calculated exactly with `bcmath` on amounts in minor units.
+`multiply()` and `divide()` calculate with 14 decimal places and round the result half up to minor units.
+The results are the same as those of `moneyphp/money` with `BcMathCalculator`.
 `mod()` returns the remainder with the sign of the dividend and `ratioOf()` returns a numeric-string
 truncated to 14 decimal places. Both accept only an amount in the same currency, otherwise they throw
 `MoneyMismatchCurrencyException`.
