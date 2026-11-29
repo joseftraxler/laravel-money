@@ -26,6 +26,7 @@ final class MoneyNullableTest extends TestCase
         $this->assertNull($money->nullable()->mod(Money::USD('0')));
         $this->assertNull($money->nullable()->allocate());
         $this->assertNull($money->nullable()->allocate(0, 0));
+        $this->assertNull($money->nullable()->allocate('0.0', '0'));
         $this->assertNull($money->nullable()->allocateTo(0));
     }
 
@@ -72,6 +73,13 @@ final class MoneyNullableTest extends TestCase
 
         // a zero amount in another currency also checks that the currency is checked before the zero
         Money::USD('10')->nullable()->{$method}(Money::EUR('0'));
+    }
+
+    public function testStillThrowsOnARatioNotInDecimalNotation(): void
+    {
+        $this->expectException(InvalidNumberException::class);
+
+        Money::USD('10')->nullable()->allocate('1e2');
     }
 
     public function testStillThrowsOnADivisorNotInDecimalNotation(): void

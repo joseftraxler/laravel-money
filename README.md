@@ -249,8 +249,9 @@ Other errors still throw, e.g. `MoneyMismatchCurrencyException` or `MoneyAllocat
 the parts always add up exactly to the original amount and keep its currency.
 
 ```php
-// split by ratios (non-negative integers), the parts are returned in the order of the ratios
+// split by ratios (non-negative integers or decimal numeric-strings), the parts are returned in the order of the ratios
 [$first, $second] = Money::USD('0.10')->allocate(1, 2); // "0.03", "0.07"
+Money::USD('100')->allocate('12.345', '7.655'); // ["61.73", "38.27"], e.g. by cubic metres read from meters
 $parts = Money::USD('100')->allocate(...$ratios);
 Money::USD('-0.05')->allocate(1, 1, 1); // ["-0.02", "-0.02", "-0.01"], see the note below
 
@@ -262,8 +263,9 @@ Leftover minor units are given to the parts with the largest fraction cut off by
 to the first parts. Negative amounts are split as a mirror image of positive ones, so refunding an allocated amount
 gives each part back exactly what it got. This differs from `moneyphp/money`, which splits `-0.05` into three parts
 as `-0.01, -0.02, -0.02`.
-A zero ratio gives a zero part, but at least one ratio must be positive. Decimal ratios can be
-converted to integers by scaling, e.g. `0.25, 0.75` to `25, 75`. To keep the keys of an array of ratios,
+A zero ratio gives a zero part, but at least one ratio must be positive. Decimal ratios are calculated exactly
+with all their decimal places and must be in decimal notation, otherwise they throw `InvalidNumberException`
+(as in [`multiply()` and `divide()`](#arithmetic)). To keep the keys of an array of ratios,
 combine the keys with the result: `array_combine(array_keys($ratios), $money->allocate(...$ratios))`.
 A negative ratio or `allocateTo()` with a negative `n` throw `MoneyAllocationException`, which extends
 `\InvalidArgumentException`. Calling `allocate()` without any ratio (e.g. with ratios from an empty data set)

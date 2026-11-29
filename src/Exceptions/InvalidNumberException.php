@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace JosefTraxler\LaravelMoney\Exceptions;
 
 /**
- * Thrown when a multiplier or a divisor is a string that is not a number in decimal notation (e.g. "1e2" or " 2").
+ * Thrown when a multiplier, a divisor or a ratio is a string that is not a number in decimal notation (e.g. "1e2" or " 2").
  */
 final class InvalidNumberException extends \InvalidArgumentException implements MoneyException
 {
@@ -17,6 +17,11 @@ final class InvalidNumberException extends \InvalidArgumentException implements 
     public static function divisor(string $divisor): self
     {
         return new self(self::message('Divisor', $divisor));
+    }
+
+    public static function ratio(string $ratio): self
+    {
+        return new self(self::message('Ratio', $ratio));
     }
 
     private static function message(string $name, string $number): string

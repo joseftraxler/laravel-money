@@ -18,6 +18,14 @@ final class Calculator
     public const int SCALE = 14;
 
     /**
+     * Whether the string is a number in decimal notation accepted by bcmath, i.e. not e.g. "1e2" or " 2".
+     */
+    public static function isDecimalNotation(string $number): bool
+    {
+        return preg_match('/^[+-]?(\d+(\.\d*)?|\.\d+)\z/', $number) === 1;
+    }
+
+    /**
      * @param numeric-string $cents
      * @param numeric-string ...$addends
      * @return numeric-string

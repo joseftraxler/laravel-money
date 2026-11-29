@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JosefTraxler\LaravelMoney;
 
 use JosefTraxler\LaravelMoney\Contracts\Money as MoneyContract;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyAllocationException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroDivisorException;
@@ -70,12 +71,13 @@ final class NullableMoney
     }
 
     /**
-     * @param int<0, max> ...$ratios
+     * @param int<0, max>|numeric-string ...$ratios
      * @return non-empty-list<TMoney>|null null when no ratios are given or all ratios are zero
      *
+     * @throws InvalidNumberException when a ratio is not in decimal notation
      * @throws MoneyAllocationException when a ratio is negative
      */
-    public function allocate(int ...$ratios): ?array
+    public function allocate(int|string ...$ratios): ?array
     {
         return self::nullOnZeroDivisor(fn (): array => $this->money->allocate(...$ratios));
     }
