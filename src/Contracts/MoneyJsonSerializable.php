@@ -11,8 +11,5 @@ interface MoneyJsonSerializable extends \JsonSerializable
 
     public function toJson(): string;
 
-    /**
-     * @return static&Money
-     */
-    public static function fromJson(string $json): Money;
+    public static function fromJson(string $json): static;
 }
