@@ -446,6 +446,15 @@ Fix code style:
 composer cs-fix
 ```
 
+To run them without installing PHP and its extensions locally, use the development image from `Dockerfile`
+(PHP 8.5 by default, another version can be set with `--build-arg PHP_VERSION=8.4`):
+
+```bash
+docker build -t laravel-money-dev .
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev composer install
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev composer test
+```
+
 ## Contributing
 
 Contributions are welcome.
