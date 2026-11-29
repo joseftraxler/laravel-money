@@ -80,7 +80,7 @@ trait MoneyFactory
     /**
      * @param int|numeric-string $cents
      * @param non-empty-string|Contracts\Currencyable $currency
-     * @return Contracts\Money
+     * @return static&Contracts\Money
      */
     public static function fromCents(int|string $cents, string|Contracts\Currencyable $currency): Contracts\Money
     {

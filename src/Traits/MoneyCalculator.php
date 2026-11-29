@@ -119,7 +119,7 @@ trait MoneyCalculator
     public function allocate(int ...$ratios): array
     {
         return array_map(
-            fn (string $cents): Money => static::fromCents($cents, $this->getCurrency()),
+            fn (string $cents): static => static::fromCents($cents, $this->getCurrency()),
             Allocator::allocate($this->getCents(), ...array_values($ratios)),
         );
     }
@@ -127,7 +127,7 @@ trait MoneyCalculator
     public function allocateTo(int $n): array
     {
         return array_map(
-            fn (string $cents): Money => static::fromCents($cents, $this->getCurrency()),
+            fn (string $cents): static => static::fromCents($cents, $this->getCurrency()),
             Allocator::allocateTo($this->getCents(), $n),
         );
     }

@@ -15,17 +15,25 @@ use JosefTraxler\LaravelMoney\NullableMoney;
 
 interface MoneyCalculator
 {
+    /**
+     * @return static&Money
+     */
     public function add(Money ...$money): Money;
 
+    /**
+     * @return static&Money
+     */
     public function subtract(Money ...$money): Money;
 
     /**
      * @param int|numeric-string $multiplier
+     * @return static&Money
      */
     public function multiply(int|string $multiplier): Money;
 
     /**
      * @param int|numeric-string $divisor
+     * @return static&Money
      *
      * @throws DivisionByZeroException when the divisor is zero (digits beyond 14 decimal places are ignored)
      */
@@ -34,6 +42,8 @@ interface MoneyCalculator
     /**
      * Remainder after dividing the amount by another amount in the same currency.
      * The remainder has the sign of the dividend.
+     *
+     * @return static&Money
      *
      * @throws MoneyMismatchCurrencyException
      * @throws DivisionByZeroException when the divisor is zero
@@ -50,8 +60,14 @@ interface MoneyCalculator
      */
     public function ratioOf(Money $money): string;
 
+    /**
+     * @return static&Money
+     */
     public function absolute(): Money;
 
+    /**
+     * @return static&Money
+     */
     public function negative(): Money;
 
     /**
@@ -60,7 +76,7 @@ interface MoneyCalculator
      * positive.
      *
      * @param int<0, max> ...$ratios
-     * @return non-empty-list<Money> parts in the order of the ratios
+     * @return non-empty-list<static&Money> parts in the order of the ratios
      *
      * @throws NoRatiosException when no ratios are given
      * @throws ZeroRatiosSumException when all ratios are zero
@@ -71,7 +87,7 @@ interface MoneyCalculator
      * Splits the amount into n equal parts without losing any minor units.
      *
      * @param positive-int $n
-     * @return non-empty-list<Money>
+     * @return non-empty-list<static&Money>
      *
      * @throws ZeroPartsException when the number of parts is zero
      */
@@ -81,6 +97,8 @@ interface MoneyCalculator
      * Proxy for the dividing operations (ratioOf(), divide(), mod(), allocate(), allocateTo())
      * that returns null instead of throwing when the result is undefined because of division by zero.
      * Other errors, e.g. a currency mismatch, still throw.
+     *
+     * @return NullableMoney<static&Money>
      */
     public function nullable(): NullableMoney;
 
@@ -102,6 +120,9 @@ interface MoneyCalculator
 
     public function compare(Money $money): int;
 
+    /**
+     * @return static&Money
+     */
     public function round(
         RoundMode $mode = RoundMode::HalfUp,
         RoundUnit $unit = RoundUnit::MajorUnit

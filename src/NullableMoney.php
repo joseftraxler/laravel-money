@@ -15,9 +15,14 @@ use JosefTraxler\LaravelMoney\Exceptions\ZeroDivisorException;
  * (any ZeroDivisorException). Other errors, e.g. a currency mismatch or a negative ratio, still throw.
  *
  * Only the dividing operations are available, new dividing operations are added here.
+ *
+ * @template-covariant TMoney of MoneyContract the class of the wrapped money, also returned by the operations
  */
 final class NullableMoney
 {
+    /**
+     * @param TMoney $money
+     */
     private function __construct(
         private readonly MoneyContract $money,
     ) {
@@ -25,6 +30,10 @@ final class NullableMoney
 
     /**
      * @internal use Money::nullable()
+     *
+     * @template T of MoneyContract
+     * @param T $money
+     * @return self<T>
      */
     public static function of(MoneyContract $money): self
     {
@@ -43,7 +52,7 @@ final class NullableMoney
 
     /**
      * @param int|numeric-string $divisor
-     * @return MoneyContract|null null when the divisor is zero
+     * @return TMoney|null null when the divisor is zero
      */
     public function divide(int|string $divisor): ?MoneyContract
     {
@@ -51,7 +60,7 @@ final class NullableMoney
     }
 
     /**
-     * @return MoneyContract|null null when the divisor is zero
+     * @return TMoney|null null when the divisor is zero
      *
      * @throws MoneyMismatchCurrencyException
      */
@@ -62,7 +71,7 @@ final class NullableMoney
 
     /**
      * @param int<0, max> ...$ratios
-     * @return non-empty-list<MoneyContract>|null null when no ratios are given or all ratios are zero
+     * @return non-empty-list<TMoney>|null null when no ratios are given or all ratios are zero
      *
      * @throws MoneyAllocationException when a ratio is negative
      */
@@ -73,7 +82,7 @@ final class NullableMoney
 
     /**
      * @param int<0, max> $n
-     * @return non-empty-list<MoneyContract>|null null when the number of parts is zero
+     * @return non-empty-list<TMoney>|null null when the number of parts is zero
      *
      * @throws MoneyAllocationException when the number of parts is negative
      */
