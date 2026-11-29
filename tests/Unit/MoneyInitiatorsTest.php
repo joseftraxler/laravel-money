@@ -117,12 +117,21 @@ final class MoneyInitiatorsTest extends TestCase
         $this->assertInstanceOf(TestExampleMoney::class, TestExampleMoney::fromCents(100, 'USD'));
         $this->assertInstanceOf(TestExampleMoney::class, TestExampleMoney::fromJson('{"decimal":"1.00","currency":"USD"}'));
         $this->assertInstanceOf(TestExampleMoney::class, TestExampleMoney::USD('1.00'));
+        $this->assertInstanceOf(TestExampleMoney::class, TestExampleMoney::zero('USD'));
     }
 
     private static function assertMoney(string $decimal, string $currency, MoneyContract $money): void
     {
         self::assertSame($decimal, $money->getDecimal());
         self::assertSame(Currency::of($currency), $money->getCurrency());
+    }
+
+    public function testCreatesZeroMoney(): void
+    {
+        self::assertMoney('0.00', 'EUR', Money::zero('EUR'));
+        self::assertMoney('0', 'JPY', Money::zero(Currency::of('JPY')));
+        self::assertMoney('0.000', 'BHD', Money::zero('BHD'));
+        $this->assertTrue(Money::zero('EUR')->isZero());
     }
 
     public function testCreatesZeroMoneyUsingStaticMagicMethodWithoutAmount(): void
