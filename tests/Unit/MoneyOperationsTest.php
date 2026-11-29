@@ -81,3 +81,18 @@ it('throws exception when compare different currencies')
     ->and(fn () => Money::EUR('10')->greaterThanOrEqual(Money::USD('10')))
     ->throws(MoneyMismatchCurrencyException::class)
 ;
+
+it('returns the absolute value of an amount')
+    ->expect(Money::USD('-10.50')->absolute()->getDecimal())->toBe('10.50')
+    ->and(Money::USD('10.50')->absolute()->getDecimal())->toBe('10.50')
+    ->and(Money::USD('0')->absolute()->getDecimal())->toBe('0.00')
+    ->and(Money::USD('-10.50')->absolute()->getCurrency()->getCode())->toBe('USD')
+;
+
+it('returns the amount with the opposite sign')
+    ->expect(Money::USD('10.50')->negative()->getDecimal())->toBe('-10.50')
+    ->and(Money::USD('-10.50')->negative()->getDecimal())->toBe('10.50')
+    ->and(Money::USD('0')->negative()->getDecimal())->toBe('0.00')
+    ->and(Money::USD('0')->negative()->isNegative())->toBeFalse()
+    ->and(Money::JPY('-100')->negative()->getDecimal())->toBe('100')
+;

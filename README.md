@@ -186,6 +186,8 @@ $ten->add($fiveFifty)->getDecimal(); // "15.50"
 $ten->subtract($fiveFifty)->getDecimal(); // "4.50"
 $ten->multiply(2)->getDecimal(); // "20.00"
 $ten->divide(2)->getDecimal(); // "5.00"
+Money::EUR('-10.00')->absolute()->getDecimal(); // "10.00"
+$ten->negative()->getDecimal(); // "-10.00"
 ```
 
 Arithmetic operations are currency-aware and usually delegated to `moneyphp/money`.

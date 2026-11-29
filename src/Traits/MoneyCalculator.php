@@ -69,6 +69,22 @@ trait MoneyCalculator
         );
     }
 
+    public function absolute(): Money
+    {
+        return static::fromCents(
+            self::toMoneyPhp($this)->absolute()->getAmount(),
+            $this->getCurrency(),
+        );
+    }
+
+    public function negative(): Money
+    {
+        return static::fromCents(
+            self::toMoneyPhp($this)->negative()->getAmount(),
+            $this->getCurrency(),
+        );
+    }
+
     public function allocate(int ...$ratios): array
     {
         return array_map(

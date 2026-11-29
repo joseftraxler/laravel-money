@@ -29,6 +29,10 @@ interface MoneyCalculator
      */
     public function divide(int|string $divisor): Money;
 
+    public function absolute(): Money;
+
+    public function negative(): Money;
+
     /**
      * Splits the amount by the given ratios without losing any minor units. A single ratio
      * gets the whole amount; a zero ratio gives a zero part, but at least one ratio must be
