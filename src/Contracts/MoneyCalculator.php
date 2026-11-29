@@ -21,6 +21,28 @@ interface MoneyCalculator
     public function subtract(Money ...$money): static;
 
     /**
+     * Sum of the amounts in the same currency. A list that may be empty can be summed
+     * with zero(), e.g. Money::zero($currency)->add(...$amounts).
+     *
+     * @throws MoneyMismatchCurrencyException
+     */
+    public static function sum(Money $first, Money ...$money): static;
+
+    /**
+     * The smallest of the amounts in the same currency, the first one of equal amounts.
+     *
+     * @throws MoneyMismatchCurrencyException
+     */
+    public static function min(Money $first, Money ...$money): static;
+
+    /**
+     * The largest of the amounts in the same currency, the first one of equal amounts.
+     *
+     * @throws MoneyMismatchCurrencyException
+     */
+    public static function max(Money $first, Money ...$money): static;
+
+    /**
      * @param int|numeric-string $multiplier
      *
      * @throws InvalidNumberException when the multiplier is not in decimal notation (e.g. "1e2")

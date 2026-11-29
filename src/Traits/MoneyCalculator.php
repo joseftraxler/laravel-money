@@ -27,7 +27,7 @@ trait MoneyCalculator
     {
         $this->assertSameCurrency(...$money);
         return static::fromCents(
-            Calculator::add($this->getCents(), ...array_map(static fn (Money $m): string => $m->getCents(), $money)),
+            Calculator::add($this->getCents(), ...array_map(static fn (Money $m): string => $m->getCents(), array_values($money))),
             $this->getCurrency(),
         );
     }
@@ -39,9 +39,46 @@ trait MoneyCalculator
     {
         $this->assertSameCurrency(...$money);
         return static::fromCents(
-            Calculator::subtract($this->getCents(), ...array_map(static fn (Money $m): string => $m->getCents(), $money)),
+            Calculator::subtract($this->getCents(), ...array_map(static fn (Money $m): string => $m->getCents(), array_values($money))),
             $this->getCurrency(),
         );
+    }
+
+    /**
+     * @throws MoneyMismatchCurrencyException
+     */
+    public static function sum(Money $first, Money ...$money): static
+    {
+        return self::asStatic($first)->add(...$money);
+    }
+
+    /**
+     * @throws MoneyMismatchCurrencyException
+     */
+    public static function min(Money $first, Money ...$money): static
+    {
+        $min = $first;
+        foreach ($money as $m) {
+            // compared from the side of the first amount, so a currency mismatch expects its currency
+            if ($min->greaterThan($m)) {
+                $min = $m;
+            }
+        }
+        return self::asStatic($min);
+    }
+
+    /**
+     * @throws MoneyMismatchCurrencyException
+     */
+    public static function max(Money $first, Money ...$money): static
+    {
+        $max = $first;
+        foreach ($money as $m) {
+            if ($max->lessThan($m)) {
+                $max = $m;
+            }
+        }
+        return self::asStatic($max);
     }
 
     /**
@@ -219,6 +256,11 @@ trait MoneyCalculator
             Calculator::roundToUnit($this->getCents(), $unit->toCentsUnit($this->getCurrency()), $mode),
             $this->getCurrency(),
         );
+    }
+
+    private static function asStatic(Money $money): static
+    {
+        return $money instanceof static ? $money : static::fromCents($money->getCents(), $money->getCurrency());
     }
 
     /**
