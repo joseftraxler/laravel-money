@@ -19,6 +19,7 @@ for Laravel – currency precision from configuration, Eloquent casts and value 
 - ISO 4217-style currency code validation
 - Currency-specific precision support
 - Decimal and cents-based factory methods
+- Parsing of localized amounts
 - Exact arithmetic operations using `bcmath`
 - Lossless allocation of amounts by ratios or into equal parts
 - Sum, minimum and maximum of amounts
@@ -141,6 +142,28 @@ Money::fromCents(12345, 'EUR'); // => 123.45 EUR
 Money::zero('EUR'); // 0.00 EUR
 Money::zero($currency); // the currency can come from a variable
 ```
+
+### From a localized amount
+
+Amounts from forms, imported files or documents written in a localized format can be parsed
+with `fromHumanReadable()`, the counterpart of `toHumanReadable()` and `toHumanReadableAmount()`
+(see [formatting](#formatting)). The locale defaults to the application locale.
+
+```php
+Money::fromHumanReadable('1 234,56', 'CZK', 'cs_CZ'); // 1234.56 CZK
+Money::fromHumanReadable('1.234,56 €', 'EUR', 'de_DE'); // 1234.56 EUR
+Money::fromHumanReadable('-$1,234.56', 'USD'); // -1234.56 USD in the en_US locale
+```
+
+The amount is parsed exactly without converting it through a float. The decimal and grouping separators,
+the sizes of digit groups and the minus sign are taken from the locale (a grouping space may also be a normal or
+a non-breaking space). A dot or a comma is also accepted as the decimal separator when the locale does not use it
+for grouping, e.g. `12.50` in `cs_CZ`, but `12.50` in `de_DE` throws, because the dot groups thousands there.
+Such a separator is ambiguous when it could also group thousands (`1.000` in `cs_CZ` may be a thousand) and throws,
+`1234.560` is not ambiguous.
+A currency code or symbol of the given currency is optional. Zeros beyond the currency precision are ignored
+(`1,230` is `1.23 CZK`). An amount in another format or with non-zero digits beyond the currency precision,
+which would be lost, throws `InvalidNumberException`, which extends `\InvalidArgumentException`.
 
 ### Numeric strings are recommended
 

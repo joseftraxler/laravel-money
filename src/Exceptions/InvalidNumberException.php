@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace JosefTraxler\LaravelMoney\Exceptions;
 
 /**
- * Thrown when a multiplier, a divisor or a ratio is a string that is not a number in decimal notation (e.g. "1e2" or " 2").
+ * Thrown when a multiplier, a divisor or a ratio is a string that is not a number in decimal notation (e.g. "1e2" or " 2")
+ * or when a localized amount cannot be parsed.
  */
 final class InvalidNumberException extends \InvalidArgumentException implements MoneyException
 {
@@ -22,6 +23,16 @@ final class InvalidNumberException extends \InvalidArgumentException implements 
     public static function ratio(string $ratio): self
     {
         return new self(self::message('Ratio', $ratio));
+    }
+
+    public static function amount(string $amount, string $locale): self
+    {
+        return new self(sprintf('Amount must be a number in the format of the locale "%s", "%s" given.', $locale, $amount));
+    }
+
+    public static function decimalPlaces(string $amount, int $precision): self
+    {
+        return new self(sprintf('Amount must not have non-zero digits beyond the currency precision of %d decimal places, "%s" given.', $precision, $amount));
     }
 
     private static function message(string $name, string $number): string
