@@ -72,7 +72,7 @@ trait MoneyFactory
      * @param int|float|numeric-string $decimal
      * @param non-empty-string|Contracts\Currencyable $currency
      */
-    public static function fromDecimal(int|float|string $decimal, string|Contracts\Currencyable $currency): Contracts\Money
+    public static function fromDecimal(int|float|string $decimal, string|Contracts\Currencyable $currency): static
     {
         return new static($decimal, $currency);
     }
@@ -80,9 +80,8 @@ trait MoneyFactory
     /**
      * @param int|numeric-string $cents
      * @param non-empty-string|Contracts\Currencyable $currency
-     * @return static&Contracts\Money
      */
-    public static function fromCents(int|string $cents, string|Contracts\Currencyable $currency): Contracts\Money
+    public static function fromCents(int|string $cents, string|Contracts\Currencyable $currency): static
     {
         $currency = Currency::of($currency);
         return new static(
