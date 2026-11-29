@@ -21,7 +21,7 @@ trait MoneyCalculator
     /**
      * @throws MoneyMismatchCurrencyException
      */
-    public function add(Money ...$money): Money
+    public function add(Money ...$money): static
     {
         $this->assertSameCurrency(...$money);
         return static::fromCents(
@@ -33,7 +33,7 @@ trait MoneyCalculator
     /**
      * @throws MoneyMismatchCurrencyException
      */
-    public function subtract(Money ...$money): Money
+    public function subtract(Money ...$money): static
     {
         $this->assertSameCurrency(...$money);
         return static::fromCents(
@@ -45,7 +45,7 @@ trait MoneyCalculator
     /**
      * @param int|numeric-string $multiplier
      */
-    public function multiply(int|string $multiplier): Money
+    public function multiply(int|string $multiplier): static
     {
         return static::fromCents(
             self::toMoneyPhp($this)->multiply($multiplier)->getAmount(),
@@ -58,7 +58,7 @@ trait MoneyCalculator
      *
      * @throws DivisionByZeroException
      */
-    public function divide(int|string $divisor): Money
+    public function divide(int|string $divisor): static
     {
         // moneyphp ignores digits beyond its scale of 14 decimal places when checking for zero
         if (bccomp((string) $divisor, '0', 14) === 0) {
@@ -74,7 +74,7 @@ trait MoneyCalculator
      * @throws MoneyMismatchCurrencyException
      * @throws DivisionByZeroException
      */
-    public function mod(Money $divisor): Money
+    public function mod(Money $divisor): static
     {
         $this->assertSameCurrency($divisor);
         if ($divisor->isZero()) {
@@ -100,7 +100,7 @@ trait MoneyCalculator
         return bcdiv($this->getCents(), $money->getCents(), 14);
     }
 
-    public function absolute(): Money
+    public function absolute(): static
     {
         return static::fromCents(
             self::toMoneyPhp($this)->absolute()->getAmount(),
@@ -108,7 +108,7 @@ trait MoneyCalculator
         );
     }
 
-    public function negative(): Money
+    public function negative(): static
     {
         return static::fromCents(
             self::toMoneyPhp($this)->negative()->getAmount(),
@@ -203,7 +203,7 @@ trait MoneyCalculator
         return self::toMoneyPhp($this)->compare(self::toMoneyPhp($money));
     }
 
-    public function round(RoundMode $mode = RoundMode::HalfUp, RoundUnit $unit = RoundUnit::MajorUnit): Money
+    public function round(RoundMode $mode = RoundMode::HalfUp, RoundUnit $unit = RoundUnit::MajorUnit): static
     {
         return static::fromCents(
             self::toMoneyPhp($this)->roundToUnit(
