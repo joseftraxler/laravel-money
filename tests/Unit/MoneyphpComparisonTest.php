@@ -80,6 +80,25 @@ final class MoneyphpComparisonTest extends TestCase
         }
     }
 
+    public function testAveragesLikeMoneyphp(): void
+    {
+        $amounts = self::amounts();
+        foreach (self::pairsOfAmounts() as $i => [$a, $b]) {
+            $this->assertSame(
+                MoneyphpMoney::avg(self::moneyphp($a), self::moneyphp($b))->getAmount(),
+                Money::avg(self::usd($a), self::usd($b))->getCents(),
+                "avg({$a}, {$b})",
+            );
+            // a third amount, so that the sum is divided by 3 with a periodic quotient
+            $c = $amounts[$i % count($amounts)];
+            $this->assertSame(
+                MoneyphpMoney::avg(self::moneyphp($a), self::moneyphp($b), self::moneyphp($c))->getAmount(),
+                Money::avg(self::usd($a), self::usd($b), self::usd($c))->getCents(),
+                "avg({$a}, {$b}, {$c})",
+            );
+        }
+    }
+
     public function testCalculatesTheRemainderLikeMoneyphp(): void
     {
         foreach (self::pairsOfAmounts() as [$a, $b]) {

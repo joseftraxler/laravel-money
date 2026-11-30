@@ -49,6 +49,15 @@ interface MoneyCalculator
     public static function max(Money $first, Money ...$money): static;
 
     /**
+     * Average of the amounts in the same currency. The sum is divided by the number of amounts
+     * as by divide(), so the result is rounded half up to minor units; another mode can be used
+     * by Money::sum(...$amounts)->divide(count($amounts), $mode), which gives the same result.
+     *
+     * @throws MoneyMismatchCurrencyException
+     */
+    public static function avg(Money $first, Money ...$money): static;
+
+    /**
      * The product is calculated with 14 decimal places, the mode applies only to its rounding to minor units.
      *
      * @param int|numeric-string $multiplier

@@ -43,12 +43,13 @@ class LaravelMoneyServiceProvider extends ServiceProvider
         $this->registerMoneyAggregateMacro('sumMoney', Money::sum(...));
         $this->registerMoneyAggregateMacro('minMoney', Money::min(...));
         $this->registerMoneyAggregateMacro('maxMoney', Money::max(...));
+        $this->registerMoneyAggregateMacro('avgMoney', Money::avg(...));
     }
 
     /**
      * Registers a collection macro that aggregates the money of the collection, null for no money.
      * The macro accepts a key (a string with dot notation or an integer) or a callback given an item and its key
-     * as Collection::sum(), min() and max() do.
+     * as Collection::sum(), min(), max() and avg() do.
      *
      * @param Closure(Contracts\Money, Contracts\Money...): Money $aggregate
      */

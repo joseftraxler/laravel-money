@@ -23,6 +23,7 @@ final class MoneyCollectionMacrosTest extends TestCase
         $this->assertSame('3.70', $prices->sumMoney()?->getDecimal());
         $this->assertSame('-1.50', $prices->minMoney()?->getDecimal());
         $this->assertSame('3.20', $prices->maxMoney()?->getDecimal());
+        $this->assertSame('1.23', $prices->avgMoney()?->getDecimal());
         $this->assertSame(Currency::of('EUR'), $prices->sumMoney()?->getCurrency());
     }
 
@@ -31,6 +32,7 @@ final class MoneyCollectionMacrosTest extends TestCase
         $this->assertNull(collect()->sumMoney());
         $this->assertNull(collect()->minMoney());
         $this->assertNull(collect()->maxMoney());
+        $this->assertNull(collect()->avgMoney());
         $this->assertSame('0.00', (collect()->sumMoney() ?? Money::zero('EUR'))->getDecimal());
     }
 
@@ -41,10 +43,12 @@ final class MoneyCollectionMacrosTest extends TestCase
         $this->assertSame('3.00', $prices->sumMoney()?->getDecimal());
         $this->assertSame('1.00', $prices->minMoney()?->getDecimal());
         $this->assertSame('2.00', $prices->maxMoney()?->getDecimal());
+        $this->assertSame('1.50', $prices->avgMoney()?->getDecimal());
 
         $this->assertNull(collect([null, null])->sumMoney());
         $this->assertNull(collect([null])->minMoney());
         $this->assertNull(collect([null])->maxMoney());
+        $this->assertNull(collect([null, null])->avgMoney());
     }
 
     public function testIgnoresKeys(): void
@@ -54,6 +58,7 @@ final class MoneyCollectionMacrosTest extends TestCase
         $this->assertSame('7.00', $prices->sumMoney()?->getDecimal());
         $this->assertSame('1.00', $prices->minMoney()?->getDecimal());
         $this->assertSame('4.00', $prices->maxMoney()?->getDecimal());
+        $this->assertSame('2.33', $prices->avgMoney()?->getDecimal());
     }
 
     public function testAggregatesAnEloquentCollection(): void
@@ -69,6 +74,7 @@ final class MoneyCollectionMacrosTest extends TestCase
 
         $this->assertSame('3.00', $prices->sumMoney()?->getDecimal());
         $this->assertSame($prices[1], $prices->maxMoney());
+        $this->assertSame('1.50', $prices->avgMoney()?->getDecimal());
     }
 
     public function testThrowsForAmountsInDifferentCurrencies(): void
@@ -82,6 +88,7 @@ final class MoneyCollectionMacrosTest extends TestCase
     #[TestWith(['sumMoney', '7.00'])]
     #[TestWith(['minMoney', '1.00'])]
     #[TestWith(['maxMoney', '4.00'])]
+    #[TestWith(['avgMoney', '2.33'])]
     public function testAggregatesMoneyOfAKey(string $macro, string $expected): void
     {
         $items = collect([['price' => Money::EUR('2.00')], ['price' => Money::EUR('1.00')], ['price' => Money::EUR('4.00')]]);
@@ -92,6 +99,7 @@ final class MoneyCollectionMacrosTest extends TestCase
     #[TestWith(['sumMoney', '7.00'])]
     #[TestWith(['minMoney', '1.00'])]
     #[TestWith(['maxMoney', '4.00'])]
+    #[TestWith(['avgMoney', '2.33'])]
     public function testAggregatesMoneyOfAnIntegerKey(string $macro, string $expected): void
     {
         $items = collect([[Money::EUR('2.00'), 1], [Money::EUR('1.00'), 2], [Money::EUR('4.00'), 3]]);
@@ -102,6 +110,7 @@ final class MoneyCollectionMacrosTest extends TestCase
     #[TestWith(['sumMoney', '7.00'])]
     #[TestWith(['minMoney', '1.00'])]
     #[TestWith(['maxMoney', '4.00'])]
+    #[TestWith(['avgMoney', '2.33'])]
     public function testAggregatesMoneyOfAKeyInDotNotation(string $macro, string $expected): void
     {
         // a nested array, a nested object and a model with a relation
@@ -117,6 +126,7 @@ final class MoneyCollectionMacrosTest extends TestCase
     #[TestWith(['sumMoney', '7.00'])]
     #[TestWith(['minMoney', '1.00'])]
     #[TestWith(['maxMoney', '4.00'])]
+    #[TestWith(['avgMoney', '2.33'])]
     public function testAggregatesMoneyOfAKeyOfAModel(string $macro, string $expected): void
     {
         $items = new EloquentCollection([
@@ -132,6 +142,7 @@ final class MoneyCollectionMacrosTest extends TestCase
     #[TestWith(['sumMoney', '8.00'])]
     #[TestWith(['minMoney', '1.00'])]
     #[TestWith(['maxMoney', '5.00'])]
+    #[TestWith(['avgMoney', '2.67'])]
     public function testAggregatesMoneyOfACallback(string $macro, string $expected): void
     {
         $items = collect([
@@ -146,6 +157,7 @@ final class MoneyCollectionMacrosTest extends TestCase
     #[TestWith(['sumMoney', '3.00'])]
     #[TestWith(['minMoney', '1.00'])]
     #[TestWith(['maxMoney', '2.00'])]
+    #[TestWith(['avgMoney', '1.50'])]
     public function testPassesKeysToTheCallback(string $macro, string $expected): void
     {
         $prices = collect(['first' => Money::EUR('2.00'), 'second' => Money::EUR('1.00'), 'third' => Money::EUR('9.00')]);
@@ -156,6 +168,7 @@ final class MoneyCollectionMacrosTest extends TestCase
     #[TestWith(['sumMoney', '3.00'])]
     #[TestWith(['minMoney', '1.00'])]
     #[TestWith(['maxMoney', '2.00'])]
+    #[TestWith(['avgMoney', '1.50'])]
     public function testSkipsNullResultsOfAKeyOrACallback(string $macro, string $expected): void
     {
         $items = collect([['price' => null], ['price' => Money::EUR('2.00')], [], ['price' => Money::EUR('1.00')], null]);
@@ -167,6 +180,7 @@ final class MoneyCollectionMacrosTest extends TestCase
     #[TestWith(['sumMoney'])]
     #[TestWith(['minMoney'])]
     #[TestWith(['maxMoney'])]
+    #[TestWith(['avgMoney'])]
     public function testReturnsNullWhenAKeyOrACallbackGivesNoMoney(string $macro): void
     {
         $items = collect([['price' => null], [], null]);
@@ -180,6 +194,7 @@ final class MoneyCollectionMacrosTest extends TestCase
     #[TestWith(['sumMoney', '3.00'])]
     #[TestWith(['minMoney', '1.00'])]
     #[TestWith(['maxMoney', '2.00'])]
+    #[TestWith(['avgMoney', '1.50'])]
     public function testTreatsANullArgumentAsNoArgument(string $macro, string $expected): void
     {
         $prices = collect(['first' => Money::EUR('2.00'), 'second' => null, 7 => Money::EUR('1.00')]);
@@ -190,6 +205,7 @@ final class MoneyCollectionMacrosTest extends TestCase
     #[TestWith(['sumMoney', '3.00'])]
     #[TestWith(['minMoney', '1.00'])]
     #[TestWith(['maxMoney', '2.00'])]
+    #[TestWith(['avgMoney', '1.50'])]
     public function testTreatsAStringAsAKeyEvenIfItIsAFunctionName(string $macro, string $expected): void
     {
         $items = collect([['count' => Money::EUR('2.00')], ['count' => Money::EUR('1.00')]]);
@@ -200,6 +216,7 @@ final class MoneyCollectionMacrosTest extends TestCase
     #[TestWith(['sumMoney'])]
     #[TestWith(['minMoney'])]
     #[TestWith(['maxMoney'])]
+    #[TestWith(['avgMoney'])]
     public function testThrowsForMoneyOfAKeyOrACallbackInDifferentCurrencies(string $macro): void
     {
         $this->expectException(MoneyMismatchCurrencyException::class);
@@ -213,5 +230,6 @@ final class MoneyCollectionMacrosTest extends TestCase
         $this->assertTrue(Collection::hasMacro('sumMoney'));
         $this->assertTrue(Collection::hasMacro('minMoney'));
         $this->assertTrue(Collection::hasMacro('maxMoney'));
+        $this->assertTrue(Collection::hasMacro('avgMoney'));
     }
 }
