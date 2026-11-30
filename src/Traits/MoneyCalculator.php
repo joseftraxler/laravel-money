@@ -66,6 +66,11 @@ trait MoneyCalculator
         return self::asStatic($max);
     }
 
+    public static function avg(Money $first, Money ...$money): static
+    {
+        return self::sum($first, ...$money)->divide(count($money) + 1);
+    }
+
     public function multiply(int|string $multiplier, RoundMode $mode = RoundMode::HalfUp): static
     {
         if (is_string($multiplier) && ! Calculator::isDecimalNotation($multiplier)) {
