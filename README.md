@@ -129,13 +129,13 @@ new Money('123.45', 'EUR');
 Money::fromDecimal('123.45', 'EUR');
 Money::EUR('123.45');
 Money::fromDecimal('123.45', Currency::of('EUR'));
-Money::fromDecimal('123.4500', 'EUR'); // => 123.45 EUR
-Money::fromDecimal(123.456, 'EUR'); // => 123.46 EUR
+// the float 0.1 + 0.2 is 0.30000000000000004
+Money::fromDecimal(0.1 + 0.2, 'EUR'); // => 0.30 EUR
 ```
 
-Zeros beyond the [currency precision](#currency-precision) are accepted, a string amount with non-zero digits
-beyond it such as `"123.456"`, which would be lost, throws `InvalidNumberException`, which extends
-`\InvalidArgumentException`. Floats are rounded to the precision.
+A string amount with non-zero digits beyond the [currency precision](#currency-precision) (e.g. `"123.456"`)
+throws `InvalidNumberException` instead of losing them, zeros beyond it are accepted. The exception extends
+`\InvalidArgumentException`. Floats are rounded to the precision, which removes their binary representation errors.
 
 ### From cents
 
