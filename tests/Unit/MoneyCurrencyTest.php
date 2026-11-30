@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use JosefTraxler\LaravelMoney\Currency;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Examples\TestExampleCurrencyEnum;
 use Tests\Examples\TestExampleCurrencyModel;
 use Tests\TestCase;
@@ -77,5 +78,16 @@ final class MoneyCurrencyTest extends TestCase
     public function testConvertsToTheCurrencyCode(): void
     {
         $this->assertSame('CZK', (string) Currency::of('czk'));
+    }
+
+    #[TestWith(['CZ'], 'shorter code')]
+    #[TestWith(['CZKK'], 'longer code')]
+    #[TestWith(["CZK\n"], 'code with trailing newline')]
+    public function testThrowsExceptionForAnInvalidCurrencyCode(string $code): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Currency code must be a valid ISO 4217 code.');
+
+        Currency::of($code);
     }
 }
