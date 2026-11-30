@@ -65,7 +65,7 @@ trait MoneyNormalizer
             );
         }
 
-        if (preg_match('/^[+-]?\d+(\.\d+)?$/', $amount) !== 1) {
+        if (preg_match('/^[+-]?\d+(\.\d+)?\z/', $amount) !== 1) {
             throw new \InvalidArgumentException('Amount must be a numeric-string or a float.');
         }
 

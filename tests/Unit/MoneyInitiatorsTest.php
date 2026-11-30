@@ -153,11 +153,24 @@ final class MoneyInitiatorsTest extends TestCase
     #[TestWith(['1e5'])]
     #[TestWith(['1.'])]
     #[TestWith([''])]
+    #[TestWith(["10\n"], 'integer with trailing newline')]
+    #[TestWith(["1.5\n"], 'decimal with trailing newline')]
     public function testThrowsExceptionForAnInvalidAmount(string $amount): void
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Amount must be a numeric-string or a float.');
 
         new Money($amount, 'EUR');
+    }
+
+    #[TestWith(['abc'])]
+    #[TestWith(['1e5'])]
+    #[TestWith(["10\n"], 'cents with trailing newline')]
+    public function testThrowsExceptionForAnInvalidCentsAmount(string $cents): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Amount must be a numeric-string or a float.');
+
+        Money::fromCents($cents, 'EUR');
     }
 }

@@ -32,7 +32,7 @@ trait MoneyCastable
             default => throw new \InvalidArgumentException('Money cast storage must be "decimal" or "cents", ' . $arguments[1] . ' given.'),
         };
 
-        if (preg_match('@^[A-Z]{3}$@', $currency)) {
+        if (preg_match('@^[A-Z]{3}\z@', $currency)) {
             return $builder->withCurrency($currency);
         }
         return $builder->withCurrencyColumn($currency);

@@ -29,7 +29,7 @@ class Currency implements Contracts\Currency
     {
         $code = strtoupper($code instanceof Contracts\Currencyable ? $code->getCode() : $code);
 
-        if (preg_match('/^[A-Z]{3}$/', $code) !== 1) {
+        if (preg_match('/^[A-Z]{3}\z/', $code) !== 1) {
             throw new \InvalidArgumentException('Currency code must be a valid ISO 4217 code.');
         }
 
