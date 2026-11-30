@@ -209,32 +209,6 @@ final class MoneyOperationsTest extends TestCase
         $this->assertSame($expected, Money::USD($amount)->divide($divisor, $mode)->getDecimal());
     }
 
-    #[TestWith([\RoundingMode::PositiveInfinity, RoundMode::Up])]
-    #[TestWith([\RoundingMode::NegativeInfinity, RoundMode::Down])]
-    #[TestWith([\RoundingMode::TowardsZero, RoundMode::TowardsZero])]
-    #[TestWith([\RoundingMode::AwayFromZero, RoundMode::AwayFromZero])]
-    #[TestWith([\RoundingMode::HalfAwayFromZero, RoundMode::HalfUp])]
-    #[TestWith([\RoundingMode::HalfTowardsZero, RoundMode::HalfDown])]
-    #[TestWith([\RoundingMode::HalfEven, RoundMode::HalfEven])]
-    #[TestWith([\RoundingMode::HalfOdd, RoundMode::HalfOdd])]
-    public function testMultipliesAndDividesWithTheNativeRoundingModeLikeWithTheEquivalentMode(\RoundingMode $native, RoundMode $mode): void
-    {
-        foreach (['0.05', '-0.05', '0.07', '-0.07', '0.01', '-0.01', '0.02', '-0.02'] as $amount) {
-            foreach (['0.5', '0.2', '2', '3'] as $factor) {
-                $this->assertSame(
-                    Money::USD($amount)->multiply($factor, $mode)->getDecimal(),
-                    Money::USD($amount)->multiply($factor, $native)->getDecimal(),
-                    "{$amount} * {$factor}",
-                );
-                $this->assertSame(
-                    Money::USD($amount)->divide($factor, $mode)->getDecimal(),
-                    Money::USD($amount)->divide($factor, $native)->getDecimal(),
-                    "{$amount} / {$factor}",
-                );
-            }
-        }
-    }
-
     /**
      * @return iterable<string, array{\Closure(): mixed}>
      */

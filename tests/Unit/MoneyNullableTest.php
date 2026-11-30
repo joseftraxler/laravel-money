@@ -52,28 +52,6 @@ final class MoneyNullableTest extends TestCase
         $this->assertNull($money->nullable()->divide(0, RoundMode::Up));
     }
 
-    #[TestWith([\RoundingMode::PositiveInfinity, RoundMode::Up])]
-    #[TestWith([\RoundingMode::NegativeInfinity, RoundMode::Down])]
-    #[TestWith([\RoundingMode::TowardsZero, RoundMode::TowardsZero])]
-    #[TestWith([\RoundingMode::AwayFromZero, RoundMode::AwayFromZero])]
-    #[TestWith([\RoundingMode::HalfAwayFromZero, RoundMode::HalfUp])]
-    #[TestWith([\RoundingMode::HalfTowardsZero, RoundMode::HalfDown])]
-    #[TestWith([\RoundingMode::HalfEven, RoundMode::HalfEven])]
-    #[TestWith([\RoundingMode::HalfOdd, RoundMode::HalfOdd])]
-    public function testForwardsTheNativeRoundingModeOfDivide(\RoundingMode $native, RoundMode $mode): void
-    {
-        foreach (['0.05', '-0.05', '0.07', '-0.07', '0.01', '-0.01'] as $amount) {
-            foreach ([2, 3] as $divisor) {
-                $this->assertSame(
-                    Money::USD($amount)->nullable()->divide($divisor, $mode)?->getDecimal(),
-                    Money::USD($amount)->nullable()->divide($divisor, $native)?->getDecimal(),
-                    "{$amount} / {$divisor}",
-                );
-            }
-        }
-        $this->assertNull(Money::USD('0.05')->nullable()->divide(0, $native));
-    }
-
     /**
      * @return iterable<string, array{\Closure(NullableMoney<TestExampleMoney>): mixed}>
      */

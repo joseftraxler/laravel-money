@@ -55,7 +55,7 @@ interface MoneyCalculator
      *
      * @throws InvalidNumberException when the multiplier is not in decimal notation (e.g. "1e2")
      */
-    public function multiply(int|string $multiplier, RoundMode|\RoundingMode $mode = RoundMode::HalfUp): static;
+    public function multiply(int|string $multiplier, RoundMode $mode = RoundMode::HalfUp): static;
 
     /**
      * The quotient is calculated with 14 decimal places, the mode applies only to its rounding to minor units.
@@ -65,7 +65,7 @@ interface MoneyCalculator
      * @throws InvalidNumberException when the divisor is not in decimal notation (e.g. "1e2")
      * @throws DivisionByZeroException when the divisor is zero (digits beyond 14 decimal places are ignored)
      */
-    public function divide(int|string $divisor, RoundMode|\RoundingMode $mode = RoundMode::HalfUp): static;
+    public function divide(int|string $divisor, RoundMode $mode = RoundMode::HalfUp): static;
 
     /**
      * Remainder after dividing the amount by another amount in the same currency.
@@ -160,7 +160,7 @@ interface MoneyCalculator
     public function compare(Money $money): int;
 
     public function round(
-        RoundMode|\RoundingMode $mode = RoundMode::HalfUp,
+        RoundMode $mode = RoundMode::HalfUp,
         RoundUnit $unit = RoundUnit::MajorUnit
     ): static;
 }
