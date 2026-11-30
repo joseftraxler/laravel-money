@@ -241,7 +241,6 @@ final class MoneyOperationsTest extends TestCase
     {
         yield 'add' => [static fn () => Money::EUR('5')->add(Money::USD('10'))];
         yield 'subtract' => [static fn () => Money::EUR('10')->subtract(Money::USD('5'))];
-        yield 'equals' => [static fn () => Money::EUR('10')->equals(Money::USD('10'))];
         yield 'compare' => [static fn () => Money::EUR('10')->compare(Money::USD('10'))];
         yield 'lessThan' => [static fn () => Money::EUR('10')->lessThan(Money::USD('10'))];
         yield 'lessThanOrEqual' => [static fn () => Money::EUR('10')->lessThanOrEqual(Money::USD('10'))];

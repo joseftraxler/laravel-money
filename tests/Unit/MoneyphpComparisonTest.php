@@ -97,6 +97,18 @@ final class MoneyphpComparisonTest extends TestCase
         }
     }
 
+    public function testChecksEqualityLikeMoneyphp(): void
+    {
+        foreach (self::pairsOfAmounts() as [$a, $b]) {
+            $this->assertSame(self::moneyphp($a)->equals(self::moneyphp($b)), self::usd($a)->equals(self::usd($b)), "{$a} == {$b}");
+            $this->assertSame(
+                self::moneyphp($a)->equals(new MoneyphpMoney($b, new MoneyphpCurrency('EUR'))),
+                self::usd($a)->equals(Money::fromCents($b, 'EUR')),
+                "{$a} USD == {$b} EUR",
+            );
+        }
+    }
+
     public function testCalculatesTheAbsoluteValueAndTheNegativeLikeMoneyphp(): void
     {
         foreach (self::amounts() as $amount) {
