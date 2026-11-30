@@ -8,6 +8,8 @@ interface Money extends
     MoneyGettable,
     MoneyCalculator,
     MoneyFactory,
-    MoneyHtmlable
+    MoneyHtmlable,
+    MoneyJsonSerializable,
+    \Stringable
 {
 }
