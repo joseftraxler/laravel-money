@@ -4,16 +4,24 @@ ARG PHP_VERSION=8.5
 
 FROM php:${PHP_VERSION}-cli
 
+# mbstring needed by PHPUnit is not built into the PHP 8.6+ images
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git libgmp-dev libicu-dev unzip \
+    && apt-get install -y --no-install-recommends git libgmp-dev libicu-dev libonig-dev unzip \
     && docker-php-ext-install bcmath gmp intl \
+    && if ! php -m | grep -qx mbstring; then docker-php-ext-install mbstring; fi \
     && rm -rf /var/lib/apt/lists/*
 
-# code coverage driver for `composer coverage`
-RUN pecl install pcov \
-    && docker-php-ext-enable pcov
-
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+# code coverage driver for `composer coverage`, installed by PIE, because the PHP 8.6+ images have no PECL
+COPY --from=ghcr.io/php/pie:bin /pie /usr/bin/pie
+
+# PHP 8.6 is supported only by an unreleased commit of pcov yet, the condition can be removed after its release
+RUN if php -r 'exit(PHP_VERSION_ID >= 80600 ? 0 : 1);'; then \
+        pie install 'pecl/pcov:dev-develop#c96a5742073e1c42e1d519f5b64bcfce28b1c644'; \
+    else \
+        pie install pecl/pcov; \
+    fi
 
 # the global configuration is owned by root and only read by the host user the container runs as,
 # the cache is created by that user in /tmp
