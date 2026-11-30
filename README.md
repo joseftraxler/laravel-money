@@ -502,6 +502,8 @@ Before opening a pull request, please ensure:
 - code coverage stays at 100 %: `composer coverage`
 - code style passes: `composer cs`
 - static analysis passes: `composer stan`
+- commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) (e.g. `feat: …`, `fix: …`,
+  `feat!: …` for breaking changes), releases and the changelog are generated from them
 
 ## License
 
