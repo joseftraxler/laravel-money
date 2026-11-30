@@ -12,13 +12,13 @@ enum RoundUnit
     case TenCents;
     case HundredCents;
     case ThousandCents;
-    case TenThousandsCents;
+    case TenThousandCents;
     case MajorUnit;
     case Ten;
     case Hundred;
     case Thousand;
-    case TenThousands;
-    case HundredThousands;
+    case TenThousand;
+    case HundredThousand;
     case Million;
     case TenMillion;
     case HundredMillion;
@@ -35,13 +35,13 @@ enum RoundUnit
             self::TenCents => 1,
             self::HundredCents => 2,
             self::ThousandCents => 3,
-            self::TenThousandsCents => 4,
+            self::TenThousandCents => 4,
             self::MajorUnit => 0 + $currency->getPrecision(),
             self::Ten => 1 + $currency->getPrecision(),
             self::Hundred => 2 + $currency->getPrecision(),
             self::Thousand => 3 + $currency->getPrecision(),
-            self::TenThousands => 4 + $currency->getPrecision(),
-            self::HundredThousands => 5 + $currency->getPrecision(),
+            self::TenThousand => 4 + $currency->getPrecision(),
+            self::HundredThousand => 5 + $currency->getPrecision(),
             self::Million => 6 + $currency->getPrecision(),
             self::TenMillion => 7 + $currency->getPrecision(),
             self::HundredMillion => 8 + $currency->getPrecision(),
