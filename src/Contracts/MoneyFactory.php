@@ -15,8 +15,13 @@ interface MoneyFactory
     public static function fromDecimal(int|float|string $decimal, string|Currencyable $currency): static;
 
     /**
+     * Creates money from an amount in minor units. A fractional part of zeros (e.g. "150.00" from a DECIMAL column)
+     * is accepted, a non-zero fractional part throws instead of being truncated.
+     *
      * @param int|numeric-string $cents
      * @param non-empty-string|Currencyable $currency
+     *
+     * @throws InvalidNumberException when the cents have a non-zero fractional part
      */
     public static function fromCents(int|string $cents, string|Currencyable $currency): static;
 

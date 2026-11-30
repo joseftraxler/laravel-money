@@ -6,7 +6,7 @@ namespace JosefTraxler\LaravelMoney\Exceptions;
 
 /**
  * Thrown when a multiplier, a divisor or a ratio is a string that is not a number in decimal notation (e.g. "1e2" or " 2")
- * or when a localized amount cannot be parsed.
+ * or when a localized amount cannot be parsed or cents have a non-zero fractional part.
  */
 final class InvalidNumberException extends \InvalidArgumentException implements MoneyException
 {
@@ -33,6 +33,11 @@ final class InvalidNumberException extends \InvalidArgumentException implements 
     public static function decimalPlaces(string $amount, int $precision): self
     {
         return new self(sprintf('Amount must not have non-zero digits beyond the currency precision of %d decimal places, "%s" given.', $precision, $amount));
+    }
+
+    public static function cents(string $cents): self
+    {
+        return new self(sprintf('Cents must not have a non-zero fractional part, "%s" given.', $cents));
     }
 
     private static function message(string $name, string $number): string

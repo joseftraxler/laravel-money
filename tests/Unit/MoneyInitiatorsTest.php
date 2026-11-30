@@ -6,6 +6,7 @@ namespace Tests\Unit;
 
 use JosefTraxler\LaravelMoney\Contracts\Money as MoneyContract;
 use JosefTraxler\LaravelMoney\Currency;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Money;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -109,6 +110,29 @@ final class MoneyInitiatorsTest extends TestCase
         $this->assertSame('1', Money::fromCents('+001', 'JPY')->getCents());
         $this->assertSame('0', Money::fromCents('-0', 'JPY')->getDecimal());
         $this->assertSame('0', Money::fromCents('-0', 'JPY')->getCents());
+    }
+
+    #[TestWith(['150.00', 'EUR', '1.50'])]
+    #[TestWith(['150.0', 'EUR', '1.50'])]
+    #[TestWith(['-150.00', 'EUR', '-1.50'])]
+    #[TestWith(['-0.00', 'EUR', '0.00'])]
+    #[TestWith(['150.00', 'JPY', '150'])]
+    public function testCreatesMoneyFromCentsWithZeroFractionalPart(string $cents, string $currency, string $expectedDecimal): void
+    {
+        self::assertMoney($expectedDecimal, $currency, Money::fromCents($cents, $currency));
+    }
+
+    #[TestWith(['1.5', 'EUR'])]
+    #[TestWith(['10.01', 'EUR'])]
+    #[TestWith(['-1.50', 'EUR'])]
+    #[TestWith(['0.001', 'EUR'])]
+    #[TestWith(['1.5', 'JPY'], 'zero precision')]
+    public function testThrowsExceptionForCentsWithNonZeroFractionalPart(string $cents, string $currency): void
+    {
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage(sprintf('Cents must not have a non-zero fractional part, "%s" given.', $cents));
+
+        Money::fromCents($cents, $currency);
     }
 
     public function testCreatesMoneyOfTheClassItIsCalledOn(): void

@@ -134,7 +134,12 @@ Money::fromDecimal('123.45', Currency::of('EUR'));
 
 ```php
 Money::fromCents(12345, 'EUR'); // => 123.45 EUR
+Money::fromCents('12345.00', 'EUR'); // => 123.45 EUR
 ```
+
+A fractional part of zeros is accepted (e.g. `"12345.00"` from a `DECIMAL` column), cents with a non-zero
+fractional part such as `"1.5"`, which would be lost, throw `InvalidNumberException`, which extends
+`\InvalidArgumentException`.
 
 ### Zero
 
@@ -517,7 +522,9 @@ $payment->amount_in_cents = Money::EUR('19.99');
 $payment->save();
 ```
 
-When retrieving the value, the package automatically converts cents to `Money` using `Money::fromCents()`.
+When retrieving the value, the package automatically converts cents to `Money` using `Money::fromCents()`,
+so a value with a non-zero fractional part (e.g. `"1.50"` from a `DECIMAL` column) throws `InvalidNumberException`
+instead of being truncated, `"150.00"` is accepted.
 
 ## Design notes
 
