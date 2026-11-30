@@ -139,8 +139,11 @@ Money::fromCents(12345, 'EUR'); // => 123.45 EUR
 ### Zero
 
 ```php
-Money::zero('EUR'); // 0.00 EUR
-Money::zero($currency); // the currency can come from a variable
+Money::zero('EUR'); // => 0.00 EUR
+
+// the currency can come from a variable
+$price = Money::USD('19.99');
+Money::zero($price->getCurrency()); // => 0.00 USD
 ```
 
 ### From a localized amount
@@ -150,9 +153,10 @@ with `fromHumanReadable()`, the counterpart of `toHumanReadable()` and `toHumanR
 (see [formatting](#formatting)). The locale defaults to the application locale.
 
 ```php
-Money::fromHumanReadable('1 234,56', 'CZK', 'cs_CZ'); // 1234.56 CZK
-Money::fromHumanReadable('1.234,56 €', 'EUR', 'de_DE'); // 1234.56 EUR
-Money::fromHumanReadable('-$1,234.56', 'USD'); // -1234.56 USD in the en_US locale
+Money::fromHumanReadable('1 234,56', 'CZK', 'cs_CZ'); // => 1234.56 CZK
+Money::fromHumanReadable('1.234,56 €', 'EUR', 'de_DE'); // => 1234.56 EUR
+// in the en_US locale
+Money::fromHumanReadable('-$1,234.56', 'USD'); // => -1234.56 USD
 ```
 
 The amount is parsed exactly without converting it through a float. The decimal and grouping separators,
@@ -345,9 +349,15 @@ Money::EUR('0.00')->isZero(); // => true
 ## Aggregation
 
 ```php
-Money::sum($a, $b, $c); // the sum
-Money::min($a, $b, $c); // the smallest amount
-Money::max($debt->negative(), Money::zero('EUR')); // a debt as a positive amount, otherwise zero
+$a = Money::EUR('10.00');
+$b = Money::EUR('2.50');
+$c = Money::EUR('7.00');
+Money::sum($a, $b, $c); // => 19.50 EUR
+Money::min($a, $b, $c); // => 2.50 EUR
+
+// a debt as a positive amount, otherwise zero
+$debt = Money::EUR('-25.00');
+Money::max($debt->negative(), Money::zero('EUR')); // => 25.00 EUR
 ```
 
 All of them need at least one amount, `min()` and `max()` return the first one of equal amounts.
@@ -360,13 +370,15 @@ They throw `MoneyMismatchCurrencyException` for an amount in another currency.
 Laravel collections (including Eloquent ones) get the macros `sumMoney()`, `minMoney()` and `maxMoney()`:
 
 ```php
-$prices = $invoice->items->pluck('price');
+// e.g. $invoice->items->pluck('price')
+$prices = collect([Money::EUR('10.00'), Money::EUR('2.50'), null]);
 
-$prices->sumMoney(); // ?Money
-$prices->minMoney(); // ?Money
-$prices->maxMoney(); // ?Money
+$prices->sumMoney(); // => 12.50 EUR
+$prices->minMoney(); // => 2.50 EUR
+$prices->maxMoney(); // => 10.00 EUR
 
-$total = $prices->sumMoney() ?? Money::zero('EUR'); // a default for an empty collection
+// a default for an empty collection
+collect()->sumMoney() ?? Money::zero('EUR'); // => 0.00 EUR
 ```
 
 They return `null` for an empty collection, as `Collection::min()` and `max()` do, so that the currency
