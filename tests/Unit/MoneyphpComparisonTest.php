@@ -51,7 +51,7 @@ final class MoneyphpComparisonTest extends TestCase
     {
         foreach (self::amounts() as $amount) {
             foreach (self::factors() as $factor) {
-                foreach (RoundMode::cases() as $mode) {
+                foreach (self::roundModesOfMoneyphp() as $mode) {
                     $this->assertSame(
                         self::moneyphp($amount)->multiply($factor, self::moneyphpRoundingMode($mode))->getAmount(),
                         self::usd($amount)->multiply($factor, $mode)->getCents(),
@@ -69,7 +69,7 @@ final class MoneyphpComparisonTest extends TestCase
                 if (bccomp($factor, '0', 14) === 0) {
                     continue;
                 }
-                foreach (RoundMode::cases() as $mode) {
+                foreach (self::roundModesOfMoneyphp() as $mode) {
                     $this->assertSame(
                         self::moneyphp($amount)->divide($factor, self::moneyphpRoundingMode($mode))->getAmount(),
                         self::usd($amount)->divide($factor, $mode)->getCents(),
@@ -112,7 +112,7 @@ final class MoneyphpComparisonTest extends TestCase
                 $money = Money::fromCents($amount, $currency);
                 foreach (RoundUnit::cases() as $unit) {
                     $centsUnit = $unit->toCentsUnit($money->getCurrency());
-                    foreach (RoundMode::cases() as $mode) {
+                    foreach (self::roundModesOfMoneyphp() as $mode) {
                         if ($amount === '0' && $centsUnit === 1) {
                             // moneyphp fails with "Empty number is invalid" on this case
                             $this->assertSame('0', $money->round($mode, $unit)->getCents());
@@ -235,6 +235,20 @@ final class MoneyphpComparisonTest extends TestCase
     }
 
     /**
+     * The modes that moneyphp/money supports. It has no rounding towards zero nor away from zero
+     * (its ROUND_UP and ROUND_DOWN round towards positive and negative infinity), so these modes are not compared.
+     *
+     * @return list<RoundMode>
+     */
+    private static function roundModesOfMoneyphp(): array
+    {
+        return array_values(array_filter(
+            RoundMode::cases(),
+            static fn (RoundMode $mode): bool => ! in_array($mode, [RoundMode::TowardsZero, RoundMode::AwayFromZero], true),
+        ));
+    }
+
+    /**
      * @return MoneyphpMoney::ROUND_*
      */
     private static function moneyphpRoundingMode(RoundMode $mode): int
@@ -245,6 +259,8 @@ final class MoneyphpComparisonTest extends TestCase
             RoundMode::HalfUp => MoneyphpMoney::ROUND_HALF_UP,
             RoundMode::HalfDown => MoneyphpMoney::ROUND_HALF_DOWN,
             RoundMode::HalfEven => MoneyphpMoney::ROUND_HALF_EVEN,
+            RoundMode::HalfOdd => MoneyphpMoney::ROUND_HALF_ODD,
+            RoundMode::TowardsZero, RoundMode::AwayFromZero => throw new \LogicException("moneyphp/money does not support rounding {$mode->name}."),
         };
     }
 }

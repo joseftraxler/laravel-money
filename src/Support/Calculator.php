@@ -156,11 +156,14 @@ final class Calculator
         $awayFromZero = match ($mode) {
             RoundMode::Up => ! $negative,
             RoundMode::Down => $negative,
+            RoundMode::TowardsZero => false,
+            RoundMode::AwayFromZero => true,
             default => match (true) {
                 $fraction !== '5' => $fraction[0] >= '5',
                 $mode === RoundMode::HalfUp => true,
                 $mode === RoundMode::HalfDown => false,
                 $mode === RoundMode::HalfEven => (int) substr($truncated, -1) % 2 === 1,
+                $mode === RoundMode::HalfOdd => (int) substr($truncated, -1) % 2 === 0,
             },
         };
 

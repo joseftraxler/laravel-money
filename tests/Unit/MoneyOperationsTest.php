@@ -145,6 +145,18 @@ final class MoneyOperationsTest extends TestCase
     #[TestWith(['0.13', '0.2', RoundMode::HalfEven, '0.03'], 'half even, above half')]
     #[TestWith(['-0.05', '0.5', RoundMode::HalfEven, '-0.02'], 'half even, negative half to even below')]
     #[TestWith(['-0.07', '0.5', RoundMode::HalfEven, '-0.04'], 'half even, negative half to even above')]
+    #[TestWith(['0.05', '0.5', RoundMode::TowardsZero, '0.02'], 'towards zero, half')]
+    #[TestWith(['0.19', '0.1', RoundMode::TowardsZero, '0.01'], 'towards zero, above half')]
+    #[TestWith(['-0.19', '0.1', RoundMode::TowardsZero, '-0.01'], 'towards zero, negative above half')]
+    #[TestWith(['0.05', '0.5', RoundMode::AwayFromZero, '0.03'], 'away from zero, half')]
+    #[TestWith(['0.11', '0.1', RoundMode::AwayFromZero, '0.02'], 'away from zero, below half')]
+    #[TestWith(['-0.11', '0.1', RoundMode::AwayFromZero, '-0.02'], 'away from zero, negative below half')]
+    #[TestWith(['0.05', '0.5', RoundMode::HalfOdd, '0.03'], 'half odd, half to odd above')]
+    #[TestWith(['0.07', '0.5', RoundMode::HalfOdd, '0.03'], 'half odd, half to odd below')]
+    #[TestWith(['0.12', '0.2', RoundMode::HalfOdd, '0.02'], 'half odd, below half')]
+    #[TestWith(['0.13', '0.2', RoundMode::HalfOdd, '0.03'], 'half odd, above half')]
+    #[TestWith(['-0.05', '0.5', RoundMode::HalfOdd, '-0.03'], 'half odd, negative half to odd above')]
+    #[TestWith(['-0.07', '0.5', RoundMode::HalfOdd, '-0.03'], 'half odd, negative half to odd below')]
     #[TestWith(['0.05', '2', RoundMode::Up, '0.10'], 'exact product')]
     #[TestWith(['0.01', '2.000000000000001', RoundMode::Up, '0.02'], 'digits beyond the scale are cut off before rounding')]
     public function testMultipliesWithTheGivenRoundMode(string $amount, string $multiplier, RoundMode $mode, string $expected): void
@@ -176,11 +188,51 @@ final class MoneyOperationsTest extends TestCase
     #[TestWith(['0.02', 3, RoundMode::HalfEven, '0.01'], 'half even, above half')]
     #[TestWith(['-0.05', 2, RoundMode::HalfEven, '-0.02'], 'half even, negative half to even below')]
     #[TestWith(['-0.07', 2, RoundMode::HalfEven, '-0.04'], 'half even, negative half to even above')]
+    #[TestWith(['0.05', 2, RoundMode::TowardsZero, '0.02'], 'towards zero, half')]
+    #[TestWith(['0.02', 3, RoundMode::TowardsZero, '0.00'], 'towards zero, above half')]
+    #[TestWith(['-0.05', 2, RoundMode::TowardsZero, '-0.02'], 'towards zero, negative half')]
+    #[TestWith(['-0.02', 3, RoundMode::TowardsZero, '0.00'], 'towards zero, negative above half')]
+    #[TestWith(['0.05', 2, RoundMode::AwayFromZero, '0.03'], 'away from zero, half')]
+    #[TestWith(['0.01', 3, RoundMode::AwayFromZero, '0.01'], 'away from zero, below half')]
+    #[TestWith(['-0.05', 2, RoundMode::AwayFromZero, '-0.03'], 'away from zero, negative half')]
+    #[TestWith(['-0.01', 3, RoundMode::AwayFromZero, '-0.01'], 'away from zero, negative below half')]
+    #[TestWith(['0.05', 2, RoundMode::HalfOdd, '0.03'], 'half odd, half to odd above')]
+    #[TestWith(['0.07', 2, RoundMode::HalfOdd, '0.03'], 'half odd, half to odd below')]
+    #[TestWith(['0.01', 3, RoundMode::HalfOdd, '0.00'], 'half odd, below half')]
+    #[TestWith(['0.02', 3, RoundMode::HalfOdd, '0.01'], 'half odd, above half')]
+    #[TestWith(['-0.05', 2, RoundMode::HalfOdd, '-0.03'], 'half odd, negative half to odd above')]
+    #[TestWith(['-0.07', 2, RoundMode::HalfOdd, '-0.03'], 'half odd, negative half to odd below')]
     #[TestWith(['0.05', '0.4', RoundMode::HalfEven, '0.12'], 'half even, decimal divisor')]
     #[TestWith(['0.06', 2, RoundMode::Down, '0.03'], 'exact quotient')]
     public function testDividesWithTheGivenRoundMode(string $amount, int|string $divisor, RoundMode $mode, string $expected): void
     {
         $this->assertSame($expected, Money::USD($amount)->divide($divisor, $mode)->getDecimal());
+    }
+
+    #[TestWith([\RoundingMode::PositiveInfinity, RoundMode::Up])]
+    #[TestWith([\RoundingMode::NegativeInfinity, RoundMode::Down])]
+    #[TestWith([\RoundingMode::TowardsZero, RoundMode::TowardsZero])]
+    #[TestWith([\RoundingMode::AwayFromZero, RoundMode::AwayFromZero])]
+    #[TestWith([\RoundingMode::HalfAwayFromZero, RoundMode::HalfUp])]
+    #[TestWith([\RoundingMode::HalfTowardsZero, RoundMode::HalfDown])]
+    #[TestWith([\RoundingMode::HalfEven, RoundMode::HalfEven])]
+    #[TestWith([\RoundingMode::HalfOdd, RoundMode::HalfOdd])]
+    public function testMultipliesAndDividesWithTheNativeRoundingModeLikeWithTheEquivalentMode(\RoundingMode $native, RoundMode $mode): void
+    {
+        foreach (['0.05', '-0.05', '0.07', '-0.07', '0.01', '-0.01', '0.02', '-0.02'] as $amount) {
+            foreach (['0.5', '0.2', '2', '3'] as $factor) {
+                $this->assertSame(
+                    Money::USD($amount)->multiply($factor, $mode)->getDecimal(),
+                    Money::USD($amount)->multiply($factor, $native)->getDecimal(),
+                    "{$amount} * {$factor}",
+                );
+                $this->assertSame(
+                    Money::USD($amount)->divide($factor, $mode)->getDecimal(),
+                    Money::USD($amount)->divide($factor, $native)->getDecimal(),
+                    "{$amount} / {$factor}",
+                );
+            }
+        }
     }
 
     /**

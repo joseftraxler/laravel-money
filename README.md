@@ -262,15 +262,47 @@ Money::EUR('0.25')->divide(2, RoundMode::HalfEven); // => 0.12 EUR
 Money::EUR('0.35')->divide(2, RoundMode::HalfEven); // => 0.18 EUR
 Money::EUR('-0.25')->divide(2, RoundMode::Down); // => -0.13 EUR
 Money::EUR('10.05')->multiply('0.21', RoundMode::Up); // => 2.12 EUR
+Money::EUR('10.05')->multiply('0.21', RoundMode::TowardsZero); // => 2.11 EUR
+Money::EUR('0.25')->divide(2, \RoundingMode::HalfEven); // => 0.12 EUR
 ```
+
+The same modes are used by `round()`. The native `\RoundingMode` of PHP can be given instead of `RoundMode`
+anywhere, `RoundMode::fromNative()` converts it:
+
+| `RoundMode`    | `\RoundingMode`    | Rounds                                    | 2.5 | -2.5 | 3.5 | 2.4 |
+|----------------|--------------------|-------------------------------------------|-----|------|-----|-----|
+| `Up`           | `PositiveInfinity` | towards positive infinity                 | 3   | -2   | 4   | 3   |
+| `Down`         | `NegativeInfinity` | towards negative infinity                 | 2   | -3   | 3   | 2   |
+| `TowardsZero`  | `TowardsZero`      | towards zero (truncates)                  | 2   | -2   | 3   | 2   |
+| `AwayFromZero` | `AwayFromZero`     | away from zero                            | 3   | -3   | 4   | 3   |
+| `HalfUp`       | `HalfAwayFromZero` | to the nearest, halves away from zero     | 3   | -3   | 4   | 2   |
+| `HalfDown`     | `HalfTowardsZero`  | to the nearest, halves towards zero       | 2   | -2   | 3   | 2   |
+| `HalfEven`     | `HalfEven`         | to the nearest, halves to the even number | 2   | -2   | 4   | 2   |
+| `HalfOdd`      | `HalfOdd`          | to the nearest, halves to the odd number  | 3   | -3   | 3   | 2   |
 
 The multiplier and the divisor must be an integer or a numeric-string in decimal notation (e.g. `"2.5"`),
 other strings such as `"1e2"` throw `InvalidNumberException`, which extends `\InvalidArgumentException`.
-The results are the same as those of `moneyphp/money` with `BcMathCalculator`, except that `round()`
-rounds amounts smaller than the rounding unit up and down to the unit instead of to zero.
+The results are the same as those of `moneyphp/money` with `BcMathCalculator` (which has no rounding
+towards zero and away from zero), except that `round()` rounds amounts smaller than the rounding unit up
+and down to the unit instead of to zero.
 `mod()` returns the remainder with the sign of the dividend and `ratioOf()` returns a numeric-string
 truncated to 14 decimal places. Both accept only an amount in the same currency, otherwise they throw
 `MoneyMismatchCurrencyException`.
+
+`round()` rounds the amount half up to the major unit, another mode and unit can be given:
+
+```php
+use JosefTraxler\LaravelMoney\Enums\RoundMode;
+use JosefTraxler\LaravelMoney\Enums\RoundUnit;
+
+Money::EUR('2.50')->round(); // => 3.00 EUR
+Money::EUR('-2.50')->round(RoundMode::TowardsZero); // => -2.00 EUR
+Money::EUR('1250.00')->round(RoundMode::HalfOdd, RoundUnit::Hundred); // => 1300.00 EUR
+Money::EUR('12345.67')->round(\RoundingMode::AwayFromZero, RoundUnit::TenThousand); // => 20000.00 EUR
+```
+
+The units range from `Cent` (the minor unit), `TenCents`, `HundredCents`, `ThousandCents` and `TenThousandCents`
+over `MajorUnit`, `Ten`, `Hundred`, `Thousand`, `TenThousand` and `HundredThousand` to `Million` … `Trillion`.
 
 ### Division by zero
 
