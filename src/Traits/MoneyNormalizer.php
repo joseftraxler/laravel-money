@@ -6,18 +6,30 @@ namespace JosefTraxler\LaravelMoney\Traits;
 
 use JosefTraxler\LaravelMoney\Contracts\Currency;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
+use JosefTraxler\LaravelMoney\Support\Calculator;
 
 /**
  * @phpstan-require-implements \JosefTraxler\LaravelMoney\Contracts\Money
  */
 trait MoneyNormalizer
 {
-    /** @return numeric-string */
+    /**
+     * @return numeric-string
+     *
+     * @throws InvalidNumberException when a string amount has non-zero digits beyond the currency precision
+     */
     private static function normalizeAmountInMajorUnit(
         string|float|int $amountInMajorUnit,
         Currency $currency,
     ): string {
-        return self::normalizeAmount($amountInMajorUnit, $currency->getPrecision());
+        $precision = $currency->getPrecision();
+        $normalized = self::normalizeAmount($amountInMajorUnit, $precision);
+        // zeros beyond the precision (e.g. "0.9900" from a DECIMAL(10,4) column) do not change the amount,
+        // other digits would be lost; floats are rounded to the precision instead
+        if (is_string($amountInMajorUnit) && Calculator::hasDigitsBeyond($amountInMajorUnit, $precision)) {
+            throw InvalidNumberException::decimalPlaces($amountInMajorUnit, $precision);
+        }
+        return $normalized;
     }
 
     /**
@@ -45,7 +57,7 @@ trait MoneyNormalizer
     {
         $normalized = self::normalizeAmount($cents, 0);
         // zeros in the fraction (e.g. "150.00" from a DECIMAL column) do not change the amount, other digits would be lost
-        if (trim((string) strrchr((string) $cents, '.'), '.0') !== '') {
+        if (Calculator::hasDigitsBeyond((string) $cents, 0)) {
             throw InvalidNumberException::cents((string) $cents);
         }
         if ($precision === 0) {

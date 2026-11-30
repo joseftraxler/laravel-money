@@ -111,8 +111,9 @@ Precision is resolved in this order:
 
 Precision values are validated and cached per currency for performance.
 
-> ⚠️ When a decimal string value contains more fractional digits than the currency precision allows,
-the value is truncated to the configured precision. Float values are instead rounded to the configured
+> ⚠️ When a decimal string value contains non-zero digits beyond the currency precision (e.g. `"0.999"` for EUR),
+it throws `InvalidNumberException` instead of being truncated, zeros beyond the precision (`"0.9900"`) are accepted.
+Round such amounts explicitly before creating money. Float values are instead rounded to the configured
 precision, which compensates for binary floating-point representation (e.g. the float `1.15` is stored
 as `1.1499999…`, so truncation would yield `"1.14"`).
 
@@ -128,7 +129,13 @@ new Money('123.45', 'EUR');
 Money::fromDecimal('123.45', 'EUR');
 Money::EUR('123.45');
 Money::fromDecimal('123.45', Currency::of('EUR'));
+Money::fromDecimal('123.4500', 'EUR'); // => 123.45 EUR
+Money::fromDecimal(123.456, 'EUR'); // => 123.46 EUR
 ```
+
+Zeros beyond the [currency precision](#currency-precision) are accepted, a string amount with non-zero digits
+beyond it such as `"123.456"`, which would be lost, throws `InvalidNumberException`, which extends
+`\InvalidArgumentException`. Floats are rounded to the precision.
 
 ### From cents
 
@@ -454,6 +461,12 @@ $product->price->getCurrency()->getCode(); // "EUR"
 ```
 
 > ⚠️ When using a fixed currency cast, assigning a Money instance with a different currency throws MoneyMismatchCurrencyException.
+
+When retrieving the value, the package converts the decimal to `Money` using `Money::fromDecimal()`, so a column
+with a higher precision than the currency (e.g. `DECIMAL(10,4)`) is accepted while the digits beyond the currency
+precision are zeros (`"19.9900"`), a value with non-zero digits beyond it (`"19.9950"`) throws `InvalidNumberException`
+instead of being truncated. This applies when the database driver returns the value as a string, as MySQL and PostgreSQL do;
+floats, e.g. from SQLite, are rounded to the currency precision.
 
 ### Dynamic currency column
 

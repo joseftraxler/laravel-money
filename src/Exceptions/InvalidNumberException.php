@@ -6,7 +6,8 @@ namespace JosefTraxler\LaravelMoney\Exceptions;
 
 /**
  * Thrown when a multiplier, a divisor or a ratio is a string that is not a number in decimal notation (e.g. "1e2" or " 2")
- * or when a localized amount cannot be parsed or cents have a non-zero fractional part.
+ * or when a localized amount cannot be parsed, an amount has non-zero digits beyond the currency precision
+ * or cents have a non-zero fractional part.
  */
 final class InvalidNumberException extends \InvalidArgumentException implements MoneyException
 {

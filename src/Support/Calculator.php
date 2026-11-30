@@ -26,6 +26,15 @@ final class Calculator
     }
 
     /**
+     * Whether the number in decimal notation has non-zero digits beyond the given number of decimal places,
+     * which would be lost by cutting it off (e.g. "0.999" for 2 places, but not "0.9900").
+     */
+    public static function hasDigitsBeyond(string $number, int $decimalPlaces): bool
+    {
+        return trim(substr(explode('.', $number, 2)[1] ?? '', $decimalPlaces), '0') !== '';
+    }
+
+    /**
      * @param numeric-string $cents
      * @param numeric-string ...$addends
      * @return numeric-string

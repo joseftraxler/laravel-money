@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use JosefTraxler\LaravelMoney\Currency;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Money;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
@@ -28,6 +29,19 @@ final class MoneyJsonSerializableTest extends TestCase
     public function testConvertsMoneyToJson(): void
     {
         $this->assertSame('{"decimal":"100.50","currency":"USD"}', Money::USD(100.5)->toJson());
+    }
+
+    public function testDeserializesMoneyWithZerosBeyondPrecisionFromJson(): void
+    {
+        $this->assertSame('100.50', Money::fromJson('{"decimal":"100.5000","currency":"USD"}')->getDecimal());
+    }
+
+    public function testThrowsExceptionForDecimalWithNonZeroDigitsBeyondPrecisionInJson(): void
+    {
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage('Amount must not have non-zero digits beyond the currency precision of 2 decimal places, "100.505" given.');
+
+        Money::fromJson('{"decimal":"100.505","currency":"USD"}');
     }
 
     #[TestWith(['{"currency":"USD"}', 'JSON data must contain "decimal" and "currency" keys'], 'missing decimal')]
