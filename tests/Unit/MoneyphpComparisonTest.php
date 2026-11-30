@@ -51,7 +51,13 @@ final class MoneyphpComparisonTest extends TestCase
     {
         foreach (self::amounts() as $amount) {
             foreach (self::factors() as $factor) {
-                $this->assertSame(self::moneyphp($amount)->multiply($factor)->getAmount(), self::usd($amount)->multiply($factor)->getCents(), "{$amount} * {$factor}");
+                foreach (RoundMode::cases() as $mode) {
+                    $this->assertSame(
+                        self::moneyphp($amount)->multiply($factor, self::moneyphpRoundingMode($mode))->getAmount(),
+                        self::usd($amount)->multiply($factor, $mode)->getCents(),
+                        "{$amount} * {$factor} rounded {$mode->name}",
+                    );
+                }
             }
         }
     }
@@ -63,7 +69,13 @@ final class MoneyphpComparisonTest extends TestCase
                 if (bccomp($factor, '0', 14) === 0) {
                     continue;
                 }
-                $this->assertSame(self::moneyphp($amount)->divide($factor)->getAmount(), self::usd($amount)->divide($factor)->getCents(), "{$amount} / {$factor}");
+                foreach (RoundMode::cases() as $mode) {
+                    $this->assertSame(
+                        self::moneyphp($amount)->divide($factor, self::moneyphpRoundingMode($mode))->getAmount(),
+                        self::usd($amount)->divide($factor, $mode)->getCents(),
+                        "{$amount} / {$factor} rounded {$mode->name}",
+                    );
+                }
             }
         }
     }

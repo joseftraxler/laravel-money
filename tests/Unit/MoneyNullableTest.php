@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use JosefTraxler\LaravelMoney\Enums\RoundMode;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyAllocationException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
@@ -39,6 +40,16 @@ final class MoneyNullableTest extends TestCase
         $this->assertSame('1.50', $money->nullable()->mod(Money::USD('2'))?->getDecimal());
         $this->assertSame(['2.75', '0.00', '2.75'], self::decimals($money->nullable()->allocate(1, 0, 1) ?? []));
         $this->assertSame(['2.75', '2.75'], self::decimals($money->nullable()->allocateTo(2) ?? []));
+    }
+
+    public function testForwardsTheRoundModeOfDivide(): void
+    {
+        $money = Money::USD('0.05');
+
+        $this->assertSame('0.03', $money->nullable()->divide(2)?->getDecimal());
+        $this->assertSame('0.02', $money->nullable()->divide(2, RoundMode::HalfEven)?->getDecimal());
+        $this->assertSame('-0.03', $money->negative()->nullable()->divide(2, RoundMode::Down)?->getDecimal());
+        $this->assertNull($money->nullable()->divide(0, RoundMode::Up));
     }
 
     /**

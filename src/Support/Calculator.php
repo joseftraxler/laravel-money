@@ -8,7 +8,7 @@ use JosefTraxler\LaravelMoney\Enums\RoundMode;
 
 /**
  * Exact arithmetic on amounts in cents using bcmath. Results of multiplication and division
- * are calculated with 14 decimal places (further digits are cut off) and rounded half up to cents.
+ * are calculated with 14 decimal places (further digits are cut off) and rounded to cents by the given mode.
  *
  * @internal
  */
@@ -65,9 +65,9 @@ final class Calculator
      * @param numeric-string $multiplier
      * @return numeric-string
      */
-    public static function multiply(string $cents, string $multiplier): string
+    public static function multiply(string $cents, string $multiplier, RoundMode $mode): string
     {
-        return self::round(bcmul($cents, $multiplier, self::SCALE), RoundMode::HalfUp);
+        return self::round(bcmul($cents, $multiplier, self::SCALE), $mode);
     }
 
     /**
@@ -75,9 +75,9 @@ final class Calculator
      * @param numeric-string $divisor must not be zero within the scale
      * @return numeric-string
      */
-    public static function divide(string $cents, string $divisor): string
+    public static function divide(string $cents, string $divisor, RoundMode $mode): string
     {
-        return self::round(bcdiv($cents, $divisor, self::SCALE), RoundMode::HalfUp);
+        return self::round(bcdiv($cents, $divisor, self::SCALE), $mode);
     }
 
     /**

@@ -251,6 +251,19 @@ $ten->negative(); // => -10.00 EUR
 
 Arithmetic operations are currency-aware and calculated exactly with `bcmath` on amounts in minor units.
 `multiply()` and `divide()` calculate with 14 decimal places and round the result half up to minor units.
+Another rounding mode (e.g. for VAT, interest or bank rounding) can be given as the second argument,
+it applies only to this final rounding:
+
+```php
+use JosefTraxler\LaravelMoney\Enums\RoundMode;
+
+Money::EUR('0.25')->divide(2); // => 0.13 EUR
+Money::EUR('0.25')->divide(2, RoundMode::HalfEven); // => 0.12 EUR
+Money::EUR('0.35')->divide(2, RoundMode::HalfEven); // => 0.18 EUR
+Money::EUR('-0.25')->divide(2, RoundMode::Down); // => -0.13 EUR
+Money::EUR('10.05')->multiply('0.21', RoundMode::Up); // => 2.12 EUR
+```
+
 The multiplier and the divisor must be an integer or a numeric-string in decimal notation (e.g. `"2.5"`),
 other strings such as `"1e2"` throw `InvalidNumberException`, which extends `\InvalidArgumentException`.
 The results are the same as those of `moneyphp/money` with `BcMathCalculator`, except that `round()`

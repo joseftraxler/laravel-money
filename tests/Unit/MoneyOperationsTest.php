@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use JosefTraxler\LaravelMoney\Enums\RoundMode;
 use JosefTraxler\LaravelMoney\Exceptions\DivisionByZeroException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
@@ -110,6 +111,76 @@ final class MoneyOperationsTest extends TestCase
     public function testDividesByTheSmallestNonZeroDivisor(): void
     {
         $this->assertSame('1000000000000.00', Money::USD('0.01')->divide('0.00000000000001')->getDecimal());
+    }
+
+    public function testMultipliesAndDividesWithRoundingHalfUpByDefault(): void
+    {
+        $this->assertSame('0.03', Money::USD('0.05')->multiply('0.5')->getDecimal());
+        $this->assertSame('-0.03', Money::USD('-0.05')->multiply('0.5')->getDecimal());
+        $this->assertSame('0.03', Money::USD('0.05')->divide(2)->getDecimal());
+        $this->assertSame('-0.03', Money::USD('-0.05')->divide(2)->getDecimal());
+        $this->assertSame('0.02', Money::USD('0.05')->divide('2.01')->getDecimal());
+    }
+
+    /**
+     * @param numeric-string $amount
+     * @param numeric-string $multiplier
+     * @param numeric-string $expected
+     */
+    #[TestWith(['0.05', '0.5', RoundMode::Up, '0.03'], 'up, half')]
+    #[TestWith(['0.12', '0.2', RoundMode::Up, '0.03'], 'up, below half')]
+    #[TestWith(['-0.05', '0.5', RoundMode::Up, '-0.02'], 'up, negative half')]
+    #[TestWith(['0.05', '0.5', RoundMode::Down, '0.02'], 'down, half')]
+    #[TestWith(['0.13', '0.2', RoundMode::Down, '0.02'], 'down, above half')]
+    #[TestWith(['-0.05', '0.5', RoundMode::Down, '-0.03'], 'down, negative half')]
+    #[TestWith(['0.05', '0.5', RoundMode::HalfUp, '0.03'], 'half up, half')]
+    #[TestWith(['0.12', '0.2', RoundMode::HalfUp, '0.02'], 'half up, below half')]
+    #[TestWith(['-0.05', '0.5', RoundMode::HalfUp, '-0.03'], 'half up, negative half')]
+    #[TestWith(['0.05', '0.5', RoundMode::HalfDown, '0.02'], 'half down, half')]
+    #[TestWith(['0.13', '0.2', RoundMode::HalfDown, '0.03'], 'half down, above half')]
+    #[TestWith(['0.01', '2.50000000000001', RoundMode::HalfDown, '0.03'], 'half down, just above half')]
+    #[TestWith(['-0.05', '0.5', RoundMode::HalfDown, '-0.02'], 'half down, negative half')]
+    #[TestWith(['0.05', '0.5', RoundMode::HalfEven, '0.02'], 'half even, half to even below')]
+    #[TestWith(['0.07', '0.5', RoundMode::HalfEven, '0.04'], 'half even, half to even above')]
+    #[TestWith(['0.13', '0.2', RoundMode::HalfEven, '0.03'], 'half even, above half')]
+    #[TestWith(['-0.05', '0.5', RoundMode::HalfEven, '-0.02'], 'half even, negative half to even below')]
+    #[TestWith(['-0.07', '0.5', RoundMode::HalfEven, '-0.04'], 'half even, negative half to even above')]
+    #[TestWith(['0.05', '2', RoundMode::Up, '0.10'], 'exact product')]
+    #[TestWith(['0.01', '2.000000000000001', RoundMode::Up, '0.02'], 'digits beyond the scale are cut off before rounding')]
+    public function testMultipliesWithTheGivenRoundMode(string $amount, string $multiplier, RoundMode $mode, string $expected): void
+    {
+        $this->assertSame($expected, Money::USD($amount)->multiply($multiplier, $mode)->getDecimal());
+    }
+
+    /**
+     * @param numeric-string $amount
+     * @param int|numeric-string $divisor
+     * @param numeric-string $expected
+     */
+    #[TestWith(['0.05', 2, RoundMode::Up, '0.03'], 'up, half')]
+    #[TestWith(['0.01', 3, RoundMode::Up, '0.01'], 'up, below half')]
+    #[TestWith(['-0.05', 2, RoundMode::Up, '-0.02'], 'up, negative half')]
+    #[TestWith(['-0.01', 3, RoundMode::Up, '0.00'], 'up, negative to zero')]
+    #[TestWith(['0.05', 2, RoundMode::Down, '0.02'], 'down, half')]
+    #[TestWith(['0.02', 3, RoundMode::Down, '0.00'], 'down, above half to zero')]
+    #[TestWith(['-0.05', 2, RoundMode::Down, '-0.03'], 'down, negative half')]
+    #[TestWith(['-0.01', 3, RoundMode::Down, '-0.01'], 'down, negative below half')]
+    #[TestWith(['0.05', 2, RoundMode::HalfUp, '0.03'], 'half up, half')]
+    #[TestWith(['0.01', 3, RoundMode::HalfUp, '0.00'], 'half up, below half')]
+    #[TestWith(['-0.05', 2, RoundMode::HalfUp, '-0.03'], 'half up, negative half')]
+    #[TestWith(['0.05', 2, RoundMode::HalfDown, '0.02'], 'half down, half')]
+    #[TestWith(['0.02', 3, RoundMode::HalfDown, '0.01'], 'half down, above half')]
+    #[TestWith(['-0.05', 2, RoundMode::HalfDown, '-0.02'], 'half down, negative half')]
+    #[TestWith(['0.05', 2, RoundMode::HalfEven, '0.02'], 'half even, half to even below')]
+    #[TestWith(['0.07', 2, RoundMode::HalfEven, '0.04'], 'half even, half to even above')]
+    #[TestWith(['0.02', 3, RoundMode::HalfEven, '0.01'], 'half even, above half')]
+    #[TestWith(['-0.05', 2, RoundMode::HalfEven, '-0.02'], 'half even, negative half to even below')]
+    #[TestWith(['-0.07', 2, RoundMode::HalfEven, '-0.04'], 'half even, negative half to even above')]
+    #[TestWith(['0.05', '0.4', RoundMode::HalfEven, '0.12'], 'half even, decimal divisor')]
+    #[TestWith(['0.06', 2, RoundMode::Down, '0.03'], 'exact quotient')]
+    public function testDividesWithTheGivenRoundMode(string $amount, int|string $divisor, RoundMode $mode, string $expected): void
+    {
+        $this->assertSame($expected, Money::USD($amount)->divide($divisor, $mode)->getDecimal());
     }
 
     /**
