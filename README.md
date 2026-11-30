@@ -70,16 +70,20 @@ return [
 use JosefTraxler\LaravelMoney\Money;
 
 $money = Money::EUR('10.45');
-$money->getDecimal(); // "10.45"
-$money->getCents(); // "1045"
-$money->getCurrency()->getCode(); // "EUR"
+$money->getDecimal(); // => "10.45"
+$money->getCents(); // => "1045"
+$money->getCurrency()->getCode(); // => "EUR"
+$money->toHumanReadable(locale: 'en_US'); // => "€10.45"
 
-$twoPieces = $money->multiply(2)->getDecimal(); // "20.90"
+$twoPieces = $money->multiply(2)->getDecimal(); // => "20.90"
+```
 
+Money values can be stored in Eloquent models using [casts](#eloquent-casts):
+
+<!-- readme-example: skip -->
+```php
 $product->price = $money;
 $product->save();
-
-$product->price->toHumanReadable(locale: 'en_US'); // e.g.: "€10.45"
 ```
 
 In Blade:
@@ -87,6 +91,9 @@ In Blade:
 ```blade
 {{ $product->price }}
 ```
+
+The examples in this README show the expected result of an expression after `// =>`, money as its amount
+and currency code (e.g. `10.45 EUR`) and strings in quotes.
 
 Currency codes are strict ISO 4217-style codes. They must contain exactly three letters.
 
@@ -122,7 +129,7 @@ Money::fromDecimal('123.45', Currency::of('EUR'));
 ### From cents
 
 ```php
-Money::fromCents(12345, 'EUR'); // 123.45 EUR
+Money::fromCents(12345, 'EUR'); // => 123.45 EUR
 ```
 
 ### Numeric strings are recommended
@@ -157,14 +164,18 @@ enum MyCurrency: string implements JosefTraxler\LaravelMoney\Contracts\Currencya
     }
 }
 
-Money::fromDecimal('123.45', MyCurrency::EUR);
+Money::fromDecimal('123.45', MyCurrency::EUR); // => 123.45 EUR
 ```
 
 or some model e.g.:
 
 ```php
+use Illuminate\Database\Eloquent\Model;
+
 class Currency extends Model implements JosefTraxler\LaravelMoney\Contracts\Currencyable
 {
+    protected $fillable = ['code'];
+
     public function getCode(): string
     {
         return $this->code;
@@ -172,7 +183,7 @@ class Currency extends Model implements JosefTraxler\LaravelMoney\Contracts\Curr
 }
 
 $currency = new Currency(['code' => 'EUR']);
-Money::fromDecimal('123.45', $currency);
+Money::fromDecimal('123.45', $currency); // => 123.45 EUR
 ```
 
 ## Arithmetic
@@ -182,14 +193,14 @@ Money values support common arithmetic operations.
 ```php
 $ten = Money::EUR('10.00');
 $fiveFifty = Money::EUR('5.50');
-$ten->add($fiveFifty)->getDecimal(); // "15.50"
-$ten->subtract($fiveFifty)->getDecimal(); // "4.50"
-$ten->multiply(2)->getDecimal(); // "20.00"
-$ten->divide(2)->getDecimal(); // "5.00"
-$ten->mod(Money::EUR('3.00'))->getDecimal(); // "1.00"
-$fiveFifty->ratioOf($ten); // "0.55000000000000"
-Money::EUR('-10.00')->absolute()->getDecimal(); // "10.00"
-$ten->negative()->getDecimal(); // "-10.00"
+$ten->add($fiveFifty); // => 15.50 EUR
+$ten->subtract($fiveFifty); // => 4.50 EUR
+$ten->multiply(2); // => 20.00 EUR
+$ten->divide(2); // => 5.00 EUR
+$ten->mod(Money::EUR('3.00')); // => 1.00 EUR
+$fiveFifty->ratioOf($ten); // => "0.55000000000000"
+Money::EUR('-10.00')->absolute(); // => 10.00 EUR
+$ten->negative(); // => -10.00 EUR
 ```
 
 Arithmetic operations are currency-aware and usually delegated to `moneyphp/money`.
@@ -206,6 +217,7 @@ thrown when a result is undefined because of division by zero – including `NoR
 the `ZeroDivisorException` interface, so a zero divisor, which is often an ordinary state of the data,
 can be handled without hiding other errors:
 
+<!-- readme-example: skip -->
 ```php
 try {
     $share = $part->ratioOf($total);
@@ -219,6 +231,7 @@ All of them also extend `\InvalidArgumentException`.
 When a missing result is fine (e.g. to show a placeholder), call the operation through `nullable()`.
 It returns `null` instead of throwing when the result is undefined because of division by zero:
 
+<!-- readme-example: skip -->
 ```php
 $share = $part->nullable()->ratioOf($total) ?? '-';
 $parts = $budget->nullable()->allocate(...$ratios) ?? [];
@@ -235,12 +248,14 @@ the parts always add up exactly to the original amount and keep its currency.
 
 ```php
 // split by ratios (non-negative integers), the parts are returned in the order of the ratios
-[$first, $second] = Money::USD('0.10')->allocate(1, 2); // "0.03", "0.07"
-$parts = Money::USD('100')->allocate(...$ratios);
-Money::USD('-0.05')->allocate(1, 1, 1); // ["-0.02", "-0.02", "-0.01"], see the note below
+[$first, $second] = Money::USD('0.10')->allocate(1, 2); // => [0.03 USD, 0.07 USD]
+$ratios = [3, 1];
+Money::USD('100')->allocate(...$ratios); // => [75.00 USD, 25.00 USD]
+// see the note below
+Money::USD('-0.05')->allocate(1, 1, 1); // => [-0.02 USD, -0.02 USD, -0.01 USD]
 
 // split into n equal parts
-Money::USD('0.05')->allocateTo(3); // ["0.02", "0.02", "0.01"]
+Money::USD('0.05')->allocateTo(3); // => [0.02 USD, 0.02 USD, 0.01 USD]
 ```
 
 Leftover minor units are given to the parts with the largest fraction cut off by rounding down, on equal fractions
@@ -256,6 +271,7 @@ throws its subclass `NoRatiosException`, calling it with all ratios zero throws 
 and calling `allocateTo(0)` throws `ZeroPartsException` (all implement [`ZeroDivisorException`](#division-by-zero)),
 so they can be caught separately, e.g. to split the amount equally instead:
 
+<!-- readme-example: skip -->
 ```php
 try {
     $parts = $money->allocate(...$ratios);
@@ -271,18 +287,18 @@ try {
 ```php
 $ten = Money::EUR('10.00');
 $twenty = Money::EUR('20.00');
-$ten->equals($twenty); // false
-$ten->lessThan($twenty); // true
-$twenty->greaterThan($ten); // true
-$ten->compare($twenty); // -1
+$ten->equals($twenty); // => false
+$ten->lessThan($twenty); // => true
+$twenty->greaterThan($ten); // => true
+$ten->compare($twenty); // => -1
 ```
 
 Predicates are also available:
 
 ```php
-Money::EUR('10.00')->isPositive(); // true
-Money::EUR('-10.00')->isNegative(); // true
-Money::EUR('0.00')->isZero(); // true
+Money::EUR('10.00')->isPositive(); // => true
+Money::EUR('-10.00')->isNegative(); // => true
+Money::EUR('0.00')->isZero(); // => true
 ```
 
 ## Formatting
@@ -339,9 +355,10 @@ class Product extends Model
 
 Usage:
 
+<!-- readme-example: skip -->
 ```php
 $product = Product::find(1);
-$product->price->getDecimal(); // "19.99"
+$product->price->getDecimal(); // e.g. "19.99"
 $product->price->getCurrency()->getCode(); // "EUR"
 ```
 
@@ -372,9 +389,9 @@ Usage:
 ```php
 $order = new Order();
 $order->price = Money::USD('19.99');
-$order->price->getDecimal(); // "19.99"
-$order->price->getCurrency()->getCode(); // "USD"
-$order->currency; // "USD"
+$order->price->getDecimal(); // => "19.99"
+$order->price->getCurrency()->getCode(); // => "USD"
+$order->currency; // => "USD"
 ```
 
 When using a dynamic currency column, the package stores the currency code automatically.
@@ -404,6 +421,7 @@ class Payment extends Model
 
 The example below stores `1999` in `amount_in_cents` and `"EUR"` in `currency`:
 
+<!-- readme-example: skip -->
 ```php
 $payment = new Payment();
 $payment->amount_in_cents = Money::EUR('19.99');
@@ -427,8 +445,8 @@ Currency precision is resolved from configuration and cached per currency code. 
 Money amounts are normalized according to currency precision:
 
 ```php
-Money::EUR('10')->getDecimal(); // "10.00"
-Money::JPY('10')->getDecimal(); // "10"
+Money::EUR('10'); // => 10.00 EUR
+Money::JPY('10'); // => 10 JPY
 ```
 
 ## Testing
@@ -480,7 +498,7 @@ Contributions are welcome.
 
 Before opening a pull request, please ensure:
 
-- tests pass: `composer test`
+- tests pass: `composer test` (they also run the PHP examples in this README and check the results after `// =>`)
 - code coverage stays at 100 %: `composer coverage`
 - code style passes: `composer cs`
 - static analysis passes: `composer stan`

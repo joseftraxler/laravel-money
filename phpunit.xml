@@ -13,6 +13,9 @@
         <testsuite name="Unit">
             <directory>tests/Unit</directory>
         </testsuite>
+        <testsuite name="Documentation">
+            <directory>tests/Documentation</directory>
+        </testsuite>
     </testsuites>
     <source>
         <include>
