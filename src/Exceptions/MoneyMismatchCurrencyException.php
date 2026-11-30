@@ -8,6 +8,10 @@ use JosefTraxler\LaravelMoney\Contracts\Currencyable;
 
 class MoneyMismatchCurrencyException extends \InvalidArgumentException implements MoneyException
 {
+    /**
+     * @param non-empty-string|Currencyable $expected
+     * @param non-empty-string|Currencyable $actual
+     */
     public static function make(string|Currencyable $expected, string|Currencyable $actual): self
     {
         return new self(
