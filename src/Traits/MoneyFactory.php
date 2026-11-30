@@ -7,7 +7,6 @@ namespace JosefTraxler\LaravelMoney\Traits;
 use Illuminate\Support\Facades\App;
 use JosefTraxler\LaravelMoney\Contracts;
 use JosefTraxler\LaravelMoney\Currency;
-use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Support\AmountParser;
 
 /**
@@ -71,19 +70,11 @@ use JosefTraxler\LaravelMoney\Support\AmountParser;
  */
 trait MoneyFactory
 {
-    /**
-     * @param int|float|numeric-string $decimal
-     * @param non-empty-string|Contracts\Currencyable $currency
-     */
     public static function fromDecimal(int|float|string $decimal, string|Contracts\Currencyable $currency): static
     {
         return new static($decimal, $currency);
     }
 
-    /**
-     * @param int|numeric-string $cents
-     * @param non-empty-string|Contracts\Currencyable $currency
-     */
     public static function fromCents(int|string $cents, string|Contracts\Currencyable $currency): static
     {
         $currency = Currency::of($currency);
@@ -93,20 +84,12 @@ trait MoneyFactory
         );
     }
 
-    /**
-     * @param non-empty-string|Contracts\Currencyable $currency
-     *
-     * @throws InvalidNumberException
-     */
     public static function fromHumanReadable(string $amount, string|Contracts\Currencyable $currency, ?string $locale = null): static
     {
         $currency = Currency::of($currency);
         return new static(AmountParser::parse($amount, $currency, $locale ?? App::getLocale()), $currency);
     }
 
-    /**
-     * @param non-empty-string|Contracts\Currencyable $currency
-     */
     public static function zero(string|Contracts\Currencyable $currency): static
     {
         return new static('0', $currency);

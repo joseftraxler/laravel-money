@@ -16,8 +16,14 @@ use JosefTraxler\LaravelMoney\NullableMoney;
 
 interface MoneyCalculator
 {
+    /**
+     * @throws MoneyMismatchCurrencyException
+     */
     public function add(Money ...$money): static;
 
+    /**
+     * @throws MoneyMismatchCurrencyException
+     */
     public function subtract(Money ...$money): static;
 
     /**
@@ -119,16 +125,34 @@ interface MoneyCalculator
 
     public function isZero(): bool;
 
+    /**
+     * @throws MoneyMismatchCurrencyException
+     */
     public function equals(Money $money): bool;
 
+    /**
+     * @throws MoneyMismatchCurrencyException
+     */
     public function greaterThan(Money $money): bool;
 
+    /**
+     * @throws MoneyMismatchCurrencyException
+     */
     public function greaterThanOrEqual(Money $money): bool;
 
+    /**
+     * @throws MoneyMismatchCurrencyException
+     */
     public function lessThan(Money $money): bool;
 
+    /**
+     * @throws MoneyMismatchCurrencyException
+     */
     public function lessThanOrEqual(Money $money): bool;
 
+    /**
+     * @throws MoneyMismatchCurrencyException
+     */
     public function compare(Money $money): int;
 
     public function round(

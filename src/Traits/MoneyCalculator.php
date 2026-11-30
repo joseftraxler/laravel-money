@@ -20,9 +20,6 @@ use JosefTraxler\LaravelMoney\Support\Calculator;
  */
 trait MoneyCalculator
 {
-    /**
-     * @throws MoneyMismatchCurrencyException
-     */
     public function add(Money ...$money): static
     {
         $this->assertSameCurrency(...$money);
@@ -32,9 +29,6 @@ trait MoneyCalculator
         );
     }
 
-    /**
-     * @throws MoneyMismatchCurrencyException
-     */
     public function subtract(Money ...$money): static
     {
         $this->assertSameCurrency(...$money);
@@ -44,17 +38,11 @@ trait MoneyCalculator
         );
     }
 
-    /**
-     * @throws MoneyMismatchCurrencyException
-     */
     public static function sum(Money $first, Money ...$money): static
     {
         return self::asStatic($first)->add(...$money);
     }
 
-    /**
-     * @throws MoneyMismatchCurrencyException
-     */
     public static function min(Money $first, Money ...$money): static
     {
         $min = $first;
@@ -67,9 +55,6 @@ trait MoneyCalculator
         return self::asStatic($min);
     }
 
-    /**
-     * @throws MoneyMismatchCurrencyException
-     */
     public static function max(Money $first, Money ...$money): static
     {
         $max = $first;
@@ -81,11 +66,6 @@ trait MoneyCalculator
         return self::asStatic($max);
     }
 
-    /**
-     * @param int|numeric-string $multiplier
-     *
-     * @throws InvalidNumberException
-     */
     public function multiply(int|string $multiplier): static
     {
         if (is_string($multiplier) && ! Calculator::isDecimalNotation($multiplier)) {
@@ -97,12 +77,6 @@ trait MoneyCalculator
         );
     }
 
-    /**
-     * @param int|numeric-string $divisor
-     *
-     * @throws InvalidNumberException
-     * @throws DivisionByZeroException
-     */
     public function divide(int|string $divisor): static
     {
         if (is_string($divisor) && ! Calculator::isDecimalNotation($divisor)) {
@@ -119,10 +93,6 @@ trait MoneyCalculator
         );
     }
 
-    /**
-     * @throws MoneyMismatchCurrencyException
-     * @throws DivisionByZeroException
-     */
     public function mod(Money $divisor): static
     {
         $this->assertSameCurrency($divisor);
@@ -135,10 +105,6 @@ trait MoneyCalculator
         );
     }
 
-    /**
-     * @throws MoneyMismatchCurrencyException
-     * @throws DivisionByZeroException
-     */
     public function ratioOf(Money $money): string
     {
         $this->assertSameCurrency($money);
@@ -164,11 +130,6 @@ trait MoneyCalculator
         );
     }
 
-    /**
-     * @param int<0, max>|numeric-string ...$ratios
-     *
-     * @throws InvalidNumberException
-     */
     public function allocate(int|string ...$ratios): array
     {
         return array_map(
@@ -205,50 +166,32 @@ trait MoneyCalculator
         return $this->getCents() === '0';
     }
 
-    /**
-     * @throws MoneyMismatchCurrencyException
-     */
     public function equals(Money $money): bool
     {
         $this->assertSameCurrency($money);
         return $this->getDecimal() === $money->getDecimal();
     }
 
-    /**
-     * @throws MoneyMismatchCurrencyException
-     */
     public function greaterThan(Money $money): bool
     {
         return $this->compare($money) > 0;
     }
 
-    /**
-     * @throws MoneyMismatchCurrencyException
-     */
     public function greaterThanOrEqual(Money $money): bool
     {
         return $this->compare($money) >= 0;
     }
 
-    /**
-     * @throws MoneyMismatchCurrencyException
-     */
     public function lessThan(Money $money): bool
     {
         return $this->compare($money) < 0;
     }
 
-    /**
-     * @throws MoneyMismatchCurrencyException
-     */
     public function lessThanOrEqual(Money $money): bool
     {
         return $this->compare($money) <= 0;
     }
 
-    /**
-     * @throws MoneyMismatchCurrencyException
-     */
     public function compare(Money $money): int
     {
         $this->assertSameCurrency($money);
