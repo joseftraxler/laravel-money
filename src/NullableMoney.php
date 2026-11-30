@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JosefTraxler\LaravelMoney;
 
 use JosefTraxler\LaravelMoney\Contracts\Money as MoneyContract;
+use JosefTraxler\LaravelMoney\Enums\RoundMode;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyAllocationException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
@@ -55,9 +56,9 @@ final class NullableMoney
      * @param int|numeric-string $divisor
      * @return TMoney|null null when the divisor is zero
      */
-    public function divide(int|string $divisor): ?MoneyContract
+    public function divide(int|string $divisor, RoundMode $mode = RoundMode::HalfUp): ?MoneyContract
     {
-        return self::nullOnZeroDivisor(fn (): MoneyContract => $this->money->divide($divisor));
+        return self::nullOnZeroDivisor(fn (): MoneyContract => $this->money->divide($divisor, $mode));
     }
 
     /**

@@ -66,18 +66,18 @@ trait MoneyCalculator
         return self::asStatic($max);
     }
 
-    public function multiply(int|string $multiplier): static
+    public function multiply(int|string $multiplier, RoundMode $mode = RoundMode::HalfUp): static
     {
         if (is_string($multiplier) && ! Calculator::isDecimalNotation($multiplier)) {
             throw InvalidNumberException::multiplier($multiplier);
         }
         return static::fromCents(
-            Calculator::multiply($this->getCents(), (string) $multiplier),
+            Calculator::multiply($this->getCents(), (string) $multiplier, $mode),
             $this->getCurrency(),
         );
     }
 
-    public function divide(int|string $divisor): static
+    public function divide(int|string $divisor, RoundMode $mode = RoundMode::HalfUp): static
     {
         if (is_string($divisor) && ! Calculator::isDecimalNotation($divisor)) {
             throw InvalidNumberException::divisor($divisor);
@@ -88,7 +88,7 @@ trait MoneyCalculator
             throw DivisionByZeroException::divide();
         }
         return static::fromCents(
-            Calculator::divide($this->getCents(), $divisor),
+            Calculator::divide($this->getCents(), $divisor, $mode),
             $this->getCurrency(),
         );
     }

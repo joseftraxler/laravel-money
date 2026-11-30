@@ -49,19 +49,23 @@ interface MoneyCalculator
     public static function max(Money $first, Money ...$money): static;
 
     /**
+     * The product is calculated with 14 decimal places, the mode applies only to its rounding to minor units.
+     *
      * @param int|numeric-string $multiplier
      *
      * @throws InvalidNumberException when the multiplier is not in decimal notation (e.g. "1e2")
      */
-    public function multiply(int|string $multiplier): static;
+    public function multiply(int|string $multiplier, RoundMode $mode = RoundMode::HalfUp): static;
 
     /**
+     * The quotient is calculated with 14 decimal places, the mode applies only to its rounding to minor units.
+     *
      * @param int|numeric-string $divisor
      *
      * @throws InvalidNumberException when the divisor is not in decimal notation (e.g. "1e2")
      * @throws DivisionByZeroException when the divisor is zero (digits beyond 14 decimal places are ignored)
      */
-    public function divide(int|string $divisor): static;
+    public function divide(int|string $divisor, RoundMode $mode = RoundMode::HalfUp): static;
 
     /**
      * Remainder after dividing the amount by another amount in the same currency.
