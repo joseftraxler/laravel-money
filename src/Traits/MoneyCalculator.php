@@ -66,18 +66,18 @@ trait MoneyCalculator
         return self::asStatic($max);
     }
 
-    public function multiply(int|string $multiplier, RoundMode|\RoundingMode $mode = RoundMode::HalfUp): static
+    public function multiply(int|string $multiplier, RoundMode $mode = RoundMode::HalfUp): static
     {
         if (is_string($multiplier) && ! Calculator::isDecimalNotation($multiplier)) {
             throw InvalidNumberException::multiplier($multiplier);
         }
         return static::fromCents(
-            Calculator::multiply($this->getCents(), (string) $multiplier, self::roundMode($mode)),
+            Calculator::multiply($this->getCents(), (string) $multiplier, $mode),
             $this->getCurrency(),
         );
     }
 
-    public function divide(int|string $divisor, RoundMode|\RoundingMode $mode = RoundMode::HalfUp): static
+    public function divide(int|string $divisor, RoundMode $mode = RoundMode::HalfUp): static
     {
         if (is_string($divisor) && ! Calculator::isDecimalNotation($divisor)) {
             throw InvalidNumberException::divisor($divisor);
@@ -88,7 +88,7 @@ trait MoneyCalculator
             throw DivisionByZeroException::divide();
         }
         return static::fromCents(
-            Calculator::divide($this->getCents(), $divisor, self::roundMode($mode)),
+            Calculator::divide($this->getCents(), $divisor, $mode),
             $this->getCurrency(),
         );
     }
@@ -198,17 +198,12 @@ trait MoneyCalculator
         return Calculator::compare($this->getCents(), $money->getCents());
     }
 
-    public function round(RoundMode|\RoundingMode $mode = RoundMode::HalfUp, RoundUnit $unit = RoundUnit::MajorUnit): static
+    public function round(RoundMode $mode = RoundMode::HalfUp, RoundUnit $unit = RoundUnit::MajorUnit): static
     {
         return static::fromCents(
-            Calculator::roundToUnit($this->getCents(), $unit->toCentsUnit($this->getCurrency()), self::roundMode($mode)),
+            Calculator::roundToUnit($this->getCents(), $unit->toCentsUnit($this->getCurrency()), $mode),
             $this->getCurrency(),
         );
-    }
-
-    private static function roundMode(RoundMode|\RoundingMode $mode): RoundMode
-    {
-        return $mode instanceof \RoundingMode ? RoundMode::fromNative($mode) : $mode;
     }
 
     private static function asStatic(Money $money): static

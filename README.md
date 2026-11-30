@@ -263,11 +263,16 @@ Money::EUR('0.35')->divide(2, RoundMode::HalfEven); // => 0.18 EUR
 Money::EUR('-0.25')->divide(2, RoundMode::Down); // => -0.13 EUR
 Money::EUR('10.05')->multiply('0.21', RoundMode::Up); // => 2.12 EUR
 Money::EUR('10.05')->multiply('0.21', RoundMode::TowardsZero); // => 2.11 EUR
-Money::EUR('0.25')->divide(2, \RoundingMode::HalfEven); // => 0.12 EUR
 ```
 
-The same modes are used by `round()`. The native `\RoundingMode` of PHP can be given instead of `RoundMode`
-anywhere, `RoundMode::fromNative()` converts it:
+The same modes are used by `round()`. The methods accept only `RoundMode`, the native `\RoundingMode` of PHP
+is converted to its equivalent by `RoundMode::fromNative()`:
+
+```php
+use JosefTraxler\LaravelMoney\Enums\RoundMode;
+
+Money::EUR('0.25')->divide(2, RoundMode::fromNative(\RoundingMode::HalfEven)); // => 0.12 EUR
+```
 
 | `RoundMode`    | `\RoundingMode`    | Rounds                                    | 2.5 | -2.5 | 3.5 | 2.4 |
 |----------------|--------------------|-------------------------------------------|-----|------|-----|-----|
@@ -298,7 +303,7 @@ use JosefTraxler\LaravelMoney\Enums\RoundUnit;
 Money::EUR('2.50')->round(); // => 3.00 EUR
 Money::EUR('-2.50')->round(RoundMode::TowardsZero); // => -2.00 EUR
 Money::EUR('1250.00')->round(RoundMode::HalfOdd, RoundUnit::Hundred); // => 1300.00 EUR
-Money::EUR('12345.67')->round(\RoundingMode::AwayFromZero, RoundUnit::TenThousand); // => 20000.00 EUR
+Money::EUR('12345.67')->round(RoundMode::AwayFromZero, RoundUnit::TenThousand); // => 20000.00 EUR
 ```
 
 The units range from `Cent` (the minor unit), `TenCents`, `HundredCents`, `ThousandCents` and `TenThousandCents`

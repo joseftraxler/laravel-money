@@ -75,18 +75,9 @@ final class MoneyRoundTest extends TestCase
     #[TestWith([\RoundingMode::HalfTowardsZero, RoundMode::HalfDown])]
     #[TestWith([\RoundingMode::HalfEven, RoundMode::HalfEven])]
     #[TestWith([\RoundingMode::HalfOdd, RoundMode::HalfOdd])]
-    public function testRoundsByTheNativeRoundingModeLikeByTheEquivalentMode(\RoundingMode $native, RoundMode $mode): void
+    public function testConvertsTheNativeRoundingModeToTheEquivalentMode(\RoundingMode $native, RoundMode $expected): void
     {
-        foreach (['2.50', '-2.50', '3.50', '-3.50', '2.49', '-2.51', '2.00', '0.05', '-0.05'] as $amount) {
-            foreach ([RoundUnit::Cent, RoundUnit::TenCents, RoundUnit::MajorUnit, RoundUnit::Ten] as $unit) {
-                $this->assertSame(
-                    Money::USD($amount)->round($mode, $unit)->getDecimal(),
-                    Money::USD($amount)->round($native, $unit)->getDecimal(),
-                    "{$amount} to {$unit->name}",
-                );
-            }
-        }
-        $this->assertSame(Money::USD('2.50')->round($mode)->getDecimal(), Money::USD('2.50')->round($native)->getDecimal());
+        $this->assertSame($expected, RoundMode::fromNative($native));
     }
 
     /**

@@ -56,7 +56,7 @@ final class NullableMoney
      * @param int|numeric-string $divisor
      * @return TMoney|null null when the divisor is zero
      */
-    public function divide(int|string $divisor, RoundMode|\RoundingMode $mode = RoundMode::HalfUp): ?MoneyContract
+    public function divide(int|string $divisor, RoundMode $mode = RoundMode::HalfUp): ?MoneyContract
     {
         return self::nullOnZeroDivisor(fn (): MoneyContract => $this->money->divide($divisor, $mode));
     }

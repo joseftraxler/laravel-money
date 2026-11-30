@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace JosefTraxler\LaravelMoney\Enums;
 
 /**
- * Rounding modes of the package. Methods accepting a mode accept also the native \RoundingMode,
- * which is converted by fromNative().
+ * Rounding modes of the package. The native \RoundingMode of PHP is converted to them by fromNative().
  */
 enum RoundMode
 {
