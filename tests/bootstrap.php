@@ -10,3 +10,4 @@ $app = new \Tests\Stubs\FakeApplication();
 $provider = new \JosefTraxler\LaravelMoney\Providers\LaravelMoneyServiceProvider($app);
 
 $provider->register();
+$provider->boot();
