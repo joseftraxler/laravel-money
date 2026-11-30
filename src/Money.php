@@ -13,9 +13,7 @@ use JosefTraxler\LaravelMoney\Traits\MoneySerializable;
 
 class Money implements
     Contracts\Money,
-    Contracts\MoneyCastable,
-    Contracts\MoneyJsonSerializable,
-    \Stringable
+    Contracts\MoneyCastable
 {
     use MoneyCalculator;
     use MoneyCastable;
