@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace JosefTraxler\LaravelMoney\Providers;
 
+use Closure;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Collection;
@@ -39,24 +40,27 @@ class LaravelMoneyServiceProvider extends ServiceProvider
 
     private function registerCollectionMacros(): void
     {
+        $this->registerMoneyAggregateMacro('sumMoney', Money::sum(...));
+        $this->registerMoneyAggregateMacro('minMoney', Money::min(...));
+        $this->registerMoneyAggregateMacro('maxMoney', Money::max(...));
+    }
+
+    /**
+     * Registers a collection macro that aggregates the money of the collection, null for no money.
+     * The macro accepts a key (a string with dot notation or an integer) or a callback given an item and its key
+     * as Collection::sum(), min() and max() do.
+     *
+     * @param Closure(Contracts\Money, Contracts\Money...): Money $aggregate
+     */
+    private function registerMoneyAggregateMacro(string $name, Closure $aggregate): void
+    {
         // null values are skipped as in Collection::min() and max(), keys are removed,
         // because they would be unpacked as named arguments
-        Collection::macro('sumMoney', function (): ?Money {
+        Collection::macro($name, function (callable|string|int|null $callback = null) use ($aggregate): ?Money {
+            // an integer key as a string, as valueRetriever() declares, data_get() reads it the same
             /** @var list<Contracts\Money> $money */
-            $money = $this->whereNotNull()->values()->all();
-            return $money === [] ? null : Money::sum(...$money);
-        });
-
-        Collection::macro('minMoney', function (): ?Money {
-            /** @var list<Contracts\Money> $money */
-            $money = $this->whereNotNull()->values()->all();
-            return $money === [] ? null : Money::min(...$money);
-        });
-
-        Collection::macro('maxMoney', function (): ?Money {
-            /** @var list<Contracts\Money> $money */
-            $money = $this->whereNotNull()->values()->all();
-            return $money === [] ? null : Money::max(...$money);
+            $money = $this->map($this->valueRetriever(is_int($callback) ? (string) $callback : $callback))->whereNotNull()->values()->all();
+            return $money === [] ? null : $aggregate(...$money);
         });
     }
 }

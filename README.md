@@ -390,9 +390,26 @@ $prices->maxMoney(); // => 10.00 EUR
 collect()->sumMoney() ?? Money::zero('EUR'); // => 0.00 EUR
 ```
 
+As `Collection::sum()`, `min()` and `max()`, they accept a key (also in dot notation) or a callback
+that gives the amount of an item:
+
+```php
+// e.g. $invoice->items
+$items = collect([
+    ['price' => Money::EUR('10.00'), 'quantity' => 1, 'shipping' => ['price' => Money::EUR('4.00')]],
+    ['price' => Money::EUR('2.50'), 'quantity' => 2, 'shipping' => ['price' => null]],
+]);
+
+$items->sumMoney('price'); // => 12.50 EUR
+$items->maxMoney('shipping.price'); // => 4.00 EUR
+$items->minMoney(fn (array $item) => $item['price']->multiply($item['quantity'])); // => 5.00 EUR
+```
+
 They return `null` for an empty collection, as `Collection::min()` and `max()` do, so that the currency
-of an empty result does not have to be known in advance. `null` values (e.g. of a nullable cast) are skipped
-and keys are ignored. Otherwise they work as `Money::sum()`, `min()` and `max()`.
+of an empty result does not have to be known in advance. `null` values (e.g. of a nullable cast), also those
+given by the key or the callback, are skipped. The callback gets an item and its key as in `Collection::sum()`,
+but the keys of the collection are not passed to `Money::sum()`, `min()` and `max()` (they would be unpacked
+as named arguments). Otherwise they work as `Money::sum()`, `min()` and `max()`.
 
 Macros are registered at runtime, so tools need to see the booted application to know them:
 [Larastan](https://github.com/larastan/larastan) recognizes them for PHPStan, and
