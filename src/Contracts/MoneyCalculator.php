@@ -130,7 +130,12 @@ interface MoneyCalculator
     public function isZero(): bool;
 
     /**
-     * @throws MoneyMismatchCurrencyException
+     * Whether all the given amounts are in the currency of this amount, true when none are given.
+     */
+    public function isSameCurrency(Money ...$money): bool;
+
+    /**
+     * Whether the amount equals another one, false for an amount in another currency.
      */
     public function equals(Money $money): bool;
 

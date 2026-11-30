@@ -395,7 +395,15 @@ $ten->equals($twenty); // => false
 $ten->lessThan($twenty); // => true
 $twenty->greaterThan($ten); // => true
 $ten->compare($twenty); // => -1
+
+$ten->isSameCurrency($twenty, Money::USD('10.00')); // => false
+$ten->equals(Money::USD('10.00')); // => false
 ```
+
+`equals()` returns `false` for an amount in another currency, `isSameCurrency()` checks the currency of any number
+of amounts and returns `true` when none are given. Ordering comparisons (`compare()`, `greaterThan()`,
+`greaterThanOrEqual()`, `lessThan()` and `lessThanOrEqual()`) throw `MoneyMismatchCurrencyException`,
+because amounts in different currencies cannot be ordered.
 
 Predicates are also available:
 

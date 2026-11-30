@@ -166,10 +166,19 @@ trait MoneyCalculator
         return $this->getCents() === '0';
     }
 
+    public function isSameCurrency(Money ...$money): bool
+    {
+        foreach ($money as $m) {
+            if (! $this->getCurrency()->equals($m->getCurrency())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public function equals(Money $money): bool
     {
-        $this->assertSameCurrency($money);
-        return $this->getDecimal() === $money->getDecimal();
+        return $this->isSameCurrency($money) && $this->getDecimal() === $money->getDecimal();
     }
 
     public function greaterThan(Money $money): bool
@@ -217,7 +226,7 @@ trait MoneyCalculator
     private function assertSameCurrency(Money ...$money): void
     {
         foreach ($money as $m) {
-            if (! $this->getCurrency()->equals($m->getCurrency())) {
+            if (! $this->isSameCurrency($m)) {
                 throw MoneyMismatchCurrencyException::make(
                     expected: $this->getCurrency(),
                     actual: $m->getCurrency(),
