@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use JosefTraxler\LaravelMoney\Currency;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\Money;
 use Tests\Examples\TestExampleCurrencyEnum;
@@ -74,6 +75,31 @@ final class MoneyCastsTest extends TestCase
         $this->assertSame('1.50', $money->getDecimal());
         $this->assertSame('150', $money->getCents());
         $this->assertSame(Currency::of(TestExampleCurrencyEnum::USD), $money->getCurrency());
+    }
+
+    public function testCastsMoneyInCentsFromDecimalColumn(): void
+    {
+        // e.g. MySQL returns a DECIMAL(10,2) column as a string with zero decimal places
+        $money = (new TestExampleModel([
+            'paid_in_cents' => '150.00',
+            'paid_in_cents_currency' => TestExampleCurrencyEnum::USD,
+        ]))->paid_in_cents;
+
+        $this->assertSame('1.50', $money->getDecimal());
+        $this->assertSame('150', $money->getCents());
+    }
+
+    public function testThrowsExceptionForCentsWithNonZeroFractionalPartFromDecimalColumn(): void
+    {
+        $model = new TestExampleModel([
+            'paid_in_cents' => '150.50',
+            'paid_in_cents_currency' => TestExampleCurrencyEnum::USD,
+        ]);
+
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage('Cents must not have a non-zero fractional part, "150.50" given.');
+
+        $model->paid_in_cents;
     }
 
     public function testStoresCentsValueInDatabaseAttribute(): void

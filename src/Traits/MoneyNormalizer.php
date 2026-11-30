@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JosefTraxler\LaravelMoney\Traits;
 
 use JosefTraxler\LaravelMoney\Contracts\Currency;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 
 /**
  * @phpstan-require-implements \JosefTraxler\LaravelMoney\Contracts\Money
@@ -35,14 +36,21 @@ trait MoneyNormalizer
         return $sign . $value;
     }
 
-    /** @return numeric-string */
+    /**
+     * @return numeric-string
+     *
+     * @throws InvalidNumberException when the cents have a non-zero fractional part
+     */
     private static function centsToDecimal(int|string $cents, int $precision): string
     {
-        if ($precision === 0) {
-            /** @var numeric-string */
-            return self::normalizeAmount($cents, 0);
-        }
         $normalized = self::normalizeAmount($cents, 0);
+        // zeros in the fraction (e.g. "150.00" from a DECIMAL column) do not change the amount, other digits would be lost
+        if (trim((string) strrchr((string) $cents, '.'), '.0') !== '') {
+            throw InvalidNumberException::cents((string) $cents);
+        }
+        if ($precision === 0) {
+            return $normalized;
+        }
         $sign = $normalized[0] === '-' ? '-' : '';
         $digits = ltrim($normalized, '-');
         if (strlen($digits) < $precision + 1) {
