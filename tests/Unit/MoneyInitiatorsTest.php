@@ -135,6 +135,65 @@ final class MoneyInitiatorsTest extends TestCase
         Money::fromCents($cents, $currency);
     }
 
+    #[TestWith(['0.990', 'EUR', '0.99'])]
+    #[TestWith(['0.9900', 'EUR', '0.99'])]
+    #[TestWith(['-0.9900', 'EUR', '-0.99'])]
+    #[TestWith(['-0.000', 'EUR', '0.00'])]
+    #[TestWith(['1.0', 'JPY', '1'], 'zero precision')]
+    #[TestWith(['-1.00', 'JPY', '-1'], 'negative with zero precision')]
+    #[TestWith(['1.2340', 'BHD', '1.234'], 'three decimal places')]
+    public function testCreatesMoneyFromDecimalWithZerosBeyondPrecision(string $decimal, string $currency, string $expectedDecimal): void
+    {
+        /** @var numeric-string $decimal */
+        self::assertMoney($expectedDecimal, $currency, new Money($decimal, $currency));
+        self::assertMoney($expectedDecimal, $currency, Money::fromDecimal($decimal, $currency));
+        self::assertMoney($expectedDecimal, $currency, Money::{$currency}($decimal));
+    }
+
+    #[TestWith(['0.999', 'EUR', 2])]
+    #[TestWith(['-0.999', 'EUR', 2])]
+    #[TestWith(['0.001', 'EUR', 2])]
+    #[TestWith(['0.99000001', 'EUR', 2])]
+    #[TestWith(['1.5', 'JPY', 0], 'zero precision')]
+    #[TestWith(['-1.05', 'JPY', 0], 'negative with zero precision')]
+    #[TestWith(['1.2345', 'BHD', 3], 'three decimal places')]
+    public function testThrowsExceptionForDecimalWithNonZeroDigitsBeyondPrecision(string $decimal, string $currency, int $precision): void
+    {
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage(sprintf(
+            'Amount must not have non-zero digits beyond the currency precision of %d decimal places, "%s" given.',
+            $precision,
+            $decimal,
+        ));
+
+        /** @var numeric-string $decimal */
+        Money::fromDecimal($decimal, $currency);
+    }
+
+    public function testThrowsExceptionForDecimalWithNonZeroDigitsBeyondPrecisionInConstructor(): void
+    {
+        $this->expectException(InvalidNumberException::class);
+
+        new Money('0.999', 'EUR');
+    }
+
+    public function testThrowsExceptionForDecimalWithNonZeroDigitsBeyondPrecisionInStaticMagicMethod(): void
+    {
+        $this->expectException(InvalidNumberException::class);
+
+        Money::EUR('0.999');
+    }
+
+    #[TestWith([0.999, 'EUR', '1.00'])]
+    #[TestWith([0.994, 'EUR', '0.99'])]
+    #[TestWith([-1.239, 'EUR', '-1.24'])]
+    #[TestWith([1.5, 'JPY', '2'], 'zero precision')]
+    #[TestWith([1.2346, 'BHD', '1.235'], 'three decimal places')]
+    public function testRoundsFloatsToPrecision(float $decimal, string $currency, string $expectedDecimal): void
+    {
+        self::assertMoney($expectedDecimal, $currency, Money::fromDecimal($decimal, $currency));
+    }
+
     public function testCreatesMoneyOfTheClassItIsCalledOn(): void
     {
         $this->assertInstanceOf(TestExampleMoney::class, TestExampleMoney::fromDecimal('1.00', 'USD'));

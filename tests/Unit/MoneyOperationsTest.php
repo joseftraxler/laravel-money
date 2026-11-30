@@ -36,6 +36,19 @@ final class MoneyOperationsTest extends TestCase
         $this->assertSame('3.00', Money::USD(6)->divide(2)->getDecimal());
     }
 
+    public function testRoundsResultsWithMoreDecimalPlacesThanThePrecision(): void
+    {
+        // intermediate results have 14 decimal places, which must not be rejected as digits beyond the precision
+        $this->assertSame('0.33', Money::EUR('1')->divide(3)->getDecimal());
+        $this->assertSame('-0.33', Money::EUR('-1')->divide(3)->getDecimal());
+        $this->assertSame('0.01', Money::EUR('0.01')->multiply('0.5')->getDecimal());
+        $this->assertSame('0.333', Money::BHD('1')->divide(3)->getDecimal());
+        $this->assertSame('3', Money::JPY('10')->divide(3)->getDecimal());
+        $this->assertSame(['0.34', '0.33', '0.33'], self::decimals(Money::EUR('1')->allocateTo(3)));
+        $this->assertSame(['0.33', '0.67'], self::decimals(Money::EUR('1')->allocate('1.5', '3')));
+        $this->assertSame('1.00', Money::EUR('0.99')->round()->getDecimal());
+    }
+
     /**
      * @param int|numeric-string $divisor
      */

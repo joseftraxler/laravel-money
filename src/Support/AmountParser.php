@@ -88,17 +88,19 @@ final class AmountParser
         ) {
             throw InvalidNumberException::amount($amount, $locale);
         }
-        // zeros beyond the currency precision do not change the amount, other digits would be lost
-        if (trim(substr($fraction, $currency->getPrecision()), '0') !== '') {
-            throw InvalidNumberException::decimalPlaces($amount, $currency->getPrecision());
-        }
-        $fraction = substr($fraction, 0, $currency->getPrecision());
 
         $negative = preg_match('/[' . self::MINUS_SIGNS . ']/u', $matches['sign1'] ?? $matches['sign2'] ?? '') === 1;
         $integer = implode('', $groups);
+        /** @var numeric-string $number */
+        $number = ($negative ? '-' : '') . $integer . ($fraction !== '' ? '.' . $fraction : '');
 
-        /** @var numeric-string */
-        return ($negative ? '-' : '') . $integer . ($fraction !== '' ? '.' . $fraction : '');
+        // zeros beyond the currency precision do not change the amount, other digits would be lost;
+        // checked here to report the amount as given
+        if (Calculator::hasDigitsBeyond($number, $currency->getPrecision())) {
+            throw InvalidNumberException::decimalPlaces($amount, $currency->getPrecision());
+        }
+
+        return $number;
     }
 
     /**

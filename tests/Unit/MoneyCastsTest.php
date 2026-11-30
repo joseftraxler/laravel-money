@@ -102,6 +102,24 @@ final class MoneyCastsTest extends TestCase
         $model->paid_in_cents;
     }
 
+    public function testCastsMoneyFromDecimalColumnWithHigherPrecision(): void
+    {
+        // e.g. a DECIMAL(10,4) column
+        $money = (new TestExampleModel(['price_eur' => '19.9900']))->price_eur;
+
+        $this->assertSame('19.99', $money->getDecimal());
+    }
+
+    public function testThrowsExceptionForNonZeroDigitsBeyondPrecisionFromDecimalColumn(): void
+    {
+        $model = new TestExampleModel(['price_eur' => '19.9950']);
+
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage('Amount must not have non-zero digits beyond the currency precision of 2 decimal places, "19.9950" given.');
+
+        $model->price_eur;
+    }
+
     public function testStoresCentsValueInDatabaseAttribute(): void
     {
         $model = new TestExampleModel(['paid_in_cents' => 100, 'paid_in_cents_currency' => 'USD']);

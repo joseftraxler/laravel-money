@@ -9,8 +9,14 @@ use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 interface MoneyFactory
 {
     /**
+     * Creates money from an amount in major units. Zeros beyond the currency precision in a string amount
+     * (e.g. "0.9900" from a DECIMAL(10,4) column) are accepted, non-zero digits throw instead of being truncated.
+     * Floats are rounded to the currency precision.
+     *
      * @param int|float|numeric-string $decimal
      * @param non-empty-string|Currencyable $currency
+     *
+     * @throws InvalidNumberException when a string amount has non-zero digits beyond the currency precision
      */
     public static function fromDecimal(int|float|string $decimal, string|Currencyable $currency): static;
 

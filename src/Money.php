@@ -34,6 +34,8 @@ class Money implements
     /**
      * @param numeric-string|float|int $decimal
      * @param Contracts\Currencyable|non-empty-string $currency
+     *
+     * @throws Exceptions\InvalidNumberException when a string amount has non-zero digits beyond the currency precision
      */
     final public function __construct(
         string|float|int $decimal,
