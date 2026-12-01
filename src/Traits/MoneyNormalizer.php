@@ -81,7 +81,10 @@ trait MoneyNormalizer
      */
     private static function normalizeAmount(int|float|string $amount, int $precision): string
     {
-        if (is_float($amount) || is_int($amount)) {
+        if (is_int($amount)) {
+            // converted exactly, formatting through a float would lose digits of integers beyond 2^53
+            $amount = (string) $amount;
+        } elseif (is_float($amount)) {
             // floats are rounded to the currency precision, the result then goes
             // through the string normalization below (e.g. "-0.00" becomes "0.00")
             $amount = sprintf(
@@ -90,7 +93,7 @@ trait MoneyNormalizer
             );
         }
 
-        if (preg_match('/^[+-]?\d+(\.\d+)?\z/', $amount) !== 1) {
+        if (! Calculator::isAmountNotation($amount)) {
             throw InvalidNumberException::notation($amount);
         }
 

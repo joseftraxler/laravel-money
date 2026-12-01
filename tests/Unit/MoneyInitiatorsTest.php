@@ -195,6 +195,33 @@ final class MoneyInitiatorsTest extends TestCase
         self::assertMoney($expectedDecimal, $currency, Money::fromDecimal($decimal, $currency));
     }
 
+    // integers beyond 2^53 cannot be represented exactly by a float
+    #[TestWith([9007199254740993, 'EUR', '9007199254740993.00', '900719925474099300'])]
+    #[TestWith([-9007199254740993, 'EUR', '-9007199254740993.00', '-900719925474099300'])]
+    #[TestWith([PHP_INT_MAX, 'EUR', '9223372036854775807.00', '922337203685477580700'], 'PHP_INT_MAX')]
+    #[TestWith([PHP_INT_MIN, 'EUR', '-9223372036854775808.00', '-922337203685477580800'], 'PHP_INT_MIN')]
+    #[TestWith([PHP_INT_MAX, 'JPY', '9223372036854775807', '9223372036854775807'], 'PHP_INT_MAX with zero precision')]
+    public function testCreatesMoneyFromDecimalOfALargeIntegerExactly(int $decimal, string $currency, string $expectedDecimal, string $expectedCents): void
+    {
+        $money = Money::fromDecimal($decimal, $currency);
+
+        self::assertMoney($expectedDecimal, $currency, $money);
+        $this->assertSame($expectedCents, $money->getCents());
+    }
+
+    #[TestWith([9007199254740993, 'EUR', '90071992547409.93'])]
+    #[TestWith([-9007199254740993, 'EUR', '-90071992547409.93'])]
+    #[TestWith([PHP_INT_MAX, 'EUR', '92233720368547758.07'], 'PHP_INT_MAX')]
+    #[TestWith([PHP_INT_MIN, 'EUR', '-92233720368547758.08'], 'PHP_INT_MIN')]
+    #[TestWith([PHP_INT_MAX, 'JPY', '9223372036854775807'], 'PHP_INT_MAX with zero precision')]
+    public function testCreatesMoneyFromCentsOfALargeIntegerExactly(int $cents, string $currency, string $expectedDecimal): void
+    {
+        $money = Money::fromCents($cents, $currency);
+
+        self::assertMoney($expectedDecimal, $currency, $money);
+        $this->assertSame((string) $cents, $money->getCents());
+    }
+
     public function testCreatesMoneyOfTheClassItIsCalledOn(): void
     {
         $this->assertInstanceOf(TestExampleMoney::class, TestExampleMoney::fromDecimal('1.00', 'USD'));
