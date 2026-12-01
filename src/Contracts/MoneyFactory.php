@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace JosefTraxler\LaravelMoney\Contracts;
 
+use JosefTraxler\LaravelMoney\Exceptions\InvalidCurrencyException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 
 interface MoneyFactory
@@ -16,7 +17,9 @@ interface MoneyFactory
      * @param int|float|numeric-string $decimal
      * @param non-empty-string|Currencyable $currency
      *
-     * @throws InvalidNumberException when a string amount has non-zero digits beyond the currency precision
+     * @throws InvalidNumberException when the amount is not a number in decimal notation
+     *                                or a string amount has non-zero digits beyond the currency precision
+     * @throws InvalidCurrencyException when the currency code is not a three-letter code
      */
     public static function fromDecimal(int|float|string $decimal, string|Currencyable $currency): static;
 
@@ -27,7 +30,8 @@ interface MoneyFactory
      * @param int|numeric-string $cents
      * @param non-empty-string|Currencyable $currency
      *
-     * @throws InvalidNumberException when the cents have a non-zero fractional part
+     * @throws InvalidNumberException when the cents are not a number in decimal notation or have a non-zero fractional part
+     * @throws InvalidCurrencyException when the currency code is not a three-letter code
      */
     public static function fromCents(int|string $cents, string|Currencyable $currency): static;
 
@@ -40,11 +44,14 @@ interface MoneyFactory
      *
      * @throws InvalidNumberException when the amount is not in the format of the locale
      *                                or has non-zero digits beyond the currency precision
+     * @throws InvalidCurrencyException when the currency code is not a three-letter code
      */
     public static function fromHumanReadable(string $amount, string|Currencyable $currency, ?string $locale = null): static;
 
     /**
      * @param non-empty-string|Currencyable $currency
+     *
+     * @throws InvalidCurrencyException when the currency code is not a three-letter code
      */
     public static function zero(string|Currencyable $currency): static;
 }

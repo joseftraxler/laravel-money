@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use JosefTraxler\LaravelMoney\Currency;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidCurrencyException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\Money;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Examples\TestExampleCurrencyEnum;
 use Tests\Examples\TestExampleModel;
 use Tests\TestCase;
@@ -179,8 +181,8 @@ final class MoneyCastsTest extends TestCase
     {
         $model = new TestExampleModel(['price_eur' => '10.00', 'paid' => '5.00', 'paid_currency' => 'INVALID']);
 
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Currency code must be a valid ISO 4217 code.');
+        $this->expectException(InvalidCurrencyException::class);
+        $this->expectExceptionMessage('Currency code must be a valid ISO 4217 code, "INVALID" given.');
 
         $model->getAttribute('paid');
     }
@@ -256,14 +258,17 @@ final class MoneyCastsTest extends TestCase
         $this->assertSame('12.3', $model->getRawAttribute('price_eur'));
     }
 
-    public function testRejectsSettingANonNumericValue(): void
+    #[TestWith(['abc', '"abc"'], 'non-numeric string')]
+    #[TestWith([true, 'bool'], 'boolean')]
+    #[TestWith([['1.00'], 'array'], 'array')]
+    public function testRejectsSettingANonNumericValue(mixed $value, string $given): void
     {
         $model = new TestExampleModel();
 
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Value must be Money instance or a numeric value.');
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage("Value must be a Money instance or a number, {$given} given.");
 
-        $model->price_eur = 'abc';
+        $model->price_eur = $value;
     }
 
     public function testRejectsACurrencyColumnOfAnInvalidType(): void
@@ -271,8 +276,8 @@ final class MoneyCastsTest extends TestCase
         $model = new TestExampleModel(['paid' => '1.00', 'paid_currency' => 978]);
         $model->mergeCasts(['paid_currency' => 'integer']);
 
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Currency must be a string or instance of Currency');
+        $this->expectException(InvalidCurrencyException::class);
+        $this->expectExceptionMessage('Currency must be a currency code or an instance of Currencyable, int given.');
 
         $model->getAttribute('paid');
     }
