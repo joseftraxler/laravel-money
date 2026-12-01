@@ -54,30 +54,30 @@ final class Allocator
             return array_fill(0, count($ratios), '0');
         }
 
-        $negative = bccomp($cents, '0', 0) < 0;
+        $negative = bccomp($cents, '0', scale: 0) < 0;
 
         if ($negative) {
-            $cents = bcsub('0', $cents, 0);
+            $cents = bcsub('0', $cents, scale: 0);
         }
 
         $parts = [];
         $fractions = [];
         foreach ($ratios as $key => $ratio) {
-            $product = bcmul($cents, $ratio, 0);
-            $parts[$key] = bcdiv($product, $total, 0);
-            $fractions[$key] = bcmod($product, $total, 0);
+            $product = bcmul($cents, $ratio, scale: 0);
+            $parts[$key] = bcdiv($product, $total, scale: 0);
+            $fractions[$key] = bcmod($product, $total, scale: 0);
         }
 
         // uasort is stable, so on equal fractions the first parts keep precedence
-        $leftover = (int) bcsub($cents, self::sum(...$parts), 0);
-        uasort($fractions, static fn (string $a, string $b): int => bccomp($b, $a, 0));
+        $leftover = (int) bcsub($cents, self::sum(...$parts), scale: 0);
+        uasort($fractions, static fn (string $a, string $b): int => bccomp($b, $a, scale: 0));
         foreach (array_slice(array_keys($fractions), 0, $leftover) as $key) {
-            $parts[$key] = bcadd($parts[$key], '1', 0);
+            $parts[$key] = bcadd($parts[$key], '1', scale: 0);
         }
 
         if ($negative) {
             $parts = array_map(
-                static fn (string $part): string => bcsub('0', $part, 0),
+                static fn (string $part): string => bcsub('0', $part, scale: 0),
                 $parts,
             );
         }
@@ -128,11 +128,11 @@ final class Allocator
             if (str_starts_with($number, '-') && bccomp($number, '0', strlen($number)) !== 0) {
                 throw MoneyAllocationException::negativeRatio($ratio);
             }
-            $decimalPlaces = max($decimalPlaces, strlen(explode('.', $number, 2)[1] ?? ''));
+            $decimalPlaces = max($decimalPlaces, strlen(explode('.', $number, limit: 2)[1] ?? ''));
             $numbers[] = $number;
         }
-        $factor = bcpow('10', (string) $decimalPlaces, 0);
-        return array_map(static fn (string $number): string => bcmul($number, $factor, 0), $numbers);
+        $factor = bcpow('10', (string) $decimalPlaces, scale: 0);
+        return array_map(static fn (string $number): string => bcmul($number, $factor, scale: 0), $numbers);
     }
 
     /**
@@ -143,7 +143,7 @@ final class Allocator
     {
         return array_reduce(
             $numbers,
-            static fn (string $sum, string $number): string => bcadd($sum, $number, 0),
+            static fn (string $sum, string $number): string => bcadd($sum, $number, scale: 0),
             '0',
         );
     }
