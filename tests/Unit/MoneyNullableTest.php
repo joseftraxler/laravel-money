@@ -35,7 +35,7 @@ final class MoneyNullableTest extends TestCase
     {
         $money = Money::USD('5.50');
 
-        $this->assertSame('0.55000000000000', $money->nullable()->ratioOf(Money::USD('10')));
+        $this->assertSame('0.55', $money->nullable()->ratioOf(Money::USD('10')));
         $this->assertSame('2.75', $money->nullable()->divide(2)?->getDecimal());
         $this->assertSame('1.50', $money->nullable()->mod(Money::USD('2'))?->getDecimal());
         $this->assertSame(['2.75', '0.00', '2.75'], self::decimals($money->nullable()->allocate(1, 0, 1) ?? []));

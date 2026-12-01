@@ -363,16 +363,32 @@ final class MoneyOperationsTest extends TestCase
         Money::USD('10')->mod(Money::USD('0'));
     }
 
-    public function testReturnsTheRatioOfTwoAmounts(): void
+    #[TestWith(['25', '100', '0.25'], 'exact ratio without trailing zeros')]
+    #[TestWith(['5.50', '10', '0.55'], 'exact ratio of decimal amounts')]
+    #[TestWith(['100', '25', '4'], 'integer without the decimal point')]
+    #[TestWith(['100', '10', '10'], 'integer with trailing zeros')]
+    #[TestWith(['-1000', '10', '-100'], 'negative integer with trailing zeros')]
+    #[TestWith(['10', '10', '1'], 'one')]
+    #[TestWith(['0', '10', '0'], 'zero')]
+    #[TestWith(['-5', '10', '-0.5'], 'negative amount')]
+    #[TestWith(['10', '-4', '-2.5'], 'negative denominator')]
+    #[TestWith(['-1', '-4', '0.25'], 'both negative')]
+    #[TestWith(['1', '3', '0.33333333333333'], 'rounded down')]
+    #[TestWith(['2', '3', '0.66666666666667'], 'rounded up')]
+    #[TestWith(['-1', '3', '-0.33333333333333'], 'negative rounded towards zero')]
+    #[TestWith(['-2', '3', '-0.66666666666667'], 'negative rounded away from zero')]
+    #[TestWith(['10000000000000149.99', '10000000000000000.00', '1.00000000000001'], '15th digit 4 followed by non-zero digits')]
+    #[TestWith(['10000000000000150.00', '10000000000000000.00', '1.00000000000002'], '15th digit 5 rounded half away from zero')]
+    #[TestWith(['-10000000000000150.00', '10000000000000000.00', '-1.00000000000002'], 'negative 15th digit 5 rounded half away from zero')]
+    #[TestWith(['0.05', '10000000000000.00', '0.00000000000001'], 'smallest ratio rounded up from half')]
+    #[TestWith(['-0.05', '10000000000000.00', '-0.00000000000001'], 'smallest negative ratio rounded away from zero from half')]
+    #[TestWith(['1234567890129.95', '10000000000000.00', '0.123456789013'], 'trailing zeros from rounding up')]
+    #[TestWith(['0.04', '10000000000000.00', '0'], 'positive ratio rounded to zero')]
+    #[TestWith(['-0.04', '10000000000000.00', '0'], 'negative ratio rounded to zero without the minus sign')]
+    #[TestWith(['-0.01', '100000000000000000.00', '0'], 'negative ratio far below the scale without the minus sign')]
+    public function testReturnsTheRatioOfTwoAmounts(string $amount, string $denominator, string $expected): void
     {
-        $this->assertSame('0.25000000000000', Money::USD('25')->ratioOf(Money::USD('100')));
-        $this->assertSame('0.33333333333333', Money::USD('1')->ratioOf(Money::USD('3')));
-        $this->assertSame('4.00000000000000', Money::USD('100')->ratioOf(Money::USD('25')));
-        $this->assertSame('-0.50000000000000', Money::USD('-5')->ratioOf(Money::USD('10')));
-        $this->assertSame('0.00000000000000', Money::USD('0')->ratioOf(Money::USD('10')));
-        $this->assertSame('-0.25000000000000', Money::USD('-1')->ratioOf(Money::USD('4')));
-        $this->assertSame('-0.66666666666666', Money::USD('-2')->ratioOf(Money::USD('3')));
-        $this->assertSame('-2.50000000000000', Money::USD('10')->ratioOf(Money::USD('-4')));
+        $this->assertSame($expected, Money::USD($amount)->ratioOf(Money::USD($denominator)));
     }
 
     public function testThrowsExceptionWhenRatioOfZero(): void
