@@ -58,7 +58,7 @@ interface MoneyCalculator
     public static function avg(Money $first, Money ...$money): static;
 
     /**
-     * The product is calculated with 14 decimal places, the mode applies only to its rounding to minor units.
+     * The exact product is rounded to minor units by the mode.
      *
      * @param int|numeric-string $multiplier
      *
@@ -67,7 +67,8 @@ interface MoneyCalculator
     public function multiply(int|string $multiplier, RoundMode $mode = RoundMode::HalfUp): static;
 
     /**
-     * The quotient is calculated with 14 decimal places, the mode applies only to its rounding to minor units.
+     * The quotient is calculated with 14 decimal places and rounded to minor units by the mode, with further
+     * non-zero digits it is rounded as the exact one (e.g. RoundMode::Up rounds any positive quotient up).
      *
      * @param int|numeric-string $divisor
      *

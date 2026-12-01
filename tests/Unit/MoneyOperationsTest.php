@@ -158,7 +158,7 @@ final class MoneyOperationsTest extends TestCase
     #[TestWith(['-0.05', '0.5', RoundMode::HalfOdd, '-0.03'], 'half odd, negative half to odd above')]
     #[TestWith(['-0.07', '0.5', RoundMode::HalfOdd, '-0.03'], 'half odd, negative half to odd below')]
     #[TestWith(['0.05', '2', RoundMode::Up, '0.10'], 'exact product')]
-    #[TestWith(['0.01', '2.000000000000001', RoundMode::Up, '0.02'], 'digits beyond the scale are cut off before rounding')]
+    #[TestWith(['0.01', '2.000000000000001', RoundMode::Up, '0.03'], 'digits beyond the scale are rounded too')]
     public function testMultipliesWithTheGivenRoundMode(string $amount, string $multiplier, RoundMode $mode, string $expected): void
     {
         $this->assertSame($expected, Money::USD($amount)->multiply($multiplier, $mode)->getDecimal());
@@ -205,6 +205,68 @@ final class MoneyOperationsTest extends TestCase
     #[TestWith(['0.05', '0.4', RoundMode::HalfEven, '0.12'], 'half even, decimal divisor')]
     #[TestWith(['0.06', 2, RoundMode::Down, '0.03'], 'exact quotient')]
     public function testDividesWithTheGivenRoundMode(string $amount, int|string $divisor, RoundMode $mode, string $expected): void
+    {
+        $this->assertSame($expected, Money::USD($amount)->divide($divisor, $mode)->getDecimal());
+    }
+
+    /**
+     * @param numeric-string $amount
+     * @param numeric-string $multiplier
+     * @param numeric-string $expected
+     */
+    #[TestWith(['0.01', '0.000000000000001', RoundMode::Up, '0.01'], 'up, just beyond the scale')]
+    #[TestWith(['0.01', '0.00000000000000000000000001', RoundMode::Up, '0.01'], 'up, far beyond the scale')]
+    #[TestWith(['0.01', '0.00000000000001', RoundMode::Up, '0.01'], 'up, at the scale')]
+    #[TestWith(['-0.01', '0.000000000000001', RoundMode::Up, '0.00'], 'up, negative')]
+    #[TestWith(['0.01', '2.000000000000001', RoundMode::Up, '0.03'], 'up, with an integer part')]
+    #[TestWith(['0.01', '0.000000000000001', RoundMode::AwayFromZero, '0.01'], 'away from zero')]
+    #[TestWith(['-0.01', '0.000000000000001', RoundMode::AwayFromZero, '-0.01'], 'away from zero, negative')]
+    #[TestWith(['0.01', '-0.000000000000001', RoundMode::AwayFromZero, '-0.01'], 'away from zero, negative multiplier')]
+    #[TestWith(['-0.01', '-2.000000000000001', RoundMode::AwayFromZero, '0.03'], 'away from zero, both negative')]
+    #[TestWith(['0.01', '0.000000000000001', RoundMode::Down, '0.00'], 'down')]
+    #[TestWith(['-0.01', '0.000000000000001', RoundMode::Down, '-0.01'], 'down, negative')]
+    #[TestWith(['0.01', '-0.000000000000001', RoundMode::Down, '-0.01'], 'down, negative multiplier')]
+    #[TestWith(['-0.01', '2.000000000000001', RoundMode::Down, '-0.03'], 'down, negative with an integer part')]
+    #[TestWith(['0.01', '0.000000000000001', RoundMode::TowardsZero, '0.00'], 'towards zero')]
+    #[TestWith(['-0.01', '2.000000000000001', RoundMode::TowardsZero, '-0.02'], 'towards zero, negative')]
+    #[TestWith(['0.01', '0.000000000000001', RoundMode::HalfUp, '0.00'], 'half up, below half')]
+    #[TestWith(['0.01', '0.500000000000001', RoundMode::HalfDown, '0.01'], 'half down, just above half')]
+    #[TestWith(['-0.01', '0.500000000000001', RoundMode::HalfDown, '-0.01'], 'half down, negative just above half')]
+    #[TestWith(['0.01', '0.5000000000000000', RoundMode::HalfDown, '0.00'], 'half down, half with zeros beyond the scale')]
+    #[TestWith(['0.01', '0.500000000000001', RoundMode::HalfEven, '0.01'], 'half even, just above half')]
+    #[TestWith(['0.03', '0.500000000000001', RoundMode::HalfOdd, '0.02'], 'half odd, just above half')]
+    public function testMultipliesWithDigitsBeyondTheScale(string $amount, string $multiplier, RoundMode $mode, string $expected): void
+    {
+        $this->assertSame($expected, Money::USD($amount)->multiply($multiplier, $mode)->getDecimal());
+    }
+
+    /**
+     * @param numeric-string $amount
+     * @param numeric-string $divisor
+     * @param numeric-string $expected
+     */
+    #[TestWith(['0.01', '1000000000000000', RoundMode::Up, '0.01'], 'up, just beyond the scale')]
+    #[TestWith(['0.01', '3000000000000000000000000', RoundMode::Up, '0.01'], 'up, far beyond the scale')]
+    #[TestWith(['0.01', '100000000000000', RoundMode::Up, '0.01'], 'up, at the scale')]
+    #[TestWith(['-0.01', '1000000000000000', RoundMode::Up, '0.00'], 'up, negative')]
+    #[TestWith(['0.02', '0.9999999999999999', RoundMode::Up, '0.03'], 'up, with an integer part')]
+    #[TestWith(['0.03', '1.5000000000000000', RoundMode::Up, '0.02'], 'up, exact quotient with zeros beyond the scale')]
+    #[TestWith(['0.01', '1000000000000000', RoundMode::AwayFromZero, '0.01'], 'away from zero')]
+    #[TestWith(['-0.01', '1000000000000000', RoundMode::AwayFromZero, '-0.01'], 'away from zero, negative')]
+    #[TestWith(['0.01', '-1000000000000000', RoundMode::AwayFromZero, '-0.01'], 'away from zero, negative divisor')]
+    #[TestWith(['-0.02', '-0.9999999999999999', RoundMode::AwayFromZero, '0.03'], 'away from zero, both negative')]
+    #[TestWith(['0.01', '1000000000000000', RoundMode::Down, '0.00'], 'down')]
+    #[TestWith(['-0.01', '1000000000000000', RoundMode::Down, '-0.01'], 'down, negative')]
+    #[TestWith(['0.01', '-1000000000000000', RoundMode::Down, '-0.01'], 'down, negative divisor')]
+    #[TestWith(['-0.02', '0.9999999999999999', RoundMode::Down, '-0.03'], 'down, negative with an integer part')]
+    #[TestWith(['0.01', '1000000000000000', RoundMode::TowardsZero, '0.00'], 'towards zero')]
+    #[TestWith(['-0.02', '0.9999999999999999', RoundMode::TowardsZero, '-0.02'], 'towards zero, negative')]
+    #[TestWith(['0.01', '1000000000000000', RoundMode::HalfUp, '0.00'], 'half up, below half')]
+    #[TestWith(['0.01', '1.999999999999999', RoundMode::HalfDown, '0.01'], 'half down, just above half')]
+    #[TestWith(['-0.01', '1.999999999999999', RoundMode::HalfDown, '-0.01'], 'half down, negative just above half')]
+    #[TestWith(['0.01', '1.999999999999999', RoundMode::HalfEven, '0.01'], 'half even, just above half')]
+    #[TestWith(['0.03', '1.999999999999999', RoundMode::HalfOdd, '0.02'], 'half odd, just above half')]
+    public function testDividesWithDigitsBeyondTheScale(string $amount, string $divisor, RoundMode $mode, string $expected): void
     {
         $this->assertSame($expected, Money::USD($amount)->divide($divisor, $mode)->getDecimal());
     }

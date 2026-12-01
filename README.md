@@ -271,7 +271,9 @@ $ten->negative(); // => -10.00 EUR
 ```
 
 Arithmetic operations are currency-aware and calculated exactly with `bcmath` on amounts in minor units.
-`multiply()` and `divide()` calculate with 14 decimal places and round the result half up to minor units.
+`multiply()` and `divide()` round the exact result half up to minor units (`divide()` calculates with 14 decimal
+places, but rounds a quotient with further non-zero digits as the exact one, so e.g. `RoundMode::Up` rounds
+any positive result up).
 Another rounding mode (e.g. for VAT, interest or bank rounding) can be given as the second argument,
 it applies only to this final rounding:
 
@@ -284,6 +286,8 @@ Money::EUR('0.35')->divide(2, RoundMode::HalfEven); // => 0.18 EUR
 Money::EUR('-0.25')->divide(2, RoundMode::Down); // => -0.13 EUR
 Money::EUR('10.05')->multiply('0.21', RoundMode::Up); // => 2.12 EUR
 Money::EUR('10.05')->multiply('0.21', RoundMode::TowardsZero); // => 2.11 EUR
+Money::EUR('0.01')->multiply('0.000000000000001', RoundMode::Up); // => 0.01 EUR
+Money::EUR('0.01')->divide('1000000000000000', RoundMode::AwayFromZero); // => 0.01 EUR
 ```
 
 The same modes are used by `round()`. The methods accept only `RoundMode`, the native `\RoundingMode` of PHP

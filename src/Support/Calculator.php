@@ -7,14 +7,14 @@ namespace JosefTraxler\LaravelMoney\Support;
 use JosefTraxler\LaravelMoney\Enums\RoundMode;
 
 /**
- * Exact arithmetic on amounts in cents using bcmath. Results of multiplication and division
- * are calculated with 14 decimal places (further digits are cut off) and rounded to cents by the given mode.
+ * Exact arithmetic on amounts in cents using bcmath. Results of multiplication and division are rounded
+ * to cents by the given mode as the exact results, i.e. including their non-zero digits beyond 14 decimal places.
  *
  * @internal
  */
 final class Calculator
 {
-    /** Number of decimal places of intermediate results of multiplication and division */
+    /** Number of decimal places of quotients and ratios, digits of divisors beyond them are ignored by the check for zero */
     public const int SCALE = 14;
 
     /**
@@ -90,7 +90,8 @@ final class Calculator
      */
     public static function multiply(string $cents, string $multiplier, RoundMode $mode): string
     {
-        return self::round(bcmul($cents, $multiplier, self::SCALE), $mode);
+        // the product of integer cents has no more decimal places than the multiplier, so it is exact
+        return self::round(bcmul($cents, $multiplier, self::decimalPlaces($multiplier)), $mode);
     }
 
     /**
@@ -100,7 +101,20 @@ final class Calculator
      */
     public static function divide(string $cents, string $divisor, RoundMode $mode): string
     {
-        return self::round(bcdiv($cents, $divisor, self::SCALE), $mode);
+        $quotient = bcdiv($cents, $divisor, self::SCALE);
+        $scale = self::SCALE + self::decimalPlaces($divisor);
+        if (bccomp(bcmul($quotient, $divisor, $scale), $cents, $scale) === 0) {
+            return self::round($quotient, $mode);
+        }
+        // the quotient is cut off to the scale, so a non-zero remainder is kept as a non-zero digit beyond it,
+        // with which the quotient is rounded as the exact one (e.g. 1 / 10^15 up to 1 and not to 0)
+        $remainder = bcpow('10', (string) -(self::SCALE + 1), self::SCALE + 1);
+        return self::round(
+            self::isNegative($cents) !== self::isNegative($divisor)
+                ? bcsub($quotient, $remainder, self::SCALE + 1)
+                : bcadd($quotient, $remainder, self::SCALE + 1),
+            $mode,
+        );
     }
 
     /**
@@ -191,6 +205,11 @@ final class Calculator
         };
 
         return $awayFromZero ? bcadd($truncated, $negative ? '-1' : '1', scale: 0) : $truncated;
+    }
+
+    private static function decimalPlaces(string $number): int
+    {
+        return strlen(explode('.', $number, limit: 2)[1] ?? '');
     }
 
     /**
