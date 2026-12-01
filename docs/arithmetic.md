@@ -91,7 +91,7 @@ thrown when a result is undefined because of division by zero – including `NoR
 the `ZeroDivisorException` interface, so a zero divisor, which is often an ordinary state of the data,
 can be handled without hiding other errors:
 
-<!-- readme-example: skip -->
+<!-- docs-example: skip -->
 ```php
 try {
     $share = $part->ratioOf($total);
@@ -105,7 +105,7 @@ All of them also extend `\InvalidArgumentException`.
 When a missing result is fine (e.g. to show a placeholder), call the operation through `nullable()`.
 It returns `null` instead of throwing when the result is undefined because of division by zero:
 
-<!-- readme-example: skip -->
+<!-- docs-example: skip -->
 ```php
 $share = $part->nullable()->ratioOf($total) ?? '-';
 $parts = $budget->nullable()->allocate(...$ratios) ?? [];
@@ -148,7 +148,7 @@ throws its subclass `NoRatiosException`, calling it with all ratios zero throws 
 and calling `allocateTo(0)` throws `ZeroPartsException` (all implement [`ZeroDivisorException`](#division-by-zero)),
 so they can be caught separately, e.g. to split the amount equally instead:
 
-<!-- readme-example: skip -->
+<!-- docs-example: skip -->
 ```php
 try {
     $parts = $money->allocate(...$ratios);

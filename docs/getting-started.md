@@ -43,7 +43,7 @@ $twoPieces = $money->multiply(2)->getDecimal(); // => "20.90"
 
 Money values can be stored in Eloquent models using [casts](eloquent-casts.md):
 
-<!-- readme-example: skip -->
+<!-- docs-example: skip -->
 ```php
 $product->price = $money;
 $product->save();

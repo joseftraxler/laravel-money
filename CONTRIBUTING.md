@@ -103,7 +103,8 @@ are given by `#[TestWith]` instead.
 ### Examples in the documentation
 
 Examples in the documentation show meaningful usage rather than edge cases. They are run by the tests,
-which check the result written after `// =>`.
+which check the result written after `// =>`. A block that cannot run (e.g. it needs a database) is preceded
+by `<!-- docs-example: skip -->` and only checked for syntax errors.
 
 ### Breaking changes
 

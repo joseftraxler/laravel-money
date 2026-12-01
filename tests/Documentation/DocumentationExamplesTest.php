@@ -17,13 +17,13 @@ use Throwable;
  *
  * A line `expression; // => expected` asserts that the expression equals the expected value written in PHP,
  * where money is written as its decimal amount and currency code, e.g. `-0.05 USD` or `[0.03 USD, 0.07 USD]`,
- * and a string in quotes. A block preceded by `<!-- readme-example: skip -->` is only checked for syntax errors
+ * and a string in quotes. A block preceded by `<!-- docs-example: skip -->` is only checked for syntax errors
  * (e.g. it needs a database). The blocks of a document run in its order, so a class declared in one block can be used
  * in the next ones, but each block has its own variables.
  */
 final class DocumentationExamplesTest extends TestCase
 {
-    private const string SKIP_MARKER = '<!-- readme-example: skip -->';
+    private const string SKIP_MARKER = '<!-- docs-example: skip -->';
 
     private const string ASSERTION = '~^(?<indent>\s*)(?<actual>\S.*?);\s*// => (?<expected>.+)$~';
 
