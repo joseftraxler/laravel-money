@@ -15,7 +15,7 @@ use JosefTraxler\LaravelMoney\Support\Assert;
  *
  * @internal
  */
-final class ConfigAssertion
+final class Config
 {
     /**
      * @param T $value

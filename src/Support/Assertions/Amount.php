@@ -18,7 +18,7 @@ use JosefTraxler\LaravelMoney\Support\Calculator;
  *
  * @internal
  */
-final class AmountAssertion
+final class Amount
 {
     /**
      * @param T&(int|string) $amount

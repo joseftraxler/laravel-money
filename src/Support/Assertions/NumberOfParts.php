@@ -16,7 +16,7 @@ use JosefTraxler\LaravelMoney\Support\Assert;
  *
  * @internal
  */
-final class NumberOfPartsAssertion
+final class NumberOfParts
 {
     /**
      * @param T $n

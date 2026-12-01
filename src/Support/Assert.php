@@ -5,20 +5,6 @@ declare(strict_types=1);
 namespace JosefTraxler\LaravelMoney\Support;
 
 use JosefTraxler\LaravelMoney\Contracts\Money;
-use JosefTraxler\LaravelMoney\Support\Assertions\AmountAssertion;
-use JosefTraxler\LaravelMoney\Support\Assertions\CastCentsAssertion;
-use JosefTraxler\LaravelMoney\Support\Assertions\CastCurrencyAssertion;
-use JosefTraxler\LaravelMoney\Support\Assertions\CastValueAssertion;
-use JosefTraxler\LaravelMoney\Support\Assertions\CentsAssertion;
-use JosefTraxler\LaravelMoney\Support\Assertions\ConfigAssertion;
-use JosefTraxler\LaravelMoney\Support\Assertions\CurrencyCodeAssertion;
-use JosefTraxler\LaravelMoney\Support\Assertions\DivisorAssertion;
-use JosefTraxler\LaravelMoney\Support\Assertions\JsonAssertion;
-use JosefTraxler\LaravelMoney\Support\Assertions\MoneyAssertion;
-use JosefTraxler\LaravelMoney\Support\Assertions\MultiplierAssertion;
-use JosefTraxler\LaravelMoney\Support\Assertions\NumberOfPartsAssertion;
-use JosefTraxler\LaravelMoney\Support\Assertions\RatioAssertion;
-use JosefTraxler\LaravelMoney\Support\Assertions\RatiosAssertion;
 
 /**
  * Runtime checks of the arguments that are repeated across the implementation. An assertion states
@@ -37,138 +23,138 @@ final class Assert
     /**
      * @template T of Money
      * @param T $money
-     * @return MoneyAssertion<T>
+     * @return Assertions\Money<T>
      */
-    public static function that(Money $money): MoneyAssertion
+    public static function that(Money $money): Assertions\Money
     {
-        return new MoneyAssertion($money);
+        return new Assertions\Money($money);
     }
 
     /**
      * @template T
      * @param T&(int|string) $amount
-     * @return AmountAssertion<T&(int|string)>
+     * @return Assertions\Amount<T&(int|string)>
      */
-    public static function thatAmount(int|string $amount): AmountAssertion
+    public static function thatAmount(int|string $amount): Assertions\Amount
     {
-        return new AmountAssertion($amount);
+        return new Assertions\Amount($amount);
     }
 
     /**
      * @template T
      * @param T&(int|string) $multiplier
-     * @return MultiplierAssertion<T&(int|string)>
+     * @return Assertions\Multiplier<T&(int|string)>
      */
-    public static function thatMultiplier(int|string $multiplier): MultiplierAssertion
+    public static function thatMultiplier(int|string $multiplier): Assertions\Multiplier
     {
-        return new MultiplierAssertion($multiplier);
+        return new Assertions\Multiplier($multiplier);
     }
 
     /**
      * @template T
      * @param T&(int|string) $divisor
-     * @return DivisorAssertion<T&(int|string)>
+     * @return Assertions\Divisor<T&(int|string)>
      */
-    public static function thatDivisor(int|string $divisor): DivisorAssertion
+    public static function thatDivisor(int|string $divisor): Assertions\Divisor
     {
-        return new DivisorAssertion($divisor);
+        return new Assertions\Divisor($divisor);
     }
 
     /**
      * @template T of int|string
      * @param T $cents
-     * @return CentsAssertion<T>
+     * @return Assertions\Cents<T>
      */
-    public static function thatCents(int|string $cents): CentsAssertion
+    public static function thatCents(int|string $cents): Assertions\Cents
     {
-        return new CentsAssertion($cents);
+        return new Assertions\Cents($cents);
     }
 
     /**
      * @template T of list<int|string>
      * @param T $ratios
-     * @return RatiosAssertion<T>
+     * @return Assertions\Ratios<T>
      */
-    public static function thatRatios(array $ratios): RatiosAssertion
+    public static function thatRatios(array $ratios): Assertions\Ratios
     {
-        return new RatiosAssertion($ratios);
+        return new Assertions\Ratios($ratios);
     }
 
     /**
      * @template T
      * @param T&(int|string) $ratio
-     * @return RatioAssertion<T&(int|string)>
+     * @return Assertions\Ratio<T&(int|string)>
      */
-    public static function thatRatio(int|string $ratio): RatioAssertion
+    public static function thatRatio(int|string $ratio): Assertions\Ratio
     {
-        return new RatioAssertion($ratio);
+        return new Assertions\Ratio($ratio);
     }
 
     /**
      * @template T of int
      * @param T $n
-     * @return NumberOfPartsAssertion<T>
+     * @return Assertions\NumberOfParts<T>
      */
-    public static function thatNumberOfParts(int $n): NumberOfPartsAssertion
+    public static function thatNumberOfParts(int $n): Assertions\NumberOfParts
     {
-        return new NumberOfPartsAssertion($n);
+        return new Assertions\NumberOfParts($n);
     }
 
     /**
      * @template T of string
      * @param T $code
-     * @return CurrencyCodeAssertion<T>
+     * @return Assertions\CurrencyCode<T>
      */
-    public static function thatCurrencyCode(string $code): CurrencyCodeAssertion
+    public static function thatCurrencyCode(string $code): Assertions\CurrencyCode
     {
-        return new CurrencyCodeAssertion($code);
+        return new Assertions\CurrencyCode($code);
     }
 
     /**
      * @param array<mixed> $data decoded JSON data of money serialized by toJson()
      */
-    public static function thatJson(array $data): JsonAssertion
+    public static function thatJson(array $data): Assertions\Json
     {
-        return new JsonAssertion($data);
+        return new Assertions\Json($data);
     }
 
     /**
      * @template T
      * @param T $value
-     * @return ConfigAssertion<T>
+     * @return Assertions\Config<T>
      */
-    public static function thatConfig(mixed $value): ConfigAssertion
+    public static function thatConfig(mixed $value): Assertions\Config
     {
-        return new ConfigAssertion($value);
+        return new Assertions\Config($value);
     }
 
     /**
      * @template T
      * @param T $value
-     * @return CastValueAssertion<T>
+     * @return Assertions\CastValue<T>
      */
-    public static function thatCastValue(mixed $value): CastValueAssertion
+    public static function thatCastValue(mixed $value): Assertions\CastValue
     {
-        return new CastValueAssertion($value);
+        return new Assertions\CastValue($value);
     }
 
     /**
      * @template T
      * @param T $currency
-     * @return CastCurrencyAssertion<T>
+     * @return Assertions\CastCurrency<T>
      */
-    public static function thatCastCurrency(mixed $currency): CastCurrencyAssertion
+    public static function thatCastCurrency(mixed $currency): Assertions\CastCurrency
     {
-        return new CastCurrencyAssertion($currency);
+        return new Assertions\CastCurrency($currency);
     }
 
     /**
      * @template T
      * @param T $cents
-     * @return CastCentsAssertion<T>
+     * @return Assertions\CastCents<T>
      */
-    public static function thatCastCents(mixed $cents): CastCentsAssertion
+    public static function thatCastCents(mixed $cents): Assertions\CastCents
     {
-        return new CastCentsAssertion($cents);
+        return new Assertions\CastCents($cents);
     }
 }
