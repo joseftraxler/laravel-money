@@ -44,6 +44,34 @@ final class MoneyAllocateTest extends TestCase
         );
     }
 
+    public function testAllocatesMoneyByFloatRatios(): void
+    {
+        // e.g. cubic metres of water read from meters through a float cast
+        $this->assertSame(['61.73', '38.27'], self::decimals(Money::USD('100')->allocate(12.345, 7.655)));
+        $this->assertSame(['50.00', '25.00', '25.00'], self::decimals(Money::USD('100')->allocate(1, 0.5, '0.5')));
+        $this->assertSame(['0.25', '0.75'], self::decimals(Money::USD('1')->allocate(1e-18, 3e-18)));
+        $this->assertSame(['0.50', '0.50'], self::decimals(Money::USD('1')->allocate(1.2345678901234567e14, 1.2345678901234567e14)));
+        $this->assertSame(['0.00', '10.00'], self::decimals(Money::USD('10')->allocate(-0.0, 1.0)));
+    }
+
+    public function testAllocatesByFloatRatiosAsByTheShortestDecimalsWithoutRounding(): void
+    {
+        // 0.1 + 0.2 is 0.30000000000000004, so it gets the leftover cent before 0.3
+        $this->assertSame(['0.01', '0.00'], self::decimals(Money::USD('0.01')->allocate(0.1 + 0.2, 0.3)));
+        $this->assertSame(
+            self::decimals(Money::USD('999.99')->allocate(1, 2, 7)),
+            self::decimals(Money::USD('999.99')->allocate(0.1, 0.2, 0.7)),
+        );
+    }
+
+    public function testThrowsExceptionForANegativeFloatRatio(): void
+    {
+        $this->expectException(MoneyAllocationException::class);
+        $this->expectExceptionMessage('Ratios must be zero or positive, -0.5 given.');
+
+        Money::USD('10')->allocate(1, -0.5);
+    }
+
     #[TestWith(['1e2'], 'exponent')]
     #[TestWith([' 1'], 'leading whitespace')]
     #[TestWith(["1\n"], 'trailing newline')]

@@ -58,8 +58,27 @@ Money::EUR('0.25')->divide(2, RoundMode::fromNative(\RoundingMode::HalfEven)); /
 | `HalfEven`     | `HalfEven`         | to the nearest, halves to the even number | 2   | -2   | 4   | 2   |
 | `HalfOdd`      | `HalfOdd`          | to the nearest, halves to the odd number  | 3   | -3   | 3   | 2   |
 
-The multiplier and the divisor must be an integer or a numeric-string in decimal notation (e.g. `"2.5"`),
+The multiplier and the divisor must be an integer, a float or a numeric-string in decimal notation (e.g. `"2.5"`),
 other strings such as `"1e2"` throw `InvalidNumberException`, which extends `\InvalidArgumentException`.
+A float, e.g. a rate or a quantity from a `float` cast or a form, is used as the number it represents, i.e. the shortest
+decimal number that converts back to the same float (`1.005`, `0.30000000000000004`), not as its binary value.
+Unlike a float amount, it is not rounded, the exact result is rounded only once to minor units. Small and large
+floats are used with all their digits (`0.0000001` for `1.0E-7`), which a cast to a string would write
+with an exponent or round. `NAN` and `INF` throw `InvalidNumberException`:
+
+```php
+use JosefTraxler\LaravelMoney\Enums\RoundMode;
+
+Money::EUR('10.00')->multiply(1.5); // => 15.00 EUR
+// the float 1.005 is 1.00499… in binary, but it is used as 1.005
+Money::EUR('1.00')->multiply(1.005); // => 1.01 EUR
+// the float 0.1 + 0.2 is 0.30000000000000004, so the product 0.015000000000000002 is just above the half
+Money::EUR('0.05')->multiply(0.1 + 0.2, RoundMode::HalfDown); // => 0.02 EUR
+Money::EUR('0.05')->multiply('0.3', RoundMode::HalfDown); // => 0.01 EUR
+Money::EUR('0.01')->divide(1e-7); // => 100000.00 EUR
+Money::EUR('0.01')->multiply(1.2345678901234567e14); // => 1234567890123.46 EUR
+```
+
 The results are the same as those of `moneyphp/money` with `BcMathCalculator` (which has no rounding
 towards zero and away from zero), except that `round()` rounds amounts smaller than the rounding unit up
 and down to the unit instead of to zero.
@@ -78,10 +97,14 @@ Money::EUR('2.00')->isRatioOf(Money::EUR('3.00'), 1, '1.5'); // => true
 Money::EUR('5.50')->isRatioOf(Money::EUR('10.00'), '0.55', 1); // => true
 Money::EUR('0.67')->isRatioOf(Money::EUR('1.00'), 2, 3); // => false
 Money::EUR('-2.00')->isRatioOf(Money::EUR('3.00'), 2, -3); // => true
+Money::EUR('5.50')->isRatioOf(Money::EUR('10.00'), 0.55, 1); // => true
+Money::EUR('0.03')->isRatioOf(Money::EUR('0.10'), 0.1 + 0.2, 1); // => false
 ```
 
-The numerator and the denominator, like the multiplier, must be an integer or a numeric-string in decimal notation,
-otherwise `isRatioOf()` throws `InvalidNumberException`. Like `ratioOf()`, it accepts only an amount
+The numerator and the denominator, like the multiplier, must be an integer, a float or a numeric-string in decimal
+notation, otherwise `isRatioOf()` throws `InvalidNumberException`. A float is compared as the number it represents
+without rounding, as in `multiply()`, so e.g. `0.55` is the ratio of `5.50` to `10.00`, while `0.1 + 0.2`
+(`0.30000000000000004`) is not the ratio of `0.03` to `0.10`. Like `ratioOf()`, it accepts only an amount
 in the same currency.
 
 `round()` rounds the amount half up to the major unit, another mode and unit can be given:
@@ -139,10 +162,11 @@ Other errors still throw, e.g. `MoneyMismatchCurrencyException` or `MoneyAllocat
 the parts always add up exactly to the original amount and keep its currency.
 
 ```php
-// split by ratios (non-negative integers or decimal numeric-strings), the parts are returned in the order of the ratios
+// split by ratios (non-negative integers, floats or decimal numeric-strings), the parts are returned in the order of the ratios
 [$first, $second] = Money::USD('0.10')->allocate(1, 2); // => [0.03 USD, 0.07 USD]
 // e.g. by cubic metres read from meters
 Money::USD('100')->allocate('12.345', '7.655'); // => [61.73 USD, 38.27 USD]
+Money::USD('100')->allocate(12.345, 7.655); // => [61.73 USD, 38.27 USD]
 $ratios = [3, 1];
 Money::USD('100')->allocate(...$ratios); // => [75.00 USD, 25.00 USD]
 // see the note below
@@ -158,7 +182,8 @@ gives each part back exactly what it got. This differs from `moneyphp/money`, wh
 as `-0.01, -0.02, -0.02`.
 A zero ratio gives a zero part, but at least one ratio must be positive. Decimal ratios are calculated exactly
 with all their decimal places and must be in decimal notation, otherwise they throw `InvalidNumberException`
-(as in [`multiply()` and `divide()`](#arithmetic)). To keep the keys of an array of ratios,
+(as in [`multiply()` and `divide()`](#arithmetic)). A float ratio is used as the number it represents without
+rounding, as in `multiply()`, `NAN` and `INF` throw `InvalidNumberException`. To keep the keys of an array of ratios,
 combine the keys with the result: `array_combine(array_keys($ratios), $money->allocate(...$ratios))`.
 A negative ratio or `allocateTo()` with a negative `n` throw `MoneyAllocationException`, which extends
 `\InvalidArgumentException`. Calling `allocate()` without any ratio (e.g. with ratios from an empty data set)

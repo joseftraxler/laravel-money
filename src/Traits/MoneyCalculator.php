@@ -7,10 +7,12 @@ namespace JosefTraxler\LaravelMoney\Traits;
 use JosefTraxler\LaravelMoney\Contracts\Money;
 use JosefTraxler\LaravelMoney\Enums\RoundMode;
 use JosefTraxler\LaravelMoney\Enums\RoundUnit;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\NullableMoney;
 use JosefTraxler\LaravelMoney\Support\Allocator;
 use JosefTraxler\LaravelMoney\Support\Assert;
 use JosefTraxler\LaravelMoney\Support\Calculator;
+use JosefTraxler\LaravelMoney\Support\FloatConverter;
 
 /**
  * @phpstan-require-implements \JosefTraxler\LaravelMoney\Contracts\MoneyGettable
@@ -69,18 +71,18 @@ trait MoneyCalculator
         return self::sum($first, ...$money)->divide(count($money) + 1);
     }
 
-    public function multiply(int|string $multiplier, RoundMode $mode = RoundMode::HalfUp): static
+    public function multiply(int|float|string $multiplier, RoundMode $mode = RoundMode::HalfUp): static
     {
-        $multiplier = Assert::thatMultiplier($multiplier)->isInDecimalNotation()->value();
+        $multiplier = Assert::thatMultiplier(self::floatToDecimal($multiplier))->isInDecimalNotation()->value();
         return static::fromCents(
             Calculator::multiply($this->getCents(), (string) $multiplier, $mode),
             $this->getCurrency(),
         );
     }
 
-    public function divide(int|string $divisor, RoundMode $mode = RoundMode::HalfUp): static
+    public function divide(int|float|string $divisor, RoundMode $mode = RoundMode::HalfUp): static
     {
-        $divisor = Assert::thatDivisor($divisor)->isInDecimalNotation()->isNonZero()->value();
+        $divisor = Assert::thatDivisor(self::floatToDecimal($divisor))->isInDecimalNotation()->isNonZero()->value();
         return static::fromCents(
             Calculator::divide($this->getCents(), (string) $divisor, $mode),
             $this->getCurrency(),
@@ -104,10 +106,10 @@ trait MoneyCalculator
         return Calculator::ratio($this->getCents(), $money->getCents());
     }
 
-    public function isRatioOf(Money $total, int|string $numerator, int|string $denominator): bool
+    public function isRatioOf(Money $total, int|float|string $numerator, int|float|string $denominator): bool
     {
-        $numerator = Assert::thatNumerator($numerator)->isInDecimalNotation()->value();
-        $denominator = Assert::thatDenominator($denominator)->isInDecimalNotation()->value();
+        $numerator = Assert::thatNumerator(self::floatToDecimal($numerator))->isInDecimalNotation()->value();
+        $denominator = Assert::thatDenominator(self::floatToDecimal($denominator))->isInDecimalNotation()->value();
         // the currency is checked before the zeros, so a mismatch throws also through nullable()
         Assert::that($this)->hasSameCurrencyAs($total);
         Assert::that($total)->isNonZeroRatioDenominator();
@@ -131,11 +133,11 @@ trait MoneyCalculator
         );
     }
 
-    public function allocate(int|string ...$ratios): array
+    public function allocate(int|float|string ...$ratios): array
     {
         return array_map(
             fn (string $cents): static => static::fromCents($cents, $this->getCurrency()),
-            Allocator::allocate($this->getCents(), ...array_values($ratios)),
+            Allocator::allocate($this->getCents(), ...array_map(self::floatToDecimal(...), array_values($ratios))),
         );
     }
 
@@ -219,5 +221,16 @@ trait MoneyCalculator
     private static function asStatic(Money $money): static
     {
         return $money instanceof static ? $money : static::fromCents($money->getCents(), $money->getCurrency());
+    }
+
+    /**
+     * A float multiplier, divisor or ratio is converted to the number it represents without rounding, unlike a float
+     * amount, which is rounded to the currency precision; integers and strings are checked by the callers as given.
+     *
+     * @throws InvalidNumberException when the float is NAN or INF
+     */
+    private static function floatToDecimal(int|float|string $number): int|string
+    {
+        return is_float($number) ? FloatConverter::toDecimal($number) : $number;
     }
 }
