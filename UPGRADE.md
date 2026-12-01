@@ -37,7 +37,7 @@ the specific exceptions of the package.
 
 | Situation                                                                                                                      | 1.x                         | 2.x                             |
 |--------------------------------------------------------------------------------------------------------------------------------|-----------------------------|---------------------------------|
-| An amount or cents not in decimal notation (e.g. `"abc"`), also the decimal in `fromJson()`                                    | `\InvalidArgumentException` | `InvalidNumberException`        |
+| An amount or cents not in decimal notation (e.g. `"abc"`), also the decimal in `fromJson()`, or a float amount `NAN` or `INF`  | `\InvalidArgumentException` | `InvalidNumberException`        |
 | A multiplier or a divisor not in decimal notation (e.g. `"1e2"`)                                                               | `\ValueError` of `bcmath`   | `InvalidNumberException`        |
 | A currency code that is not a three-letter code, also in `fromJson()` or the configuration                                     | `\InvalidArgumentException` | `InvalidCurrencyException`      |
 | Invalid JSON in `fromJson()`                                                                                                   | `\JsonException`            | `InvalidJsonException`          |
@@ -160,8 +160,7 @@ Floats are rounded half up to the currency precision as the numbers they represe
 that convert back to the same floats, instead of by their binary values, so halves are rounded consistently. A float
 whose binary value is slightly below a half (e.g. `1.005` is `1.00499…`) is rounded up and a large float keeps
 the digits it was written with (`1.0E+25`). This applies to `fromDecimal()`, the constructor, `Money::EUR()` and
-the other currency methods and to floats read by a decimal cast (e.g. from SQLite). `NAN` and `INF` throw
-`InvalidNumberException`:
+the other currency methods and to floats read by a decimal cast (e.g. from SQLite):
 
 ```php
 // 1.x: 1.00 EUR

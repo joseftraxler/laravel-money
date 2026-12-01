@@ -36,6 +36,10 @@ final class FloatConverterTest extends TestCase
         // the interval of numbers converted to a power of two is narrower below it, so the nearest digits miss it
         yield 'power of two with the shortest digits above the nearest' => [2.0 ** 89, '618970019642690200000000000'];
         yield 'small power of two with the shortest digits above the nearest' => [2.0 ** -24, '0.00000005960464477539063'];
+        yield 'smallest normal float' => [PHP_FLOAT_MIN, '0.' . str_repeat('0', 307) . '22250738585072014'];
+        yield 'largest subnormal float' => [PHP_FLOAT_MIN - 5.0E-324, '0.' . str_repeat('0', 307) . '2225073858507201'];
+        yield 'subnormal float with a few digits' => [1.5E-320, '0.' . str_repeat('0', 319) . '15'];
+        yield 'subnormal float with one digit' => [-3.0E-310, '-0.' . str_repeat('0', 309) . '3'];
         yield 'largest float' => [PHP_FLOAT_MAX, '17976931348623157' . str_repeat('0', 292)];
         yield 'smallest subnormal float' => [5.0E-324, '0.' . str_repeat('0', 323) . '5'];
     }
@@ -52,8 +56,14 @@ final class FloatConverterTest extends TestCase
     public function testConvertsPowersOfTwoAndRandomFloatsAsVarExportWithTheShortestPrecision(): void
     {
         $numbers = array_map(static fn (int $exponent): float => 2.0 ** $exponent, range(-1074, 1023));
+        // around the smallest normal float, where the search of the digits starts from one digit instead of 15
+        for ($ulps = 1; $ulps <= 100; $ulps++) {
+            $numbers[] = PHP_FLOAT_MIN + $ulps * 5.0E-324;
+            $numbers[] = PHP_FLOAT_MIN - $ulps * 5.0E-324;
+            $numbers[] = $ulps * 5.0E-324;
+        }
         mt_srand(seed: 79);
-        while (count($numbers) < 2098 + 10000) {
+        while (count($numbers) < 2098 + 300 + 10000) {
             $number = unpack('e', pack('V2', mt_rand(0, 0xFFFFFFFF), mt_rand(0, 0xFFFFFFFF)))[1];
             if (is_finite($number)) {
                 $numbers[] = $number;
