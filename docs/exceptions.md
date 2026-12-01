@@ -8,7 +8,7 @@ and all others, including `InvalidCastException` for an invalid cast definition,
 To validate input from users or other systems, catch the specific exceptions instead, so that an error
 in the configuration or in a cast definition is not reported as invalid input:
 
-<!-- readme-example: skip -->
+<!-- docs-example: skip -->
 ```php
 use JosefTraxler\LaravelMoney\Exceptions\InvalidCurrencyException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;

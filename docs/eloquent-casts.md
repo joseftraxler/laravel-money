@@ -37,7 +37,7 @@ class Product extends Model
 
 Usage:
 
-<!-- readme-example: skip -->
+<!-- docs-example: skip -->
 ```php
 $product = Product::find(1);
 $product->price->getDecimal(); // e.g. "19.99"
@@ -109,7 +109,7 @@ class Payment extends Model
 
 The example below stores `1999` in `amount_in_cents` and `"EUR"` in `currency`:
 
-<!-- readme-example: skip -->
+<!-- docs-example: skip -->
 ```php
 $payment = new Payment();
 $payment->amount_in_cents = Money::EUR('19.99');
