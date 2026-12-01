@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use JosefTraxler\LaravelMoney\Currency;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidConfigurationException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidCurrencyException;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Examples\TestExampleCurrencyEnum;
@@ -55,7 +56,8 @@ final class MoneyCurrencyTest extends TestCase
     {
         $this->app->make('config')->set('money.currencies.XAB.precision', 'invalid');
 
-        $this->expectException(\UnexpectedValueException::class);
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('Invalid precision for currency XAB, value must be an integer.');
 
         Currency::of('XAB')->getPrecision();
     }
@@ -64,7 +66,8 @@ final class MoneyCurrencyTest extends TestCase
     {
         $this->app->make('config')->set('money.currencies.XAC.precision', -1);
 
-        $this->expectException(\UnexpectedValueException::class);
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('Invalid precision for currency XAC, value must be greater than or equal to 0.');
 
         Currency::of('XAC')->getPrecision();
     }

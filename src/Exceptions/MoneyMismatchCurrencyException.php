@@ -6,7 +6,7 @@ namespace JosefTraxler\LaravelMoney\Exceptions;
 
 use JosefTraxler\LaravelMoney\Contracts\Currencyable;
 
-class MoneyMismatchCurrencyException extends \InvalidArgumentException implements MoneyException
+final class MoneyMismatchCurrencyException extends \InvalidArgumentException implements MoneyException
 {
     /**
      * @param non-empty-string|Currencyable $expected

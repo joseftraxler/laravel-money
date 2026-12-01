@@ -7,6 +7,7 @@ namespace Tests\Unit;
 use JosefTraxler\LaravelMoney\Contracts\Money as MoneyContract;
 use JosefTraxler\LaravelMoney\Currency;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
+use JosefTraxler\LaravelMoney\Exceptions\UndefinedMethodException;
 use JosefTraxler\LaravelMoney\Money;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -226,7 +227,7 @@ final class MoneyInitiatorsTest extends TestCase
     #[TestWith(['EURO'], 'longer name')]
     public function testThrowsExceptionForUnknownStaticMethod(string $method): void
     {
-        $this->expectException(\BadMethodCallException::class);
+        $this->expectException(UndefinedMethodException::class);
         $this->expectExceptionMessage("Method {$method} does not exist in " . Money::class);
 
         Money::{$method}('1');

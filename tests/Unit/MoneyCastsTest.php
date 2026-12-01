@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use JosefTraxler\LaravelMoney\Currency;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidCastException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidCurrencyException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
@@ -244,7 +245,8 @@ final class MoneyCastsTest extends TestCase
 
     public function testRejectsInvalidMoneyCastStorageMode(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidCastException::class);
+        $this->expectExceptionMessage('Money cast storage must be "decimal" or "cents", "invalid" given.');
 
         Money::castUsing(['currency', 'invalid']);
     }
@@ -297,7 +299,7 @@ final class MoneyCastsTest extends TestCase
 
     public function testRejectsACastWithoutCurrencyWhenThereIsNoDefaultCurrency(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidCastException::class);
         $this->expectExceptionMessage('Money cast requires currency argument.');
 
         Money::castUsing([]);
