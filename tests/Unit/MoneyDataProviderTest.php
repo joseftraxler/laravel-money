@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use JosefTraxler\LaravelMoney\Currency;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidConfigurationException;
 use JosefTraxler\LaravelMoney\Providers\MoneyDataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Stubs\FakeConfig;
@@ -43,7 +44,7 @@ final class MoneyDataProviderTest extends TestCase
     {
         $this->config->set('money.default_currency', 978);
 
-        $this->expectException(\UnexpectedValueException::class);
+        $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage('Invalid default currency, value must be a string.');
 
         $this->provider->defaultCurrency();
@@ -73,7 +74,7 @@ final class MoneyDataProviderTest extends TestCase
     {
         $this->config->set('money.default_precision', 'invalid');
 
-        $this->expectException(\UnexpectedValueException::class);
+        $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage('Invalid default precision, value must be an integer.');
 
         $this->provider->getDefaultPrecision(Currency::of('EUR'));
@@ -83,7 +84,7 @@ final class MoneyDataProviderTest extends TestCase
     {
         $this->config->set('money.default_precision', -1);
 
-        $this->expectException(\UnexpectedValueException::class);
+        $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage('Invalid default precision, value must be greater than or equal to 0.');
 
         $this->provider->getDefaultPrecision(Currency::of('EUR'));

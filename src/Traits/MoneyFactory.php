@@ -7,6 +7,7 @@ namespace JosefTraxler\LaravelMoney\Traits;
 use Illuminate\Support\Facades\App;
 use JosefTraxler\LaravelMoney\Contracts;
 use JosefTraxler\LaravelMoney\Currency;
+use JosefTraxler\LaravelMoney\Exceptions\UndefinedMethodException;
 use JosefTraxler\LaravelMoney\Support\AmountParser;
 
 /**
@@ -99,6 +100,8 @@ trait MoneyFactory
      * @param string $name
      * @param array<array-key, mixed> $arguments
      * @return mixed
+     *
+     * @throws UndefinedMethodException when the method is not a three-letter uppercase currency code
      */
     public static function __callStatic(string $name, array $arguments)
     {
@@ -109,6 +112,6 @@ trait MoneyFactory
             }
             return static::fromDecimal('0', $name);
         }
-        throw new \BadMethodCallException("Method {$name} does not exist in " . static::class);
+        throw UndefinedMethodException::make(static::class, $name);
     }
 }

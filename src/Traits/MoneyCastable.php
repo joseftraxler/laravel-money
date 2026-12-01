@@ -7,6 +7,7 @@ namespace JosefTraxler\LaravelMoney\Traits;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use JosefTraxler\LaravelMoney\Casts\AsMoney;
 use JosefTraxler\LaravelMoney\Contracts;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidCastException;
 use JosefTraxler\LaravelMoney\Facades\MoneyDataProvider;
 
 /**
@@ -23,13 +24,13 @@ trait MoneyCastable
         $currency = (string) (
             $arguments[0]
             ?? MoneyDataProvider::defaultCurrency()?->getCode()
-            ?? throw new \InvalidArgumentException('Money cast requires currency argument.')
+            ?? throw InvalidCastException::missingCurrency()
         );
 
         $builder = match ($arguments[1] ?? 'decimal') {
             'cents' => AsMoney::inCents(),
             'decimal' => AsMoney::inDecimal(),
-            default => throw new \InvalidArgumentException('Money cast storage must be "decimal" or "cents", ' . $arguments[1] . ' given.'),
+            default => throw InvalidCastException::storage($arguments[1]),
         };
 
         if (preg_match('@^[A-Z]{3}\z@', $currency)) {
