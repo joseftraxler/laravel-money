@@ -1,3 +1,232 @@
 # Upgrade guide
 
-The upgrade guide from 1.x to 2.x is being prepared for the upcoming release ([#43](https://github.com/joseftraxler/laravel-money/issues/43)).
+## Upgrading from 1.x to 2.x
+
+- [Requirements](#requirements)
+- [Exceptions](#exceptions)
+- [Stricter input](#stricter-input)
+- [Changed results](#changed-results)
+- [Rounding enums](#rounding-enums)
+- [Contracts and custom implementations](#contracts-and-custom-implementations)
+- [Internal API](#internal-api)
+- [Other changes](#other-changes)
+
+### Requirements
+
+The package requires PHP 8.4+ with the `bcmath` and `intl` extensions and Laravel 12 or 13
+(the constraints are `^8.4` and `^12.0 || ^13.0` instead of `>=8.4` and `>=12`).
+
+`moneyphp/money` is no longer installed with the package, the arithmetic is implemented with `bcmath` directly.
+If your application uses `moneyphp/money` itself, require it:
+
+```bash
+composer require moneyphp/money
+```
+
+### Exceptions
+
+All exceptions thrown by the package now implement `MoneyException`, see [exceptions](docs/exceptions.md).
+The new exception classes extend the same PHP exceptions as the ones thrown before, so `catch (\InvalidArgumentException)`,
+`catch (\UnexpectedValueException)` and `catch (\BadMethodCallException)` keep working. Update the code that catches
+`\JsonException` from `fromJson()` or `\ValueError` from `multiply()` and `divide()`, and prefer catching
+the specific exceptions of the package.
+
+`MoneyMismatchCurrencyException` is `final`, so it can no longer be extended.
+
+#### Exceptions thrown instead of PHP exceptions
+
+| Situation                                                                                                                      | 1.x                         | 2.x                             |
+|--------------------------------------------------------------------------------------------------------------------------------|-----------------------------|---------------------------------|
+| An amount or cents not in decimal notation (e.g. `"abc"`), also the decimal in `fromJson()`                                    | `\InvalidArgumentException` | `InvalidNumberException`        |
+| A multiplier or a divisor not in decimal notation (e.g. `"1e2"`)                                                               | `\ValueError` of `bcmath`   | `InvalidNumberException`        |
+| A currency code that is not a three-letter code, also in `fromJson()` or the configuration                                     | `\InvalidArgumentException` | `InvalidCurrencyException`      |
+| Invalid JSON in `fromJson()`                                                                                                   | `\JsonException`            | `InvalidJsonException`          |
+| JSON without the `decimal` or `currency` key, a decimal that is not a string or an integer, or an empty or non-string currency | `\InvalidArgumentException` | `InvalidJsonException`          |
+| A default currency that is not a string or an invalid precision in the configuration                                           | `\UnexpectedValueException` | `InvalidConfigurationException` |
+| A cast without a currency (and no default currency) or with another storage                                                    | `\InvalidArgumentException` | `InvalidCastException`          |
+| A value assigned to a cast that is neither money nor a number                                                                  | `\InvalidArgumentException` | `InvalidNumberException`        |
+| A currency column of a cast with neither a currency code nor a `Currencyable`                                                  | `\InvalidArgumentException` | `InvalidCurrencyException`      |
+| An undefined static method (e.g. `Money::foo()`)                                                                               | `\BadMethodCallException`   | `UndefinedMethodException`      |
+
+`InvalidJsonException` for invalid JSON has the original `\JsonException` as the previous exception.
+
+#### Renamed named constructors
+
+The named constructors of the exceptions describe the cause and are `@internal`, see [internal API](#internal-api).
+
+| 1.x                                                | 2.x                                                          |
+|----------------------------------------------------|--------------------------------------------------------------|
+| `DivisionByZeroException::divide()`                | `DivisionByZeroException::becauseDivisorIsZero()`            |
+| `DivisionByZeroException::mod()`                   | `DivisionByZeroException::becauseRemainderDivisorIsZero()`   |
+| `DivisionByZeroException::ratioOf()`               | `DivisionByZeroException::becauseRatioDenominatorIsZero()`   |
+| `MoneyAllocationException::negativeRatio()`        | `MoneyAllocationException::becauseRatioIsNegative()`         |
+| `MoneyAllocationException::invalidNumberOfParts()` | `MoneyAllocationException::becauseNumberOfPartsIsNegative()` |
+| `MoneyMismatchCurrencyException::make()`           | `MoneyMismatchCurrencyException::becauseCurrenciesDiffer()`  |
+| `NoRatiosException::make()`                        | `NoRatiosException::becauseNoRatiosAreGiven()`               |
+| `ZeroPartsException::make()`                       | `ZeroPartsException::becauseNumberOfPartsIsZero()`           |
+| `ZeroRatiosSumException::make()`                   | `ZeroRatiosSumException::becauseAllRatiosAreZero()`          |
+
+### Stricter input
+
+Input that 1.x truncated or accepted silently throws an exception instead of losing digits.
+
+A string amount with non-zero digits beyond the currency precision throws `InvalidNumberException`
+in `fromDecimal()`, the constructor, `Money::EUR()` and the other currency methods, `fromJson()` and when a decimal
+cast reads the column. Zeros beyond the precision (e.g. `"19.9900"`) are still accepted and floats are still rounded.
+If the input may have more decimal places, round or truncate it explicitly, e.g. by `bcadd()`, which truncates
+as 1.x did:
+
+<!-- docs-example: skip -->
+```php
+Money::fromDecimal('19.995', 'EUR'); // throws InvalidNumberException, 1.x returned 19.99 EUR
+```
+
+```php
+Money::fromDecimal(bcadd('19.995', '0', scale: 2), 'EUR'); // => 19.99 EUR
+Money::fromDecimal('19.9900', 'EUR'); // => 19.99 EUR
+```
+
+Cents with a non-zero fractional part (e.g. `Money::fromCents('150.5', 'EUR')`) throw `InvalidNumberException`
+instead of being truncated, cents with a fractional part of zeros (`"150.00"`) are still accepted by `fromCents()`.
+
+Eloquent casts check the values:
+
+- A cents cast reads and accepts only cents without a decimal point, so a column returning `"150.00"`
+  (e.g. `DECIMAL`) throws `InvalidNumberException`. Store cents in an integer column.
+- A numeric value assigned to a cast must be an integer or a numeric-string in decimal notation, a float
+  or a string such as `"1e2"` throws `InvalidNumberException`. Assign a float as `Money::fromDecimal($float, $currency)`,
+  which rounds it to the currency precision.
+- With a fixed currency, an assigned decimal is normalized to the currency precision (`"12.3"` is stored as `"12.30"`
+  for EUR) and `"12.345"` throws already when assigned.
+
+See [assigning numeric values](docs/eloquent-casts.md#assigning-numeric-values).
+
+The decimal in `fromJson()` must be a string or a JSON integer, a JSON number with a fractional part or an exponent
+(e.g. `1e2`) throws `InvalidJsonException`, as it has already been rounded as a float. JSON written by `toJson()`
+has the decimal as a string and is not affected:
+
+<!-- docs-example: skip -->
+```php
+Money::fromJson('{"decimal":12.34,"currency":"EUR"}'); // throws InvalidJsonException, 1.x returned 12.34 EUR
+Money::fromJson('{"decimal":1e2,"currency":"EUR"}'); // throws InvalidJsonException, 1.x returned 100.00 EUR
+```
+
+```php
+Money::fromJson('{"decimal":"12.34","currency":"EUR"}'); // => 12.34 EUR
+```
+
+A trailing newline is no longer accepted: a currency code such as `"EUR\n"` throws `InvalidCurrencyException`,
+an amount or cents such as `"12.34\n"` throw `InvalidNumberException` (1.x accepted them, `"12\n"` even gave
+a decimal with the newline).
+
+### Changed results
+
+`equals()` returns `false` for an amount in another currency instead of throwing `MoneyMismatchCurrencyException`.
+The other comparisons still throw, `isSameCurrency()` tells whether the currencies are the same:
+
+```php
+Money::EUR('10.00')->equals(Money::USD('10.00')); // => false
+Money::EUR('10.00')->isSameCurrency(Money::USD('10.00')); // => false
+```
+
+`ratioOf()` rounds the ratio half away from zero to 14 decimal places instead of truncating it and returns it
+without trailing zeros (and without the decimal point for an integer). Code comparing the result as a string
+has to be updated, numeric comparisons and `bc*` functions are not affected. To check an exact ratio such as 2/3,
+use `isRatioOf()`:
+
+```php
+// 1.x: "0.55000000000000"
+Money::EUR('5.50')->ratioOf(Money::EUR('10.00')); // => "0.55"
+// 1.x: "0.66666666666666"
+Money::EUR('2.00')->ratioOf(Money::EUR('3.00')); // => "0.66666666666667"
+Money::EUR('2.00')->isRatioOf(Money::EUR('3.00'), 2, 3); // => true
+```
+
+`round()` with `RoundMode::Up` or `RoundMode::Down` rounds an amount smaller than a tenth of the rounding unit
+(e.g. 0.05 EUR to whole euros) to the unit in the direction of the mode instead of to zero, as it already did
+for larger amounts (0.50 EUR):
+
+```php
+use JosefTraxler\LaravelMoney\Enums\RoundMode;
+
+// 1.x: 0.00 EUR
+Money::EUR('0.05')->round(RoundMode::Up); // => 1.00 EUR
+// 1.x: 0.00 EUR
+Money::EUR('-0.05')->round(RoundMode::Down); // => -1.00 EUR
+```
+
+Large amounts are exact: integers beyond 2^53 given to `fromDecimal()` or `fromCents()` keep all their digits
+and `toHumanReadable()` and `toHumanReadableAmount()` format the amount without converting it through a float:
+
+```php
+// 1.x: "€12,345,678,901,234,568.00"
+Money::EUR('12345678901234567.89')->toHumanReadable(locale: 'en_US'); // => "€12,345,678,901,234,567.89"
+```
+
+### Rounding enums
+
+`RoundMode` is a pure enum, so `->value`, `RoundMode::from()` and `RoundMode::tryFrom()` are no longer available
+(the values were the rounding constants of `moneyphp/money`). Store and look up a mode by its name instead:
+
+```php
+use JosefTraxler\LaravelMoney\Enums\RoundMode;
+
+RoundMode::HalfEven->name; // => "HalfEven"
+constant(RoundMode::class . '::HalfEven') === RoundMode::HalfEven; // => true
+```
+
+`RoundMode` has the new cases `TowardsZero`, `AwayFromZero` and `HalfOdd`, so a `match` over all its cases
+without `default` has to handle them. The native `\RoundingMode` is converted by `RoundMode::fromNative()`,
+see [arithmetic](docs/arithmetic.md).
+
+Three cases of `RoundUnit` are renamed:
+
+| 1.x                            | 2.x                           |
+|--------------------------------|-------------------------------|
+| `RoundUnit::TenThousandsCents` | `RoundUnit::TenThousandCents` |
+| `RoundUnit::TenThousands`      | `RoundUnit::TenThousand`      |
+| `RoundUnit::HundredThousands`  | `RoundUnit::HundredThousand`  |
+
+### Contracts and custom implementations
+
+This section applies to implementations of `JosefTraxler\LaravelMoney\Contracts` and subclasses of `Money`.
+A method added to a contract breaks its implementations, so it is added only in major versions. Implement the contracts
+by using the traits of the package (`Traits\MoneyCalculator`, `Traits\MoneyFactory`, `Traits\MoneySerializable`…)
+as [`Money`](src/Money.php) does, the traits bring the new methods with the update.
+
+The methods of `MoneyCalculator`, `MoneyFactory` and `MoneyJsonSerializable` that return money declare the native
+return type `static` instead of `Money` (`add()`, `subtract()`, `multiply()`, `divide()`, `mod()`, `absolute()`,
+`negative()`, `round()`, `fromDecimal()`, `fromCents()` and `fromJson()`). Change the return type in custom
+implementations and in subclasses of `Money` that override these methods:
+
+```diff
+-public function add(Money ...$money): Money
++public function add(Money ...$money): static
+```
+
+#### New and changed methods
+
+| Contract          | Change                                                                             | Provided by                                       |
+|-------------------|------------------------------------------------------------------------------------|---------------------------------------------------|
+| `MoneyFactory`    | new `zero()` and `fromHumanReadable()`                                             | `Traits\MoneyFactory`                             |
+| `MoneyCalculator` | new static `sum()`, `min()`, `max()` and `avg()`                                   | `Traits\MoneyCalculator`                          |
+| `MoneyCalculator` | new `isRatioOf()` and `isSameCurrency()`                                           | `Traits\MoneyCalculator`                          |
+| `MoneyCalculator` | `multiply()` and `divide()` have a parameter `RoundMode $mode = RoundMode::HalfUp` | `Traits\MoneyCalculator`                          |
+| `MoneyCalculator` | `allocate()` accepts `int\|string ...$ratios` instead of `int ...$ratios`          | `Traits\MoneyCalculator`                          |
+| `Money`           | extends `MoneyJsonSerializable` and `\Stringable`                                  | `Traits\MoneySerializable` and own `__toString()` |
+
+### Internal API
+
+Classes and methods marked `@internal` are meant only for the package and may change in any release:
+
+- the named constructors of the exceptions ([renamed](#renamed-named-constructors) in 2.x) – to create an exception,
+  e.g. in a test, use its constructor, e.g. `new InvalidNumberException('Invalid amount.')`,
+- the classes in `JosefTraxler\LaravelMoney\Support` (`Assert` and the classes in `Support\Assertions`,
+  `Calculator`, `AmountParser` and `Allocator`).
+
+The exception classes and the interfaces `MoneyException` and `ZeroDivisorException` remain public API.
+
+### Other changes
+
+The constructor of `MoneyCastBuilder` has a new required parameter `normalizeValue`. Create the builder
+by `AsMoney::inDecimal()` or `AsMoney::inCents()` instead of calling the constructor.
