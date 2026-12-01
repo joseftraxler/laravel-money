@@ -1,5 +1,6 @@
 # files needed only for the development of the package are left out of the archives installed by Composer
 /.github            export-ignore
+/art                export-ignore
 /docs               export-ignore
 /tests              export-ignore
 /.editorconfig      export-ignore

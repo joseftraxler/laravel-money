@@ -1,6 +1,9 @@
 <div align="center">
 
-# Laravel Money
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="art/logo-dark.svg">
+  <img src="art/logo-light.svg" alt="Laravel Money" width="400">
+</picture>
 
 **Exact money values for Laravel – Eloquent casts, arithmetic, allocation and formatting in Blade.**
 
