@@ -9,16 +9,19 @@ namespace JosefTraxler\LaravelMoney\Exceptions;
  */
 final class DivisionByZeroException extends \InvalidArgumentException implements ZeroDivisorException
 {
+    /** @internal */
     public static function becauseDivisorIsZero(): self
     {
         return new self('Cannot divide money by zero.');
     }
 
+    /** @internal */
     public static function becauseRemainderDivisorIsZero(): self
     {
         return new self('Cannot calculate the remainder of money divided by a zero amount.');
     }
 
+    /** @internal */
     public static function becauseRatioDenominatorIsZero(): self
     {
         return new self('Cannot calculate the ratio of money to a zero amount.');

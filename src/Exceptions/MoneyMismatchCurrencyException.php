@@ -9,6 +9,8 @@ use JosefTraxler\LaravelMoney\Contracts\Currencyable;
 final class MoneyMismatchCurrencyException extends \InvalidArgumentException implements MoneyException
 {
     /**
+     * @internal
+     *
      * @param non-empty-string|Currencyable $expected
      * @param non-empty-string|Currencyable $actual
      */
