@@ -17,9 +17,7 @@ use JosefTraxler\LaravelMoney\Exceptions\ZeroPartsException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroRatiosSumException;
 use JosefTraxler\LaravelMoney\Money;
 use JosefTraxler\LaravelMoney\Support\Assert;
-use JosefTraxler\LaravelMoney\Support\Assertions\AmountAssertion;
-use JosefTraxler\LaravelMoney\Support\Assertions\JsonMoneyAssertion;
-use JosefTraxler\LaravelMoney\Support\Assertions\MoneyAssertion;
+use JosefTraxler\LaravelMoney\Support\Assertions;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
@@ -27,9 +25,9 @@ final class AssertTest extends TestCase
 {
     public function testReturnsTheAssertionsOfMoneyAndOfAnAmount(): void
     {
-        $this->assertInstanceOf(MoneyAssertion::class, Assert::that(Money::EUR('1.00')));
-        $this->assertInstanceOf(AmountAssertion::class, Assert::thatAmount(1));
-        $this->assertInstanceOf(AmountAssertion::class, Assert::thatAmount('1.00'));
+        $this->assertInstanceOf(Assertions\Money::class, Assert::that(Money::EUR('1.00')));
+        $this->assertInstanceOf(Assertions\Amount::class, Assert::thatAmount(1));
+        $this->assertInstanceOf(Assertions\Amount::class, Assert::thatAmount('1.00'));
     }
 
     public function testChecksReturnTheAssertionSoTheyCanBeChained(): void
@@ -350,7 +348,7 @@ final class AssertTest extends TestCase
      */
     #[TestWith([[0, '0.5']])]
     #[TestWith([['0', '0.00', 1]])]
-    #[TestWith([['0', 'abc']], 'ratio not in decimal notation, which is checked by RatioAssertion')]
+    #[TestWith([['0', 'abc']], 'ratio not in decimal notation, which is checked by Assertions\Ratio')]
     public function testPassesForRatiosWithNonZeroRatio(array $ratios): void
     {
         $this->assertSame($ratios, Assert::thatRatios($ratios)->hasNonZeroRatio()->value());
@@ -420,7 +418,7 @@ final class AssertTest extends TestCase
     {
         $data = ['decimal' => null, 'currency' => null, 'other' => true];
 
-        $this->assertInstanceOf(JsonMoneyAssertion::class, Assert::thatJson($data)->hasDecimalAndCurrencyKeys());
+        $this->assertInstanceOf(Assertions\JsonMoney::class, Assert::thatJson($data)->hasDecimalAndCurrencyKeys());
         $this->assertSame($data, Assert::thatJson($data)->hasDecimalAndCurrencyKeys()->value());
         $this->assertSame($data, Assert::thatJson($data)->value());
     }

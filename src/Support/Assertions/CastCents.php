@@ -16,7 +16,7 @@ use JosefTraxler\LaravelMoney\Support\Calculator;
  *
  * @internal
  */
-final class CastCentsAssertion
+final class CastCents
 {
     /**
      * @param T $cents

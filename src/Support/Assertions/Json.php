@@ -14,7 +14,7 @@ use JosefTraxler\LaravelMoney\Support\Assert;
  *
  * @internal
  */
-final class JsonAssertion
+final class Json
 {
     /**
      * @param array<mixed> $data
@@ -25,17 +25,17 @@ final class JsonAssertion
     }
 
     /**
-     * @return JsonMoneyAssertion<mixed, mixed>
+     * @return JsonMoney<mixed, mixed>
      *
      * @throws InvalidJsonException when the data do not contain the "decimal" and "currency" keys
      */
-    public function hasDecimalAndCurrencyKeys(): JsonMoneyAssertion
+    public function hasDecimalAndCurrencyKeys(): JsonMoney
     {
         $data = $this->data;
         if (! array_key_exists('decimal', $data) || ! array_key_exists('currency', $data)) {
             throw InvalidJsonException::becauseKeysAreMissing();
         }
-        return new JsonMoneyAssertion($data);
+        return new JsonMoney($data);
     }
 
     /**

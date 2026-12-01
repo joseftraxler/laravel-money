@@ -15,7 +15,7 @@ use JosefTraxler\LaravelMoney\Support\Assert;
  *
  * @internal
  */
-final class CurrencyCodeAssertion
+final class CurrencyCode
 {
     /**
      * @param T $code

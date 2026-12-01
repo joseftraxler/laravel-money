@@ -18,7 +18,7 @@ use JosefTraxler\LaravelMoney\Support\Calculator;
  *
  * @internal
  */
-final class RatioAssertion
+final class Ratio
 {
     /**
      * @param T&(int|string) $ratio

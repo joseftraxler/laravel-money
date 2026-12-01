@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace JosefTraxler\LaravelMoney\Support\Assertions;
 
 use JosefTraxler\LaravelMoney\Contracts\Currencyable;
-use JosefTraxler\LaravelMoney\Contracts\Money;
+use JosefTraxler\LaravelMoney\Contracts\Money as MoneyContract;
 use JosefTraxler\LaravelMoney\Exceptions\DivisionByZeroException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\Support\Assert;
@@ -14,17 +14,17 @@ use JosefTraxler\LaravelMoney\Support\Assert;
  * Assertions on money, created by Assert::that(). Methods is… and has… check the money and return the assertion,
  * value() returns the money as given.
  *
- * @template-covariant T of Money
+ * @template-covariant T of MoneyContract
  *
  * @internal
  */
-final class MoneyAssertion
+final class Money
 {
     /**
      * @param T $money
      */
     public function __construct(
-        private readonly Money $money,
+        private readonly MoneyContract $money,
     ) {
     }
 
@@ -34,7 +34,7 @@ final class MoneyAssertion
      * @throws MoneyMismatchCurrencyException when any of the given money is in another currency,
      *                                        the currency of the asserted money is the expected one
      */
-    public function hasSameCurrencyAs(Money ...$money): self
+    public function hasSameCurrencyAs(MoneyContract ...$money): self
     {
         foreach ($money as $m) {
             (new self($m))->hasCurrency($this->money->getCurrency());
@@ -92,7 +92,7 @@ final class MoneyAssertion
     /**
      * @return T
      */
-    public function value(): Money
+    public function value(): MoneyContract
     {
         return $this->money;
     }

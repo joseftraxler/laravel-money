@@ -12,13 +12,13 @@ use JosefTraxler\LaravelMoney\Support\Calculator;
 /**
  * Assertions on the ratios of an allocation, created by Assert::thatRatios(). Methods is… and has… check the ratios
  * and return the assertion, value() returns the ratios as given with the type narrowed by the checks.
- * The assertions on a single ratio are in RatioAssertion.
+ * The assertions on a single ratio are in Ratio.
  *
  * @template-covariant T of list<int|string>
  *
  * @internal
  */
-final class RatiosAssertion
+final class Ratios
 {
     /**
      * @param T $ratios
@@ -53,7 +53,7 @@ final class RatiosAssertion
     {
         foreach ($this->ratios as $ratio) {
             $ratio = (string) $ratio;
-            // a ratio that is not in decimal notation is not zero, its notation is checked by RatioAssertion
+            // a ratio that is not in decimal notation is not zero, its notation is checked by Ratio
             if (! Calculator::isDecimalNotation($ratio) || bccomp($ratio, '0', strlen($ratio)) !== 0) {
                 return $this;
             }

@@ -16,7 +16,7 @@ use JosefTraxler\LaravelMoney\Support\Calculator;
  *
  * @internal
  */
-final class MultiplierAssertion
+final class Multiplier
 {
     /**
      * @param T&(int|string) $multiplier

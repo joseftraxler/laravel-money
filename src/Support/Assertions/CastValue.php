@@ -15,7 +15,7 @@ use JosefTraxler\LaravelMoney\Support\Assert;
  *
  * @internal
  */
-final class CastValueAssertion
+final class CastValue
 {
     /**
      * @param T $value

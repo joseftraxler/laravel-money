@@ -17,7 +17,7 @@ use JosefTraxler\LaravelMoney\Support\Calculator;
  *
  * @internal
  */
-final class DivisorAssertion
+final class Divisor
 {
     /**
      * @param T&(int|string) $divisor

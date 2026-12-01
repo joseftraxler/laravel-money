@@ -17,7 +17,7 @@ use JosefTraxler\LaravelMoney\Support\Assert;
  *
  * @internal
  */
-final class CastCurrencyAssertion
+final class CastCurrency
 {
     /**
      * @param T $currency

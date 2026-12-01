@@ -8,7 +8,7 @@ use JosefTraxler\LaravelMoney\Exceptions\InvalidJsonException;
 
 /**
  * Assertions on decoded JSON data that contain the "decimal" and "currency" keys, returned
- * by JsonAssertion::hasDecimalAndCurrencyKeys(). Methods has… check the data and return the assertion,
+ * by Json::hasDecimalAndCurrencyKeys(). Methods has… check the data and return the assertion,
  * value() returns the data as given with the types of the keys narrowed by the checks.
  *
  * @template-covariant TDecimal
@@ -16,7 +16,7 @@ use JosefTraxler\LaravelMoney\Exceptions\InvalidJsonException;
  *
  * @internal
  */
-final class JsonMoneyAssertion
+final class JsonMoney
 {
     /**
      * @param array{decimal: TDecimal, currency: TCurrency} $data
