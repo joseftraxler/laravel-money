@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace JosefTraxler\LaravelMoney\Exceptions;
 
 /**
- * Thrown when an amount is divided by zero in divide(), mod() or ratioOf().
+ * Thrown when an amount is divided by zero in divide(), mod(), ratioOf() or isRatioOf().
  */
 final class DivisionByZeroException extends \InvalidArgumentException implements ZeroDivisorException
 {
@@ -25,5 +25,11 @@ final class DivisionByZeroException extends \InvalidArgumentException implements
     public static function becauseRatioDenominatorIsZero(): self
     {
         return new self('Cannot calculate the ratio of money to a zero amount.');
+    }
+
+    /** @internal */
+    public static function becauseDenominatorIsZero(): self
+    {
+        return new self('Cannot compare the ratio of money with a ratio whose denominator is zero.');
     }
 }

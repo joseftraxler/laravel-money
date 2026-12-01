@@ -97,6 +97,20 @@ interface MoneyCalculator
      */
     public function ratioOf(Money $money): string;
 
+    /**
+     * Whether the amount is exactly numerator / denominator of the total in the same currency, e.g.
+     * Money::EUR('2.00')->isRatioOf(Money::EUR('3.00'), 2, 3) or Money::EUR('5.50')->isRatioOf(Money::EUR('10.00'), '0.55', 1).
+     * The ratio is compared without division and rounding, so also ratios like 2/3 that ratioOf() rounds are compared exactly.
+     *
+     * @param int|numeric-string $numerator
+     * @param int|numeric-string $denominator
+     *
+     * @throws InvalidNumberException when the numerator or the denominator is not in decimal notation (e.g. "1e2")
+     * @throws MoneyMismatchCurrencyException
+     * @throws DivisionByZeroException when the total or the denominator is zero
+     */
+    public function isRatioOf(Money $total, int|string $numerator, int|string $denominator): bool;
+
     public function absolute(): static;
 
     public function negative(): static;
@@ -126,7 +140,7 @@ interface MoneyCalculator
     public function allocateTo(int $n): array;
 
     /**
-     * Proxy for the dividing operations (ratioOf(), divide(), mod(), allocate(), allocateTo())
+     * Proxy for the dividing operations (ratioOf(), isRatioOf(), divide(), mod(), allocate(), allocateTo())
      * that returns null instead of throwing when the result is undefined because of division by zero.
      * Other errors, e.g. a currency mismatch, still throw.
      *

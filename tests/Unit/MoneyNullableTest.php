@@ -22,6 +22,9 @@ final class MoneyNullableTest extends TestCase
         $money = Money::USD('10');
 
         $this->assertNull($money->nullable()->ratioOf(Money::USD('0')));
+        $this->assertNull($money->nullable()->isRatioOf(Money::USD('0'), numerator: 1, denominator: 2));
+        $this->assertNull($money->nullable()->isRatioOf(Money::USD('20'), numerator: 1, denominator: 0));
+        $this->assertNull($money->nullable()->isRatioOf(Money::USD('20'), numerator: 1, denominator: '0.000'));
         $this->assertNull($money->nullable()->divide(0));
         $this->assertNull($money->nullable()->divide('0.000000000000001'));
         $this->assertNull($money->nullable()->mod(Money::USD('0')));
@@ -36,6 +39,8 @@ final class MoneyNullableTest extends TestCase
         $money = Money::USD('5.50');
 
         $this->assertSame('0.55', $money->nullable()->ratioOf(Money::USD('10')));
+        $this->assertTrue($money->nullable()->isRatioOf(Money::USD('10'), '0.55', denominator: 1));
+        $this->assertFalse($money->nullable()->isRatioOf(Money::USD('10'), numerator: 1, denominator: 2));
         $this->assertSame('2.75', $money->nullable()->divide(2)?->getDecimal());
         $this->assertSame('1.50', $money->nullable()->mod(Money::USD('2'))?->getDecimal());
         $this->assertSame(['2.75', '0.00', '2.75'], self::decimals($money->nullable()->allocate(1, 0, 1) ?? []));
@@ -84,6 +89,23 @@ final class MoneyNullableTest extends TestCase
 
         // a zero amount in another currency also checks that the currency is checked before the zero
         Money::USD('10')->nullable()->{$method}(Money::EUR('0'));
+    }
+
+    public function testStillThrowsOnACurrencyMismatchOfIsRatioOf(): void
+    {
+        $this->expectException(MoneyMismatchCurrencyException::class);
+
+        // a zero amount and a zero denominator also check that the currency is checked before the zeros
+        Money::USD('10')->nullable()->isRatioOf(Money::EUR('0'), numerator: 1, denominator: 0);
+    }
+
+    #[TestWith(['1e2', 1])]
+    #[TestWith([1, '0e0'])]
+    public function testStillThrowsOnANumeratorOrDenominatorNotInDecimalNotation(int|string $numerator, int|string $denominator): void
+    {
+        $this->expectException(InvalidNumberException::class);
+
+        Money::USD('10')->nullable()->isRatioOf(Money::USD('0'), $numerator, $denominator);
     }
 
     public function testStillThrowsOnARatioNotInDecimalNotation(): void

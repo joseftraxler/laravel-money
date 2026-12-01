@@ -104,6 +104,17 @@ trait MoneyCalculator
         return Calculator::ratio($this->getCents(), $money->getCents());
     }
 
+    public function isRatioOf(Money $total, int|string $numerator, int|string $denominator): bool
+    {
+        $numerator = Assert::thatNumerator($numerator)->isInDecimalNotation()->value();
+        $denominator = Assert::thatDenominator($denominator)->isInDecimalNotation()->value();
+        // the currency is checked before the zeros, so a mismatch throws also through nullable()
+        Assert::that($this)->hasSameCurrencyAs($total);
+        Assert::that($total)->isNonZeroRatioDenominator();
+        Assert::thatDenominator($denominator)->isNonZero();
+        return Calculator::isRatio($this->getCents(), $total->getCents(), (string) $numerator, (string) $denominator);
+    }
+
     public function absolute(): static
     {
         return static::fromCents(

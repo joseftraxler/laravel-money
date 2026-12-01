@@ -136,6 +136,22 @@ final class Calculator
     }
 
     /**
+     * Whether the amount is exactly numerator / denominator of the total, compared without division
+     * as cents × denominator = total × numerator, so no rounding is involved.
+     *
+     * @param numeric-string $cents
+     * @param numeric-string $total
+     * @param numeric-string $numerator
+     * @param numeric-string $denominator must not be zero
+     */
+    public static function isRatio(string $cents, string $total, string $numerator, string $denominator): bool
+    {
+        // the products of integer cents have no more decimal places than the numbers, so they are exact
+        $scale = max(self::decimalPlaces($numerator), self::decimalPlaces($denominator));
+        return bccomp(bcmul($cents, $denominator, $scale), bcmul($total, $numerator, $scale), $scale) === 0;
+    }
+
+    /**
      * Remainder with the sign of the dividend.
      *
      * @param numeric-string $cents

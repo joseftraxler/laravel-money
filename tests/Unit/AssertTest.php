@@ -47,6 +47,8 @@ final class AssertTest extends TestCase
         $this->assertSame($number, Assert::thatAmount($number)->isInDecimalNotation()->hasNoNonZeroDigitsBeyond(2)->value());
         $this->assertSame($number, Assert::thatMultiplier($number)->isInDecimalNotation()->value());
         $this->assertSame($number, Assert::thatDivisor($number)->isInDecimalNotation()->isNonZero()->value());
+        $this->assertSame($number, Assert::thatNumerator($number)->isInDecimalNotation()->value());
+        $this->assertSame($number, Assert::thatDenominator($number)->isInDecimalNotation()->isNonZero()->value());
         $this->assertSame($number, Assert::thatCents($number)->value());
     }
 
@@ -251,6 +253,76 @@ final class AssertTest extends TestCase
         $this->expectExceptionMessage('Divisor must be an integer or a number in decimal notation, "0e1" given.');
 
         Assert::thatDivisor('0e1')->isNonZero();
+    }
+
+    #[TestWith([3])]
+    #[TestWith(['-2.5'])]
+    #[TestWith(['.5'])]
+    #[TestWith(['0'])]
+    public function testPassesForNumeratorInDecimalNotation(int|string $numerator): void
+    {
+        $this->assertSame($numerator, Assert::thatNumerator($numerator)->isInDecimalNotation()->value());
+    }
+
+    #[TestWith(['1e2'])]
+    #[TestWith([' 2'])]
+    #[TestWith(['.'])]
+    public function testThrowsExceptionForNumeratorNotInDecimalNotation(string $numerator): void
+    {
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage(sprintf('Numerator must be an integer or a number in decimal notation, "%s" given.', $numerator));
+
+        Assert::thatNumerator($numerator)->isInDecimalNotation();
+    }
+
+    #[TestWith([3])]
+    #[TestWith(['-2.5'])]
+    #[TestWith(['5.'])]
+    #[TestWith(['0'])]
+    public function testPassesForDenominatorInDecimalNotation(int|string $denominator): void
+    {
+        $this->assertSame($denominator, Assert::thatDenominator($denominator)->isInDecimalNotation()->value());
+    }
+
+    #[TestWith(['1e2'])]
+    #[TestWith([' 2'])]
+    #[TestWith(['.'])]
+    public function testThrowsExceptionForDenominatorNotInDecimalNotation(string $denominator): void
+    {
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage(sprintf('Denominator must be an integer or a number in decimal notation, "%s" given.', $denominator));
+
+        Assert::thatDenominator($denominator)->isInDecimalNotation();
+    }
+
+    #[TestWith([1])]
+    #[TestWith([-1])]
+    #[TestWith(['-.5'])]
+    #[TestWith(['0.000000000000009'])]
+    #[TestWith(['0.0000000000000000000001'])]
+    public function testPassesForNonZeroDenominatorWithAllItsDecimalPlaces(int|string $denominator): void
+    {
+        $this->assertSame($denominator, Assert::thatDenominator($denominator)->isNonZero()->value());
+    }
+
+    #[TestWith([0])]
+    #[TestWith(['-0.00'])]
+    #[TestWith(['.0'])]
+    #[TestWith(['0.0000000000000000000000'])]
+    public function testThrowsExceptionForZeroDenominator(int|string $denominator): void
+    {
+        $this->expectException(DivisionByZeroException::class);
+        $this->expectExceptionMessage('Cannot compare the ratio of money with a ratio whose denominator is zero.');
+
+        Assert::thatDenominator($denominator)->isNonZero();
+    }
+
+    public function testThrowsExceptionForDenominatorNotInDecimalNotationBeforeCheckingZero(): void
+    {
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage('Denominator must be an integer or a number in decimal notation, "0e1" given.');
+
+        Assert::thatDenominator('0e1')->isNonZero();
     }
 
     #[TestWith([3])]

@@ -61,6 +61,26 @@ final class Assert
     }
 
     /**
+     * @template T
+     * @param T&(int|string) $numerator
+     * @return Assertions\Numerator<T&(int|string)>
+     */
+    public static function thatNumerator(int|string $numerator): Assertions\Numerator
+    {
+        return new Assertions\Numerator($numerator);
+    }
+
+    /**
+     * @template T
+     * @param T&(int|string) $denominator
+     * @return Assertions\Denominator<T&(int|string)>
+     */
+    public static function thatDenominator(int|string $denominator): Assertions\Denominator
+    {
+        return new Assertions\Denominator($denominator);
+    }
+
+    /**
      * @template T of int|string
      * @param T $cents
      * @return Assertions\Cents<T>

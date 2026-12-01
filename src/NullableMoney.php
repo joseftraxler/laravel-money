@@ -53,6 +53,19 @@ final class NullableMoney
     }
 
     /**
+     * @param int|numeric-string $numerator
+     * @param int|numeric-string $denominator
+     * @return bool|null null when the given amount or the denominator is zero
+     *
+     * @throws InvalidNumberException when the numerator or the denominator is not in decimal notation
+     * @throws MoneyMismatchCurrencyException
+     */
+    public function isRatioOf(MoneyContract $total, int|string $numerator, int|string $denominator): ?bool
+    {
+        return self::nullOnZeroDivisor(fn (): bool => $this->money->isRatioOf($total, $numerator, $denominator));
+    }
+
+    /**
      * @param int|numeric-string $divisor
      * @return TMoney|null null when the divisor is zero
      */

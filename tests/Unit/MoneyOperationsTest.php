@@ -279,6 +279,8 @@ final class MoneyOperationsTest extends TestCase
         yield 'divide' => [static fn () => Money::USD('10')->divide(0)];
         yield 'mod' => [static fn () => Money::USD('10')->mod(Money::USD('0'))];
         yield 'ratioOf' => [static fn () => Money::USD('10')->ratioOf(Money::USD('0'))];
+        yield 'isRatioOf with a zero total' => [static fn () => Money::USD('10')->isRatioOf(Money::USD('0'), numerator: 1, denominator: 2)];
+        yield 'isRatioOf with a zero denominator' => [static fn () => Money::USD('10')->isRatioOf(Money::USD('20'), numerator: 1, denominator: 0)];
     }
 
     /**
@@ -310,6 +312,7 @@ final class MoneyOperationsTest extends TestCase
         yield 'greaterThanOrEqual' => [static fn () => Money::EUR('10')->greaterThanOrEqual(Money::USD('10'))];
         yield 'mod' => [static fn () => Money::USD('10')->mod(Money::EUR('3'))];
         yield 'ratioOf' => [static fn () => Money::USD('10')->ratioOf(Money::EUR('10'))];
+        yield 'isRatioOf' => [static fn () => Money::USD('10')->isRatioOf(Money::EUR('10'), numerator: 1, denominator: 1)];
     }
 
     /**
@@ -397,6 +400,106 @@ final class MoneyOperationsTest extends TestCase
         $this->expectExceptionMessage('Cannot calculate the ratio of money to a zero amount.');
 
         Money::USD('10')->ratioOf(Money::USD('0'));
+    }
+
+    #[TestWith(['2.00', '3.00', 2, 3], 'repeating ratio')]
+    #[TestWith(['2.00', '3.00', 4, 6], 'unreduced ratio')]
+    #[TestWith(['2.00', '3.00', 1, '1.5'], 'decimal denominator')]
+    #[TestWith(['5.50', '10.00', '0.55', 1], 'decimal numerator')]
+    #[TestWith(['5.50', '10.00', '1.1', '2'], 'decimal numerator and string denominator')]
+    #[TestWith(['5.50', '10.00', '.55', '1.'], 'decimal notation without digits on one side')]
+    #[TestWith(['10.00', '10.00', 1, 1], 'whole')]
+    #[TestWith(['20.00', '10.00', '2', '1.000'], 'more than the whole with trailing zeros')]
+    #[TestWith(['0.00', '10.00', 0, 7], 'zero part and zero numerator')]
+    #[TestWith(['0.00', '10.00', '-0.00', '3'], 'zero part and negative zero numerator')]
+    #[TestWith(['-2.00', '3.00', -2, 3], 'negative amount and numerator')]
+    #[TestWith(['-2.00', '3.00', 2, -3], 'negative amount and denominator')]
+    #[TestWith(['2.00', '-3.00', -2, 3], 'negative total')]
+    #[TestWith(['-2.00', '-3.00', 2, 3], 'both amounts negative')]
+    #[TestWith(['2.00', '3.00', -2, -3], 'both numbers negative')]
+    #[TestWith(['0.01', '10000000000000000.00', 1, '1000000000000000000'], 'ratio far below the scale of ratioOf()')]
+    #[TestWith(['0.01', '0.03', '0.000000000000001', '0.000000000000003'], 'numbers far below the scale of divide()')]
+    #[TestWith(['100', '300', 1, 3], 'currency without minor units')]
+    public function testTellsTheAmountIsTheRatioOfAnotherAmount(string $amount, string $total, int|string $numerator, int|string $denominator): void
+    {
+        $this->assertTrue(Money::USD($amount)->isRatioOf(Money::USD($total), $numerator, $denominator));
+    }
+
+    #[TestWith(['0.67', '1.00', 2, 3], 'ratio rounded to minor units')]
+    #[TestWith(['2.00', '3.00', '0.66666666666667', 1], 'ratio rounded by ratioOf()')]
+    #[TestWith(['2.00', '3.00', 3, 2], 'inverse ratio')]
+    #[TestWith(['2.00', '3.00', -2, 3], 'opposite sign')]
+    #[TestWith(['-2.00', '3.00', 2, 3], 'negative amount')]
+    #[TestWith(['5.50', '10.00', '0.5500000000000000001', 1], 'non-zero digit beyond the scale of ratioOf()')]
+    #[TestWith(['0.01', '10000000000000000.00', 1, '999999999999999999'], 'ratio far below the scale of ratioOf()')]
+    #[TestWith(['0.00', '10.00', 1, 3], 'zero part')]
+    #[TestWith(['1.00', '10.00', 0, 3], 'zero numerator')]
+    public function testTellsTheAmountIsNotTheRatioOfAnotherAmount(string $amount, string $total, int|string $numerator, int|string $denominator): void
+    {
+        $this->assertFalse(Money::USD($amount)->isRatioOf(Money::USD($total), $numerator, $denominator));
+    }
+
+    #[TestWith(['25', '100'])]
+    #[TestWith(['5.50', '10'])]
+    #[TestWith(['-1000', '10'])]
+    #[TestWith(['0', '10'])]
+    #[TestWith(['10', '-4'])]
+    #[TestWith(['-1', '-4'])]
+    public function testTellsTheAmountIsTheExactRatioReturnedByRatioOf(string $amount, string $total): void
+    {
+        $money = Money::USD($amount);
+
+        $this->assertTrue($money->isRatioOf(Money::USD($total), $money->ratioOf(Money::USD($total)), denominator: 1));
+    }
+
+    #[TestWith(['1', '3'])]
+    #[TestWith(['-2', '3'])]
+    #[TestWith(['10000000000000149.99', '10000000000000000.00'])]
+    #[TestWith(['0.05', '10000000000000.00'])]
+    #[TestWith(['0.04', '10000000000000.00'])]
+    public function testTellsTheAmountIsNotTheRoundedRatioReturnedByRatioOf(string $amount, string $total): void
+    {
+        $money = Money::USD($amount);
+
+        $this->assertFalse($money->isRatioOf(Money::USD($total), $money->ratioOf(Money::USD($total)), denominator: 1));
+        $this->assertTrue($money->isRatioOf(Money::USD($total), $money->getCents(), Money::USD($total)->getCents()));
+    }
+
+    public function testThrowsExceptionWhenIsRatioOfZero(): void
+    {
+        $this->expectException(DivisionByZeroException::class);
+        $this->expectExceptionMessage('Cannot calculate the ratio of money to a zero amount.');
+
+        // without the check any ratio would be true, as 0 × denominator = 0 × numerator
+        Money::USD('0')->isRatioOf(Money::USD('0'), numerator: 1, denominator: 3);
+    }
+
+    #[TestWith([0])]
+    #[TestWith(['-0.00'])]
+    #[TestWith(['.0'])]
+    public function testThrowsExceptionWhenIsRatioOfWithZeroDenominator(int|string $denominator): void
+    {
+        $this->expectException(DivisionByZeroException::class);
+        $this->expectExceptionMessage('Cannot compare the ratio of money with a ratio whose denominator is zero.');
+
+        Money::USD('0')->isRatioOf(Money::USD('10'), numerator: 0, denominator: $denominator);
+    }
+
+    public function testThrowsExceptionWhenIsRatioOfWithNumeratorNotInDecimalNotation(): void
+    {
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage('Numerator must be an integer or a number in decimal notation, "1e2" given.');
+
+        // the notation is checked before the currency and the zero total
+        Money::USD('10')->isRatioOf(Money::EUR('0'), '1e2', denominator: 1);
+    }
+
+    public function testThrowsExceptionWhenIsRatioOfWithDenominatorNotInDecimalNotation(): void
+    {
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage('Denominator must be an integer or a number in decimal notation, "0e0" given.');
+
+        Money::USD('10')->isRatioOf(Money::EUR('0'), numerator: 1, denominator: '0e0');
     }
 
     /**
