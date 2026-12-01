@@ -90,7 +90,7 @@ final class MoneyJsonSerializableTest extends TestCase
     #[TestWith(['"1.00 USD"', 'JSON data must contain "decimal" and "currency" keys.'], 'not an object')]
     #[TestWith(['{"decimal":"1.00","currency":""}', 'JSON currency must be a non-empty string.'], 'empty currency')]
     #[TestWith(['{"decimal":"1.00","currency":840}', 'JSON currency must be a non-empty string.'], 'non-string currency')]
-    #[TestWith(['{', 'JSON must be valid, syntax error.'], 'invalid JSON')]
+    #[TestWith(['{', 'JSON must be valid, syntax error'], 'invalid JSON')]
     public function testThrowsExceptionForInvalidJsonData(string $json, string $message): void
     {
         $this->expectException(InvalidJsonException::class);
