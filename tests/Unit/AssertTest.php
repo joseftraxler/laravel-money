@@ -402,6 +402,26 @@ final class AssertTest extends TestCase
         Assert::thatCents($cents)->hasNoNonZeroFraction();
     }
 
+    #[TestWith([1.005])]
+    #[TestWith([-0.0])]
+    #[TestWith([PHP_FLOAT_MAX])]
+    #[TestWith([-PHP_FLOAT_MIN])]
+    public function testPassesForFiniteFloat(float $number): void
+    {
+        $this->assertSame($number, Assert::thatFloat($number)->isFinite()->value());
+    }
+
+    #[TestWith([NAN, 'NAN'])]
+    #[TestWith([INF, 'INF'])]
+    #[TestWith([-INF, '-INF'])]
+    public function testThrowsExceptionForFloatThatIsNotFinite(float $number, string $given): void
+    {
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage(sprintf('Float must be a finite number, %s given.', $given));
+
+        Assert::thatFloat($number)->isFinite();
+    }
+
     public function testPassesForGivenRatios(): void
     {
         $this->assertSame([1, '0.5'], Assert::thatRatios([1, '0.5'])->areGiven()->value());

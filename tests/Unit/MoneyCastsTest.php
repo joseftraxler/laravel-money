@@ -103,6 +103,8 @@ final class MoneyCastsTest extends TestCase
     #[TestWith(['price_eur', 0.1 + 0.2, '0.30'])]
     #[TestWith(['price_eur', 19.99, '19.99'])]
     #[TestWith(['paid', 1.999, '2.00'], 'currency column')]
+    #[TestWith(['price_eur', 1.005, '1.01'], 'half')]
+    #[TestWith(['paid', -2.675, '-2.68'], 'negative half in a currency column')]
     public function testCastsAFloatFromTheDatabaseRoundedToThePrecision(string $attribute, float $value, string $expected): void
     {
         $model = (new TestExampleModel())->setRawAttributes([$attribute => $value, 'paid_currency' => 'EUR']);

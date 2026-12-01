@@ -208,6 +208,20 @@ final class Calculator
     }
 
     /**
+     * Rounds a decimal number to the given number of decimal places (e.g. "1.005" half up to 2 places as "1.01").
+     *
+     * @param numeric-string $number
+     * @param int $decimalPlaces must not be negative
+     * @return numeric-string
+     */
+    public static function roundToDecimalPlaces(string $number, int $decimalPlaces, RoundMode $mode): string
+    {
+        $factor = bcpow('10', (string) $decimalPlaces, scale: 0);
+        // the number shifted by whole decimal places has no more decimal places than the number, so it is exact
+        return bcdiv(self::round(bcmul($number, $factor, self::decimalPlaces($number)), $mode), $factor, $decimalPlaces);
+    }
+
+    /**
      * Rounds a decimal number to an integer.
      *
      * @param numeric-string $number

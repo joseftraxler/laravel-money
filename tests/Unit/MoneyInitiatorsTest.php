@@ -190,9 +190,47 @@ final class MoneyInitiatorsTest extends TestCase
     #[TestWith([-1.239, 'EUR', '-1.24'])]
     #[TestWith([1.5, 'JPY', '2'], 'zero precision')]
     #[TestWith([1.2346, 'BHD', '1.235'], 'three decimal places')]
+    // halves are rounded up as the numbers the floats represent, not by their binary values (1.005 is 1.00499…)
+    #[TestWith([1.005, 'EUR', '1.01'], 'half below in binary')]
+    #[TestWith([2.675, 'EUR', '2.68'], 'another half below in binary')]
+    #[TestWith([0.285, 'EUR', '0.29'], 'small half below in binary')]
+    #[TestWith([12.345, 'EUR', '12.35'], 'half above in binary')]
+    #[TestWith([-1.005, 'EUR', '-1.01'], 'negative half')]
+    #[TestWith([-2.675, 'EUR', '-2.68'], 'another negative half')]
+    #[TestWith([2.5, 'JPY', '3'], 'half with zero precision')]
+    #[TestWith([-0.5, 'JPY', '-1'], 'negative half with zero precision')]
+    #[TestWith([1.0005, 'BHD', '1.001'], 'half with three decimal places')]
+    #[TestWith([1.15, 'EUR', '1.15'], 'exact in decimal')]
+    #[TestWith([-1.15, 'EUR', '-1.15'], 'negative exact in decimal')]
+    #[TestWith([1.0E+25, 'EUR', '10000000000000000000000000.00'], 'large float with an exponent')]
+    #[TestWith([-1.2345E+20, 'EUR', '-123450000000000000000.00'], 'negative large float with an exponent')]
+    #[TestWith([123456789012.345, 'EUR', '123456789012.35'], 'large float with a half')]
+    #[TestWith([5.0E-3, 'EUR', '0.01'], 'small half')]
+    #[TestWith([1.0E-7, 'EUR', '0.00'], 'small float with an exponent')]
+    #[TestWith([-1.0E-7, 'EUR', '0.00'], 'negative small float with an exponent')]
+    #[TestWith([-0.0, 'EUR', '0.00'], 'negative zero')]
     public function testRoundsFloatsToPrecision(float $decimal, string $currency, string $expectedDecimal): void
     {
         self::assertMoney($expectedDecimal, $currency, Money::fromDecimal($decimal, $currency));
+    }
+
+    public function testRoundsFloatsInAllWaysOfCreatingMoney(): void
+    {
+        self::assertMoney('1.01', 'EUR', new Money(1.005, 'EUR'));
+        self::assertMoney('1.01', 'EUR', Money::fromDecimal(1.005, 'EUR'));
+        self::assertMoney('1.01', 'EUR', Money::EUR(1.005));
+        self::assertMoney('2.68', 'EUR', TestExampleMoney::EUR(2.675));
+    }
+
+    #[TestWith([NAN, 'NAN'])]
+    #[TestWith([INF, 'INF'])]
+    #[TestWith([-INF, '-INF'])]
+    public function testThrowsExceptionForFloatThatIsNotFinite(float $decimal, string $given): void
+    {
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage(sprintf('Float must be a finite number, %s given.', $given));
+
+        Money::fromDecimal($decimal, 'EUR');
     }
 
     // integers beyond 2^53 cannot be represented exactly by a float

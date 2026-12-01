@@ -50,7 +50,8 @@ When retrieving the value, the package converts the decimal to `Money` using `Mo
 with a higher precision than the currency (e.g. `DECIMAL(10,4)`) is accepted while the digits beyond the currency
 precision are zeros (`"19.9900"`), a value with non-zero digits beyond it (`"19.9950"`) throws `InvalidNumberException`
 instead of being truncated. This applies when the database driver returns the value as a string, as MySQL and PostgreSQL do;
-floats, e.g. from SQLite, are rounded to the currency precision.
+floats, e.g. from SQLite, are rounded half up to the currency precision as the numbers they represent, like floats
+given to `Money::fromDecimal()` (`1.005` as `"1.01"`).
 
 ## Dynamic currency column
 

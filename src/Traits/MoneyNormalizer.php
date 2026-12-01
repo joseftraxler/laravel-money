@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace JosefTraxler\LaravelMoney\Traits;
 
 use JosefTraxler\LaravelMoney\Contracts\Currency;
+use JosefTraxler\LaravelMoney\Enums\RoundMode;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Support\Assert;
+use JosefTraxler\LaravelMoney\Support\Calculator;
+use JosefTraxler\LaravelMoney\Support\FloatConverter;
 
 /**
  * @phpstan-require-implements \JosefTraxler\LaravelMoney\Contracts\Money
@@ -16,7 +19,7 @@ trait MoneyNormalizer
     /**
      * @return numeric-string
      *
-     * @throws InvalidNumberException when the amount is not a number in decimal notation
+     * @throws InvalidNumberException when the amount is not a number in decimal notation, a float amount is NAN or INF
      *                                or a string amount has non-zero digits beyond the currency precision
      */
     private static function normalizeAmountInMajorUnit(
@@ -75,7 +78,7 @@ trait MoneyNormalizer
     /**
      * @return numeric-string
      *
-     * @throws InvalidNumberException when the amount is not a number in decimal notation
+     * @throws InvalidNumberException when the amount is not a number in decimal notation or a float amount is NAN or INF
      */
     private static function normalizeAmount(int|float|string $amount, int $precision): string
     {
@@ -83,12 +86,10 @@ trait MoneyNormalizer
             // converted exactly, formatting through a float would lose digits of integers beyond 2^53
             $amount = (string) $amount;
         } elseif (is_float($amount)) {
-            // floats are rounded to the currency precision, the result then goes
-            // through the string normalization below (e.g. "-0.00" becomes "0.00")
-            $amount = sprintf(
-                '%.' . $precision . 'f',
-                $amount,
-            );
+            // floats are rounded half up to the currency precision as the numbers they represent, not by their
+            // binary values (1.005 as 1.01, although it is 1.00499…), the result then goes through the string
+            // normalization below (e.g. "-0.00" becomes "0.00")
+            $amount = Calculator::roundToDecimalPlaces(FloatConverter::toDecimal($amount), $precision, RoundMode::HalfUp);
         }
 
         $amount = Assert::thatAmount($amount)->isInDecimalNotation()->value();
