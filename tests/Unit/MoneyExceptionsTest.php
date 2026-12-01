@@ -69,4 +69,23 @@ final class MoneyExceptionsTest extends TestCase
             $this->assertSame(! $hasSubclass, (new \ReflectionClass($class))->isFinal(), $class);
         }
     }
+
+    public function testNamedConstructorsAreNamedByTheCause(): void
+    {
+        $files = glob(__DIR__ . '/../../src/Exceptions/*.php');
+        $this->assertNotEmpty($files);
+        $classes = array_filter(
+            array_map(fn (string $file): string => 'JosefTraxler\\LaravelMoney\\Exceptions\\' . basename($file, '.php'), $files),
+            class_exists(...),
+        );
+
+        foreach ($classes as $class) {
+            foreach ((new \ReflectionClass($class))->getMethods(\ReflectionMethod::IS_STATIC) as $method) {
+                if ($method->getDeclaringClass()->getName() !== $class || ! $method->isPublic()) {
+                    continue;
+                }
+                $this->assertStringStartsWith('because', $method->getName(), $class . '::' . $method->getName());
+            }
+        }
+    }
 }

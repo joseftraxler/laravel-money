@@ -10,27 +10,27 @@ namespace JosefTraxler\LaravelMoney\Exceptions;
  */
 final class InvalidConfigurationException extends \UnexpectedValueException implements MoneyException
 {
-    public static function defaultCurrency(): self
+    public static function becauseDefaultCurrencyIsNotString(): self
     {
         return new self('Invalid default currency, value must be a string.');
     }
 
-    public static function precision(string $currency): self
+    public static function becausePrecisionIsNotInteger(string $currency): self
     {
         return new self(sprintf('Invalid precision for currency %s, value must be an integer.', $currency));
     }
 
-    public static function negativePrecision(string $currency): self
+    public static function becausePrecisionIsNegative(string $currency): self
     {
         return new self(sprintf('Invalid precision for currency %s, value must be greater than or equal to 0.', $currency));
     }
 
-    public static function defaultPrecision(): self
+    public static function becauseDefaultPrecisionIsNotInteger(): self
     {
         return new self('Invalid default precision, value must be an integer.');
     }
 
-    public static function negativeDefaultPrecision(): self
+    public static function becauseDefaultPrecisionIsNegative(): self
     {
         return new self('Invalid default precision, value must be greater than or equal to 0.');
     }

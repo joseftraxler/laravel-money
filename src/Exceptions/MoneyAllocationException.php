@@ -9,12 +9,12 @@ namespace JosefTraxler\LaravelMoney\Exceptions;
  */
 class MoneyAllocationException extends \InvalidArgumentException implements MoneyException
 {
-    public static function negativeRatio(int|string $ratio): self
+    public static function becauseRatioIsNegative(int|string $ratio): self
     {
         return new self(sprintf('Ratios must be zero or positive, %s given.', $ratio));
     }
 
-    public static function invalidNumberOfParts(int $n): self
+    public static function becauseNumberOfPartsIsNegative(int $n): self
     {
         return new self(sprintf('Number of parts must be zero or positive, %d given.', $n));
     }

@@ -9,7 +9,7 @@ use JosefTraxler\LaravelMoney\Builders\MoneyCastBuilder;
 use JosefTraxler\LaravelMoney\Contracts;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Money;
-use JosefTraxler\LaravelMoney\Support\Calculator;
+use JosefTraxler\LaravelMoney\Support\Assert;
 
 final class AsMoney
 {
@@ -30,9 +30,7 @@ final class AsMoney
                 return $money->getDecimal();
             },
             normalizeValue: function (int|string $value): int|string {
-                if (is_string($value) && ! Calculator::isAmountNotation($value)) {
-                    throw InvalidNumberException::notation($value);
-                }
+                Assert::that($value)->isAmountInDecimalNotation();
                 return $value;
             },
         );
@@ -69,11 +67,9 @@ final class AsMoney
      */
     private static function cents(mixed $value): string
     {
-        if (! is_int($value) && ! (is_string($value) && preg_match('/^[+-]?\d+\z/', $value) === 1)) {
-            throw InvalidNumberException::castCents($value);
+        if (! is_int($value) && ! is_string($value)) {
+            throw InvalidNumberException::becauseCastCentsAreNotInteger($value);
         }
-        /** @var numeric-string $value */
-        $value = (string) $value;
-        return bcadd($value, '0', scale: 0);
+        return bcadd(Assert::that($value)->asCentsInIntegerNotation(), '0', scale: 0);
     }
 }

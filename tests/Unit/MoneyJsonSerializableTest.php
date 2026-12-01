@@ -99,6 +99,15 @@ final class MoneyJsonSerializableTest extends TestCase
         Money::fromJson($json);
     }
 
+    public function testAssertsTheNotationOfTheDecimalBeforeTheCurrency(): void
+    {
+        // the amount is asserted in fromJson() already, before Money validates the currency code
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage('Amount must be an integer or a number in decimal notation, ".5" given.');
+
+        Money::fromJson('{"decimal":".5","currency":"XX"}');
+    }
+
     public function testKeepsTheJsonErrorAsThePreviousException(): void
     {
         try {

@@ -112,6 +112,6 @@ trait MoneyFactory
             }
             return static::fromDecimal('0', $name);
         }
-        throw UndefinedMethodException::make(static::class, $name);
+        throw UndefinedMethodException::becauseMethodDoesNotExist(static::class, $name);
     }
 }

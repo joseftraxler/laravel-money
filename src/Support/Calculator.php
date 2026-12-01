@@ -19,6 +19,8 @@ final class Calculator
 
     /**
      * Whether the string is a number in decimal notation accepted by bcmath, i.e. not e.g. "1e2" or " 2".
+     *
+     * @phpstan-assert-if-true numeric-string $number
      */
     public static function isDecimalNotation(string $number): bool
     {
@@ -28,10 +30,22 @@ final class Calculator
     /**
      * Whether the string is an amount accepted by Money, i.e. an integer or a decimal number
      * with digits on both sides of the decimal point (not e.g. ".5", "5.", "1e2" or " 2").
+     *
+     * @phpstan-assert-if-true numeric-string $number
      */
     public static function isAmountNotation(string $number): bool
     {
         return preg_match('/^[+-]?\d+(\.\d+)?\z/', $number) === 1;
+    }
+
+    /**
+     * Whether the string is an integer without a decimal point (not e.g. "150.00", "1e2" or " 2").
+     *
+     * @phpstan-assert-if-true numeric-string $number
+     */
+    public static function isIntegerNotation(string $number): bool
+    {
+        return preg_match('/^[+-]?\d+\z/', $number) === 1;
     }
 
     /**

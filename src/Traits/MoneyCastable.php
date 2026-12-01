@@ -24,13 +24,13 @@ trait MoneyCastable
         $currency = (string) (
             $arguments[0]
             ?? MoneyDataProvider::defaultCurrency()?->getCode()
-            ?? throw InvalidCastException::missingCurrency()
+            ?? throw InvalidCastException::becauseCurrencyIsMissing()
         );
 
         $builder = match ($arguments[1] ?? 'decimal') {
             'cents' => AsMoney::inCents(),
             'decimal' => AsMoney::inDecimal(),
-            default => throw InvalidCastException::storage($arguments[1]),
+            default => throw InvalidCastException::becauseStorageIsUnsupported($arguments[1]),
         };
 
         if (preg_match('@^[A-Z]{3}\z@', $currency)) {

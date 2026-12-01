@@ -70,12 +70,12 @@ final class AmountParser
             || ($matches['sign1'] !== null && $matches['sign2'] !== null)
             || ($matches['currency1'] !== null && $matches['currency2'] !== null)
         ) {
-            throw InvalidNumberException::amount($amount, $locale);
+            throw InvalidNumberException::becauseAmountIsNotInLocaleFormat($amount, $locale);
         }
 
         $groups = array_map(self::asciiDigits(...), preg_split('/\D+/u', (string) $matches['integer']) ?: []);
         if (! self::hasValidGroups($groups, $formatter)) {
-            throw InvalidNumberException::amount($amount, $locale);
+            throw InvalidNumberException::becauseAmountIsNotInLocaleFormat($amount, $locale);
         }
 
         $fraction = self::asciiDigits($matches['fraction'] ?? '');
@@ -86,7 +86,7 @@ final class AmountParser
             && count($groups) === 1
             && self::hasValidGroups([$groups[0], $fraction], $formatter)
         ) {
-            throw InvalidNumberException::amount($amount, $locale);
+            throw InvalidNumberException::becauseAmountIsNotInLocaleFormat($amount, $locale);
         }
 
         $negative = preg_match('/[' . self::MINUS_SIGNS . ']/u', $matches['sign1'] ?? $matches['sign2'] ?? '') === 1;
@@ -96,9 +96,7 @@ final class AmountParser
 
         // zeros beyond the currency precision do not change the amount, other digits would be lost;
         // checked here to report the amount as given
-        if (Calculator::hasDigitsBeyond($number, $currency->getPrecision())) {
-            throw InvalidNumberException::decimalPlaces($amount, $currency->getPrecision());
-        }
+        Assert::that($number)->hasNoNonZeroDigitsBeyond($currency->getPrecision(), givenAs: $amount);
 
         return $number;
     }

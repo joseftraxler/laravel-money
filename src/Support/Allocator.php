@@ -40,12 +40,12 @@ final class Allocator
     public static function allocate(string $cents, int|string ...$ratios): array
     {
         if ($ratios === []) {
-            throw NoRatiosException::make();
+            throw NoRatiosException::becauseNoRatiosAreGiven();
         }
         $ratios = self::integerRatios(array_values($ratios));
         $total = self::sum(...$ratios);
         if ($total === '0') {
-            throw ZeroRatiosSumException::make();
+            throw ZeroRatiosSumException::becauseAllRatiosAreZero();
         }
         if (count($ratios) === 1) {
             return [$cents];
@@ -97,10 +97,10 @@ final class Allocator
     public static function allocateTo(string $cents, int $n): array
     {
         if ($n === 0) {
-            throw ZeroPartsException::make();
+            throw ZeroPartsException::becauseNumberOfPartsIsZero();
         }
         if ($n < 0) {
-            throw MoneyAllocationException::invalidNumberOfParts($n);
+            throw MoneyAllocationException::becauseNumberOfPartsIsNegative($n);
         }
         return self::allocate($cents, ...array_fill(0, $n, 1));
     }
@@ -120,13 +120,9 @@ final class Allocator
         $decimalPlaces = 0;
         $numbers = [];
         foreach ($ratios as $ratio) {
-            $number = (string) $ratio;
-            if (! Calculator::isDecimalNotation($number)) {
-                throw InvalidNumberException::ratio($number);
-            }
-            /** @var numeric-string $number */
+            $number = Assert::that($ratio)->asRatioInDecimalNotation();
             if (str_starts_with($number, '-') && bccomp($number, '0', strlen($number)) !== 0) {
-                throw MoneyAllocationException::negativeRatio($ratio);
+                throw MoneyAllocationException::becauseRatioIsNegative($ratio);
             }
             $decimalPlaces = max($decimalPlaces, strlen(explode('.', $number, limit: 2)[1] ?? ''));
             $numbers[] = $number;
