@@ -35,8 +35,11 @@ final class FloatConverter
         $sign = $number < 0 ? '-' : '';
         $number = abs($number);
         // the fewest significant digits that convert back to the same float, 17 do it always;
-        // the number is digits × 10^exponent, e.g. "1005" × 10^-3 for "1.005e+0"
-        for ($decimalPlaces = 0; ; $decimalPlaces++) {
+        // the number is digits × 10^exponent, e.g. "1005" × 10^-3 for "1.005e+0", trailing zeros are cut off below;
+        // a normal float is within half of the unit of the 15th significant digit of its shortest digits (DBL_DIG),
+        // so the nearest 15 digits are the shortest ones padded with zeros when they have at most 15 digits,
+        // subnormal floats have fewer bits and may need fewer digits, so they are searched from one digit
+        for ($decimalPlaces = $number >= PHP_FLOAT_MIN ? 14 : 0; ; $decimalPlaces++) {
             [$mantissa, $exponent] = explode('e', sprintf('%.' . $decimalPlaces . 'e', $number));
             /** @var numeric-string $digits */
             $digits = str_replace('.', '', $mantissa);
