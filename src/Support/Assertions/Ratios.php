@@ -10,8 +10,8 @@ use JosefTraxler\LaravelMoney\Support\Assert;
 use JosefTraxler\LaravelMoney\Support\Calculator;
 
 /**
- * Assertions on the ratios of an allocation, created by Assert::thatRatios(). Methods is… and has… check the ratios
- * and return the assertion, value() returns the ratios as given with the type narrowed by the checks.
+ * Assertions on the ratios of an allocation as a whole, created by Assert::thatRatios(). Methods are… check
+ * the ratios and return the assertion, value() returns the ratios as given with the type narrowed by the checks.
  * The assertions on a single ratio are in Ratio.
  *
  * @template-covariant T of list<int|string>
@@ -29,11 +29,13 @@ final class Ratios
     }
 
     /**
+     * At least one ratio is given, whatever its value.
+     *
      * @return self<T&non-empty-array>
      *
      * @throws NoRatiosException when there are no ratios
      */
-    public function isNotEmpty(): self
+    public function areGiven(): self
     {
         $ratios = $this->ratios;
         if ($ratios === []) {
@@ -49,7 +51,7 @@ final class Ratios
      *
      * @throws ZeroRatiosSumException when all ratios are zero
      */
-    public function hasNonZeroRatio(): self
+    public function areNotAllZero(): self
     {
         foreach ($this->ratios as $ratio) {
             $ratio = (string) $ratio;

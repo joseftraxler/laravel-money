@@ -39,7 +39,7 @@ final class TestExampleAssertTypes
         assertType('int|numeric-string', Assert::thatDivisor($number)->isInDecimalNotation()->isNonZero()->value());
         assertType('int|numeric-string', Assert::thatRatio($number)->isInDecimalNotation()->isNonNegative()->value());
         assertType('int|string', Assert::thatCents($number)->hasNoNonZeroFraction()->value());
-        assertType('non-empty-list<int|string>', Assert::thatRatios($ratios)->isNotEmpty()->hasNonZeroRatio()->value());
+        assertType('non-empty-list<int|string>', Assert::thatRatios($ratios)->areGiven()->areNotAllZero()->value());
         assertType('int', Assert::thatNumberOfParts($integer)->isNonZero()->isNonNegative()->value());
         assertType('string', Assert::thatCurrencyCode($string)->isIso4217()->value());
         assertType(

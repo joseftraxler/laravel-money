@@ -330,9 +330,9 @@ final class AssertTest extends TestCase
         Assert::thatCents($cents)->hasNoNonZeroFraction();
     }
 
-    public function testPassesForNonEmptyRatios(): void
+    public function testPassesForGivenRatios(): void
     {
-        $this->assertSame([1, '0.5'], Assert::thatRatios([1, '0.5'])->isNotEmpty()->value());
+        $this->assertSame([1, '0.5'], Assert::thatRatios([1, '0.5'])->areGiven()->value());
     }
 
     public function testThrowsExceptionForNoRatios(): void
@@ -340,7 +340,7 @@ final class AssertTest extends TestCase
         $this->expectException(NoRatiosException::class);
         $this->expectExceptionMessage('Cannot allocate money without any ratios.');
 
-        Assert::thatRatios([])->isNotEmpty();
+        Assert::thatRatios([])->areGiven();
     }
 
     /**
@@ -349,9 +349,9 @@ final class AssertTest extends TestCase
     #[TestWith([[0, '0.5']])]
     #[TestWith([['0', '0.00', 1]])]
     #[TestWith([['0', 'abc']], 'ratio not in decimal notation, which is checked by Assertions\Ratio')]
-    public function testPassesForRatiosWithNonZeroRatio(array $ratios): void
+    public function testPassesForRatiosThatAreNotAllZero(array $ratios): void
     {
-        $this->assertSame($ratios, Assert::thatRatios($ratios)->hasNonZeroRatio()->value());
+        $this->assertSame($ratios, Assert::thatRatios($ratios)->areNotAllZero()->value());
     }
 
     /**
@@ -364,7 +364,7 @@ final class AssertTest extends TestCase
         $this->expectException(ZeroRatiosSumException::class);
         $this->expectExceptionMessage('Cannot allocate money when all ratios are zero.');
 
-        Assert::thatRatios($ratios)->hasNonZeroRatio();
+        Assert::thatRatios($ratios)->areNotAllZero();
     }
 
     #[TestWith([1])]

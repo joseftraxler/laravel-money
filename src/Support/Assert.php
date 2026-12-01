@@ -12,8 +12,8 @@ use JosefTraxler\LaravelMoney\Contracts\Money;
  * Assert::that($money)->hasSameCurrencyAs($other) throws MoneyMismatchCurrencyException::becauseCurrenciesDiffer().
  *
  * Each entry point returns the assertions of one domain (money, an amount, a divisor, JSON data, a cast…),
- * so only the methods that fit the value are offered. Methods is… and has… check the value and return
- * the assertion, so the checks can be chained, value() returns the value as given with the type narrowed
+ * so only the methods that fit the value are offered. Methods is… and has… check the value, or are… and have…
+ * the values of a collection as a whole, and return the assertion, so the checks can be chained, value() returns the value as given with the type narrowed
  * by the checks, e.g. Assert::thatDivisor($divisor)->isInDecimalNotation()->isNonZero()->value().
  *
  * @internal
