@@ -67,9 +67,6 @@ final class AsMoney
      */
     private static function cents(mixed $value): string
     {
-        if (! is_int($value) && ! is_string($value)) {
-            throw InvalidNumberException::becauseCastCentsAreNotInteger($value);
-        }
-        return bcadd(Assert::that($value)->asCentsInIntegerNotation(), '0', scale: 0);
+        return bcadd(Assert::castCents($value)->asIntegerNotation(), '0', scale: 0);
     }
 }

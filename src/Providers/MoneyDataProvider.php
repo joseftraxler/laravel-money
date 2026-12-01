@@ -8,6 +8,7 @@ use Illuminate\Contracts\Config\Repository;
 use JosefTraxler\LaravelMoney\Contracts\Currency;
 use JosefTraxler\LaravelMoney\Contracts\MoneyDataProvider as MoneyDataProviderInterface;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidConfigurationException;
+use JosefTraxler\LaravelMoney\Support\Assert;
 
 class MoneyDataProvider implements MoneyDataProviderInterface
 {
@@ -25,11 +26,13 @@ class MoneyDataProvider implements MoneyDataProviderInterface
     public function defaultCurrency(): ?Currency
     {
         $defaultCode = $this->config->get('money.default_currency');
-        if (is_null($defaultCode) || $defaultCode === '') {
+        if (is_null($defaultCode)) {
             return null;
         }
-        if (! is_string($defaultCode)) {
-            throw InvalidConfigurationException::becauseDefaultCurrencyIsNotString();
+        // an empty string passes as a string, so it is checked after the type without changing the result
+        $defaultCode = Assert::config($defaultCode)->asDefaultCurrencyCode();
+        if ($defaultCode === '') {
+            return null;
         }
         return \JosefTraxler\LaravelMoney\Currency::of($defaultCode);
     }
@@ -54,18 +57,10 @@ class MoneyDataProvider implements MoneyDataProviderInterface
      */
     private function resolvePrecision(Currency $currency): int
     {
-        $result = filter_var(
+        return Assert::config(
             $this->config->get('money.currencies.' . $currency->getCode() . '.precision')
                 ?? $this->getDefaultPrecision($currency),
-            FILTER_VALIDATE_INT,
-            FILTER_NULL_ON_FAILURE,
-        ) ?? throw InvalidConfigurationException::becausePrecisionIsNotInteger($currency->getCode());
-
-        if ($result < 0) {
-            throw InvalidConfigurationException::becausePrecisionIsNegative($currency->getCode());
-        }
-
-        return $result;
+        )->asNonNegativePrecisionOf($currency->getCode());
     }
 
     /**
@@ -73,19 +68,11 @@ class MoneyDataProvider implements MoneyDataProviderInterface
      */
     public function getDefaultPrecision(Currency $currency): int
     {
-        $result = filter_var(
+        return Assert::config(
             $this->config->get(
                 'money.default_precision',
             ) ?? $this->detectDefaultPrecision($currency),
-            FILTER_VALIDATE_INT,
-            FILTER_NULL_ON_FAILURE,
-        ) ?? throw InvalidConfigurationException::becauseDefaultPrecisionIsNotInteger();
-
-        if ($result < 0) {
-            throw InvalidConfigurationException::becauseDefaultPrecisionIsNegative();
-        }
-
-        return $result;
+        )->asNonNegativeDefaultPrecision();
     }
 
     private function detectDefaultPrecision(Currency $currency): int

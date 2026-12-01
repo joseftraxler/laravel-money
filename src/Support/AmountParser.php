@@ -64,6 +64,8 @@ final class AmountParser
             self::alternatives(...$decimalSeparators, ...$alternativeDecimalSeparators),
         );
 
+        // the checks of the format below are steps of the parser on the results of the pattern and the digit groups
+        // of the locale, not properties of a value, so they are not assertions
         $trimmed = preg_replace('/^[' . self::SPACES . ']+|[' . self::SPACES . ']+$/u', '', self::withoutBidiMarks($amount)) ?? '';
         if (
             preg_match($pattern, $trimmed, $matches, PREG_UNMATCHED_AS_NULL) !== 1

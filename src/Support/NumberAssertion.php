@@ -6,6 +6,8 @@ namespace JosefTraxler\LaravelMoney\Support;
 
 use JosefTraxler\LaravelMoney\Exceptions\DivisionByZeroException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
+use JosefTraxler\LaravelMoney\Exceptions\MoneyAllocationException;
+use JosefTraxler\LaravelMoney\Exceptions\ZeroRatiosSumException;
 
 /**
  * Assertions on a number given as an integer or a string, created by Assert::that(). Methods is… and has… only check
@@ -94,6 +96,33 @@ final class NumberAssertion
     }
 
     /**
+     * The notation of the ratio is asserted first, so any string can be given.
+     *
+     * @throws InvalidNumberException when the ratio is not in decimal notation
+     * @throws MoneyAllocationException when the ratio is negative
+     */
+    public function isNonNegativeRatio(): void
+    {
+        $ratio = $this->asRatioInDecimalNotation();
+        // compared with all decimal places of the ratio, so e.g. "-0.00" is not negative
+        if (str_starts_with($ratio, '-') && bccomp($ratio, '0', strlen($ratio)) !== 0) {
+            throw MoneyAllocationException::becauseRatioIsNegative($ratio);
+        }
+    }
+
+    /**
+     * The sum of the ratios scaled to integers.
+     *
+     * @throws ZeroRatiosSumException when the sum is zero, i.e. all ratios are zero
+     */
+    public function isNonZeroSumOfRatios(): void
+    {
+        if ($this->number === '0') {
+            throw ZeroRatiosSumException::becauseAllRatiosAreZero();
+        }
+    }
+
+    /**
      * The divisor is not zero within the scale of the calculation, digits beyond it are ignored by the division,
      * so they make no divisor non-zero. The notation of the divisor is asserted first, so any string can be given.
      *
@@ -119,22 +148,6 @@ final class NumberAssertion
         if (Calculator::hasDigitsBeyond($this->number, $precision)) {
             throw InvalidNumberException::becauseAmountHasNonZeroDigitsBeyondPrecision($givenAs ?? $this->number, $precision);
         }
-    }
-
-    /**
-     * Cents stored in an integer column, i.e. an integer without a decimal point (not e.g. "150.00", "1e2" or " 2").
-     *
-     * @return numeric-string
-     *
-     * @throws InvalidNumberException when the cents are not in integer notation
-     */
-    public function asCentsInIntegerNotation(): string
-    {
-        $cents = $this->number;
-        if (! Calculator::isIntegerNotation($cents)) {
-            throw InvalidNumberException::becauseCastCentsAreNotInteger($cents);
-        }
-        return $cents;
     }
 
     /**
