@@ -9,6 +9,8 @@
 [![Total Downloads](https://img.shields.io/packagist/dt/joseftraxler/laravel-money?style=flat-square)](https://packagist.org/packages/joseftraxler/laravel-money)
 [![PHP Version](https://img.shields.io/badge/PHP-8.4%2B-777BB4?style=flat-square&logo=php&logoColor=white)](https://www.php.net/supported-versions.php)
 [![Laravel Version](https://img.shields.io/badge/Laravel-12%20%7C%2013-FF2D20?style=flat-square&logo=laravel&logoColor=white)](https://laravel.com/docs/releases)
+[![PHPStan](https://img.shields.io/badge/PHPStan-level%20max-2A5EA7?style=flat-square)](phpstan.neon)
+[![Coverage](https://img.shields.io/badge/coverage-100%25-brightgreen?style=flat-square)](CONTRIBUTING.md)
 [![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 
 [Installation](#installation) · [Why](#why) · [Usage](#usage) · [Features](#features) · [Documentation](docs/README.md)
@@ -23,6 +25,12 @@ composer require joseftraxler/laravel-money
 
 Requires PHP 8.4+ with the `bcmath` and `intl` extensions and Laravel 12 or 13. The service provider is registered
 automatically through package discovery.
+
+Optionally publish the configuration to set the default currency or the precision of currencies:
+
+```bash
+php artisan vendor:publish --tag=money-config
+```
 
 ## Why
 
@@ -66,10 +74,10 @@ class Invoice extends Model
 <!-- docs-example: skip -->
 ```php
 $invoice = Invoice::find(1);
-$invoice->total; // => 19.99 EUR
+$invoice->total; // => 1229.60 EUR
 
 $invoice->total = $invoice->total->add(Money::EUR('4.90')); // shipping
-$invoice->save(); // stores "24.89"
+$invoice->save(); // stores "1234.50"
 ```
 
 ### Arithmetic and allocation
@@ -100,11 +108,17 @@ $items->maxMoney('price'); // => 10.00 EUR
 
 ### Blade
 
-`Money` is `Htmlable`, so it is printed formatted for the current locale, e.g. `€24.89` for `en`:
+`Money` is `Htmlable`, so it is printed formatted for the current locale:
 
 ```blade
 {{ $invoice->total }}
 ```
+
+| Locale | Output       |
+|--------|--------------|
+| `en`   | `€1,234.50`  |
+| `cs`   | `1 234,50 €` |
+| `de`   | `1.234,50 €` |
 
 ## Features
 
@@ -121,7 +135,18 @@ $items->maxMoney('price'); // => 10.00 EUR
 ## Compared to moneyphp/money
 
 The package is inspired by [`moneyphp/money`](https://github.com/moneyphp/money), but has no dependency on it
-and is designed for Laravel. Addition, subtraction, multiplication, division, remainder, average, comparisons,
+and is designed for Laravel:
+
+|                                    | `moneyphp/money` | Laravel Money |
+|------------------------------------|:----------------:|:-------------:|
+| Exact arithmetic and allocation    |        ✓         |       ✓       |
+| Formatting for the locale          |        ✓         |       ✓       |
+| Eloquent casts                     |        –         |       ✓       |
+| Currency precision from the config |        –         |       ✓       |
+| Collection macros                  |        –         |       ✓       |
+| Printing in Blade                  |        –         |       ✓       |
+
+Addition, subtraction, multiplication, division, remainder, average, comparisons,
 the absolute value and the negative give the same results as `moneyphp/money` with `BcMathCalculator`, which
 [a test](tests/Unit/MoneyphpComparisonTest.php) checks on a generated set of amounts. Rounding by `round()`
 and allocation differ in some cases, see [arithmetic](docs/arithmetic.md).
