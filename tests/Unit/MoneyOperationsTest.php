@@ -119,7 +119,7 @@ final class MoneyOperationsTest extends TestCase
     #[TestWith(['10.00', 2.0, '20.00'], 'integral')]
     #[TestWith(['10.00', -2.5, '-25.00'], 'negative')]
     #[TestWith(['10.00', -0.0, '0.00'], 'negative zero')]
-    #[TestWith(['1.00', 1.005, '1.01'], 'half as the number it represents, not as its binary value 1.00499…')]
+    #[TestWith(['1.00', 1.005, '1.01'], 'half with 15 significant digits, not as its binary value 1.00499…')]
     #[TestWith(['10000000.00', 1e-7, '1.00'], 'small float written with an exponent')]
     #[TestWith(['0.01', 1.2345678901234567e14, '1234567890123.46'], 'large float written with an exponent')]
     public function testMultipliesByAFloat(string $amount, float $multiplier, string $expected): void
@@ -141,14 +141,19 @@ final class MoneyOperationsTest extends TestCase
         $this->assertSame($expected, Money::EUR($amount)->divide($divisor)->getDecimal());
     }
 
-    public function testMultipliesAndDividesByAFloatAsTheShortestDecimalWithoutRounding(): void
+    public function testMultipliesAndDividesByAFloatWithFifteenSignificantDigits(): void
     {
-        // 0.1 + 0.2 is 0.30000000000000004, so the product is just above the half
-        $this->assertSame('0.02', Money::EUR('0.05')->multiply(0.1 + 0.2, RoundMode::HalfDown)->getDecimal());
-        $this->assertSame('0.01', Money::EUR('0.05')->multiply('0.3', RoundMode::HalfDown)->getDecimal());
+        // the shortest decimal of 0.1 + 0.2 is 0.30000000000000004, its digits beyond 15 significant ones are dropped
+        $this->assertSame('3.00', Money::EUR('10.00')->multiply(0.1 + 0.2, RoundMode::Up)->getDecimal());
+        $this->assertSame('0.01', Money::EUR('0.05')->multiply(0.1 + 0.2, RoundMode::HalfDown)->getDecimal());
+        // the shortest decimal of 1.1 * 3 is 3.3000000000000003
+        $this->assertSame('33.00', Money::EUR('10.00')->multiply(1.1 * 3, RoundMode::Up)->getDecimal());
+        $this->assertSame('3.00', Money::EUR('9.90')->divide(1.1 * 3, RoundMode::Down)->getDecimal());
         $this->assertSame('0.01', Money::EUR('10.00')->multiply(1e-7, RoundMode::Up)->getDecimal());
         // the float 1.1 is 1.100000000000000088… in binary, which would give a quotient just below 3
         $this->assertSame('3.00', Money::EUR('3.30')->divide(1.1, RoundMode::Down)->getDecimal());
+        // a float with more significant digits is rounded to 15 of them
+        $this->assertSame('12345678901234.60', Money::EUR('1.00')->multiply(12345678901234.56)->getDecimal());
     }
 
     /**
@@ -490,10 +495,11 @@ final class MoneyOperationsTest extends TestCase
     #[TestWith(['0.01', '0.03', '0.000000000000001', '0.000000000000003'], 'numbers far below the scale of divide()')]
     #[TestWith(['100', '300', 1, 3], 'currency without minor units')]
     #[TestWith(['2.00', '3.00', 2.0, 3.0], 'float numerator and denominator')]
-    #[TestWith(['5.50', '10.00', 0.55, 1], 'float numerator as the number it represents, not as its binary value 0.55000000000000004…')]
+    #[TestWith(['5.50', '10.00', 0.55, 1], 'float numerator with 15 significant digits, not as its binary value 0.55000000000000004…')]
     #[TestWith(['2.00', '3.00', 1, 1.5], 'float denominator')]
     #[TestWith(['0.01', '100000.00', 1e-7, 1], 'float numerator written with an exponent')]
     #[TestWith(['0.00', '10.00', -0.0, 3], 'float negative zero numerator')]
+    #[TestWith(['0.03', '0.10', 0.1 + 0.2, 1], 'float numerator with a binary error beyond 15 significant digits')]
     public function testTellsTheAmountIsTheRatioOfAnotherAmount(string $amount, string $total, int|float|string $numerator, int|float|string $denominator): void
     {
         $this->assertTrue(Money::USD($amount)->isRatioOf(Money::USD($total), $numerator, $denominator));
@@ -508,7 +514,7 @@ final class MoneyOperationsTest extends TestCase
     #[TestWith(['0.01', '10000000000000000.00', 1, '999999999999999999'], 'ratio far below the scale of ratioOf()')]
     #[TestWith(['0.00', '10.00', 1, 3], 'zero part')]
     #[TestWith(['1.00', '10.00', 0, 3], 'zero numerator')]
-    #[TestWith(['0.03', '0.10', 0.1 + 0.2, 1], 'float numerator 0.30000000000000004 compared without rounding')]
+    #[TestWith(['0.03', '0.10', 0.30000000000001, 1], 'float numerator differing in the 14th significant digit')]
     public function testTellsTheAmountIsNotTheRatioOfAnotherAmount(string $amount, string $total, int|float|string $numerator, int|float|string $denominator): void
     {
         $this->assertFalse(Money::USD($amount)->isRatioOf(Money::USD($total), $numerator, $denominator));

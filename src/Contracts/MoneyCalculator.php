@@ -58,8 +58,8 @@ interface MoneyCalculator
     public static function avg(Money $first, Money ...$money): static;
 
     /**
-     * The exact product is rounded to minor units by the mode. A float multiplier is used as the number it represents,
-     * i.e. its shortest decimal that converts back to the same float, without rounding (e.g. "0.30000000000000004" for 0.1 + 0.2).
+     * The exact product is rounded to minor units by the mode. A float multiplier is used with 15 significant digits,
+     * which a double carries reliably, without further rounding (e.g. 1.005, whose binary value is 1.00499…).
      *
      * @param int|float|numeric-string $multiplier
      *
@@ -70,7 +70,7 @@ interface MoneyCalculator
     /**
      * The quotient is calculated with 14 decimal places and rounded to minor units by the mode, with further
      * non-zero digits it is rounded as the exact one (e.g. RoundMode::Up rounds any positive quotient up).
-     * A float divisor is used as the number it represents without rounding, as in multiply().
+     * A float divisor is used with 15 significant digits without further rounding, as in multiply().
      *
      * @param int|float|numeric-string $divisor
      *
@@ -103,7 +103,7 @@ interface MoneyCalculator
      * Whether the amount is exactly numerator / denominator of the total in the same currency, e.g.
      * Money::EUR('2.00')->isRatioOf(Money::EUR('3.00'), 2, 3) or Money::EUR('5.50')->isRatioOf(Money::EUR('10.00'), '0.55', 1).
      * The ratio is compared without division and rounding, so also ratios like 2/3 that ratioOf() rounds are compared exactly.
-     * A float numerator or denominator is used as the number it represents without rounding, as in multiply().
+     * A float numerator or denominator is used with 15 significant digits without further rounding, as in multiply().
      *
      * @param int|float|numeric-string $numerator
      * @param int|float|numeric-string $denominator
@@ -123,7 +123,7 @@ interface MoneyCalculator
      * Splits the amount by the given ratios without losing any minor units. A single ratio
      * gets the whole amount; a zero ratio gives a zero part, but at least one ratio must be
      * positive. Decimal ratios are calculated exactly with all their decimal places, a float ratio is used
-     * as the number it represents without rounding, as in multiply().
+     * with 15 significant digits without further rounding, as in multiply().
      *
      * @param int<0, max>|float|numeric-string ...$ratios non-negative integers, floats or numbers in decimal notation
      * @return non-empty-list<static> parts in the order of the ratios

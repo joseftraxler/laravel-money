@@ -224,8 +224,9 @@ trait MoneyCalculator
     }
 
     /**
-     * A float multiplier, divisor or ratio is converted to the number it represents without rounding, unlike a float
-     * amount, which is rounded to the currency precision; integers and strings are checked by the callers as given.
+     * A float multiplier, divisor or ratio is converted to 15 significant digits without further rounding, unlike
+     * a float amount, which is rounded to the currency precision; integers and strings are checked by the callers
+     * as given.
      *
      * @throws InvalidNumberException when the float is NAN or INF
      */

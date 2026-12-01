@@ -156,11 +156,12 @@ Money::EUR('0.05')->round(RoundMode::Up); // => 1.00 EUR
 Money::EUR('-0.05')->round(RoundMode::Down); // => -1.00 EUR
 ```
 
-Floats are rounded half up to the currency precision as the numbers they represent, i.e. the shortest decimal numbers
-that convert back to the same floats, instead of by their binary values, so halves are rounded consistently. A float
-whose binary value is slightly below a half (e.g. `1.005` is `1.00499…`) is rounded up and a large float keeps
-the digits it was written with (`1.0E+25`). This applies to `fromDecimal()`, the constructor, `Money::EUR()` and
-the other currency methods and to floats read by a decimal cast (e.g. from SQLite):
+Floats are used with 15 significant digits, which a double carries reliably, and rounded half up to the currency
+precision, instead of by their binary values, so halves are rounded consistently. A float whose binary value
+is slightly below a half (e.g. `1.005` is `1.00499…`) is rounded up, a large float keeps the digits it was written
+with (`1.0E+25`) and a float with more significant digits loses them (use a numeric-string for such values).
+This applies to `fromDecimal()`, the constructor, `Money::EUR()` and the other currency methods and to floats read
+by a decimal cast (e.g. from SQLite):
 
 ```php
 // 1.x: 1.00 EUR
@@ -169,6 +170,8 @@ Money::fromDecimal(1.005, 'EUR'); // => 1.01 EUR
 Money::EUR(2.675); // => 2.68 EUR
 // 1.x: 10000000000000000905969664.00 EUR
 Money::EUR(1.0E+25); // => 10000000000000000000000000.00 EUR
+// 1.x: 12345678901234.56 EUR
+Money::EUR(12345678901234.56); // => 12345678901234.60 EUR
 ```
 
 Large amounts are exact: integers beyond 2^53 given to `fromDecimal()` or `fromCents()` keep all their digits

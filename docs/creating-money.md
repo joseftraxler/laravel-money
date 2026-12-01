@@ -18,8 +18,7 @@ new Money('123.45', 'EUR');
 Money::fromDecimal('123.45', 'EUR');
 Money::EUR('123.45');
 Money::fromDecimal('123.45', Currency::of('EUR'));
-// the float 0.1 + 0.2 is 0.30000000000000004
-Money::fromDecimal(0.1 + 0.2, 'EUR'); // => 0.30 EUR
+Money::fromDecimal(0.21, 'EUR'); // => 0.21 EUR
 // the float 1.005 is 1.00499… in binary, but it is rounded as 1.005
 Money::fromDecimal(1.005, 'EUR'); // => 1.01 EUR
 ```
@@ -27,10 +26,9 @@ Money::fromDecimal(1.005, 'EUR'); // => 1.01 EUR
 A string amount with non-zero digits beyond the [currency precision](getting-started.md#currency-precision) (e.g. `"123.456"`)
 throws `InvalidNumberException` instead of losing them, zeros beyond it are accepted. A string that is not
 a number in decimal notation (e.g. `"1e2"` or `" 10"`) throws `InvalidNumberException` too. The exception extends
-`\InvalidArgumentException`. Floats are rounded half up to the precision as the numbers they represent, i.e. the shortest
-decimal numbers that convert back to the same floats (`1.005`, `0.30000000000000004`), not by their binary values,
-which removes their binary representation errors and rounds halves consistently. `NAN` and `INF` throw
-`InvalidNumberException`.
+`\InvalidArgumentException`. Floats are used with [15 significant digits](#numeric-strings-are-recommended)
+and rounded half up to the precision, not by their binary values, which removes their binary representation errors
+and rounds halves consistently. `NAN` and `INF` throw `InvalidNumberException`.
 
 ## From cents
 
@@ -102,11 +100,20 @@ Money::fromDecimal(10.50, 'EUR');
 Money::fromDecimal('10.50', 'EUR'); // recommended
 ```
 
-For exact monetary input, prefer numeric strings:
+A float, as an amount or as a multiplier, divisor or ratio in [arithmetic](arithmetic.md#arithmetic), is used with
+15 significant digits, which a double carries reliably. The digits beyond them are the error of its binary
+representation, so e.g. the float `1.005`, which is `1.00499…` in binary, is used as `1.005`. A float with more
+significant digits loses them, so for such values, and for exact monetary input in general, use numeric strings:
 
 ```php
-Money::fromDecimal('10.50', 'EUR');
+Money::fromDecimal(12345678901234.56, 'EUR'); // => 12345678901234.60 EUR
+Money::fromDecimal('12345678901234.56', 'EUR'); // => 12345678901234.56 EUR
 ```
+
+> ⚠️ Do not calculate with floats before passing the result. `0.1 + 0.2` is used as `0.3`, because its error
+`0.30000000000000004` is beyond 15 significant digits, but the errors of longer calculations can reach them and move
+the result by a whole minor unit, especially with the modes rounding in one direction (`Up`, `Down`, `AwayFromZero`,
+`TowardsZero`). Calculate with `Money` or `bcmath` instead and pass the result as a numeric-string.
 
 ## Using custom currency class/enum
 

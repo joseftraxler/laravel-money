@@ -190,7 +190,7 @@ final class MoneyInitiatorsTest extends TestCase
     #[TestWith([-1.239, 'EUR', '-1.24'])]
     #[TestWith([1.5, 'JPY', '2'], 'zero precision')]
     #[TestWith([1.2346, 'BHD', '1.235'], 'three decimal places')]
-    // halves are rounded up as the numbers the floats represent, not by their binary values (1.005 is 1.00499…)
+    // halves are rounded up with 15 significant digits, not by the binary values of the floats (1.005 is 1.00499…)
     #[TestWith([1.005, 'EUR', '1.01'], 'half below in binary')]
     #[TestWith([2.675, 'EUR', '2.68'], 'another half below in binary')]
     #[TestWith([0.285, 'EUR', '0.29'], 'small half below in binary')]
@@ -202,6 +202,10 @@ final class MoneyInitiatorsTest extends TestCase
     #[TestWith([1.0005, 'BHD', '1.001'], 'half with three decimal places')]
     #[TestWith([1.15, 'EUR', '1.15'], 'exact in decimal')]
     #[TestWith([-1.15, 'EUR', '-1.15'], 'negative exact in decimal')]
+    // floats are used with 15 significant digits, the digits beyond them are the binary error
+    #[TestWith([1.0049999999999999, 'EUR', '1.01'], 'half written with 17 significant digits')]
+    #[TestWith([1.0049999999999997, 'EUR', '1.01'], 'half below by one binary digit')]
+    #[TestWith([12345678901234.56, 'EUR', '12345678901234.60'], 'float rounded to 15 significant digits first')]
     #[TestWith([1.0E+25, 'EUR', '10000000000000000000000000.00'], 'large float with an exponent')]
     #[TestWith([-1.2345E+20, 'EUR', '-123450000000000000000.00'], 'negative large float with an exponent')]
     #[TestWith([123456789012.345, 'EUR', '123456789012.35'], 'large float with a half')]
