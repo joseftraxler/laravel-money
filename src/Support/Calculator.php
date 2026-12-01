@@ -118,6 +118,24 @@ final class Calculator
     }
 
     /**
+     * Ratio of the amounts rounded half away from zero to the scale, without trailing zeros
+     * and without the decimal point when nothing remains after it (e.g. "0.55", "1", "0.66666666666667").
+     *
+     * @param numeric-string $cents
+     * @param numeric-string $denominator must not be zero
+     * @return numeric-string
+     */
+    public static function ratio(string $cents, string $denominator): string
+    {
+        // the ratio is cut off to one more decimal place, whose digit alone decides the rounding, so it is exact;
+        // bcmath gives no negative zero, so a negative ratio rounded to zero becomes "0"
+        $ratio = bcround(bcdiv($cents, $denominator, self::SCALE + 1), self::SCALE, \RoundingMode::HalfAwayFromZero);
+        /** @var numeric-string $trimmed */
+        $trimmed = rtrim(rtrim($ratio, '0'), '.');
+        return $trimmed;
+    }
+
+    /**
      * Remainder with the sign of the dividend.
      *
      * @param numeric-string $cents

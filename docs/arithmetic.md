@@ -13,7 +13,7 @@ $ten->subtract($fiveFifty); // => 4.50 EUR
 $ten->multiply(2); // => 20.00 EUR
 $ten->divide(2); // => 5.00 EUR
 $ten->mod(Money::EUR('3.00')); // => 1.00 EUR
-$fiveFifty->ratioOf($ten); // => "0.55000000000000"
+$fiveFifty->ratioOf($ten); // => "0.55"
 Money::EUR('-10.00')->absolute(); // => 10.00 EUR
 $ten->negative(); // => -10.00 EUR
 ```
@@ -64,8 +64,9 @@ The results are the same as those of `moneyphp/money` with `BcMathCalculator` (w
 towards zero and away from zero), except that `round()` rounds amounts smaller than the rounding unit up
 and down to the unit instead of to zero.
 `mod()` returns the remainder with the sign of the dividend and `ratioOf()` returns a numeric-string
-truncated to 14 decimal places. Both accept only an amount in the same currency, otherwise they throw
-`MoneyMismatchCurrencyException`.
+rounded half away from zero to 14 decimal places, without trailing zeros and without the decimal point
+when nothing remains after it (e.g. `"0.55"`, `"1"` or `"0.66666666666667"` for 2/3).
+Both accept only an amount in the same currency, otherwise they throw `MoneyMismatchCurrencyException`.
 
 `round()` rounds the amount half up to the major unit, another mode and unit can be given:
 

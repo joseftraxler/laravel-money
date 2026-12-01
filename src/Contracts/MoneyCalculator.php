@@ -87,7 +87,8 @@ interface MoneyCalculator
     public function mod(Money $divisor): static;
 
     /**
-     * Ratio of the amount to another amount in the same currency, truncated to 14 decimal places.
+     * Ratio of the amount to another amount in the same currency, rounded half away from zero to 14 decimal places
+     * and without trailing zeros (e.g. "0.55", "1", "0.66666666666667").
      *
      * @return numeric-string
      *

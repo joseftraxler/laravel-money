@@ -101,7 +101,7 @@ trait MoneyCalculator
     {
         Assert::that($this)->hasSameCurrencyAs($money);
         Assert::that($money)->isNonZeroRatioDenominator();
-        return bcdiv($this->getCents(), $money->getCents(), Calculator::SCALE);
+        return Calculator::ratio($this->getCents(), $money->getCents());
     }
 
     public function absolute(): static
