@@ -12,7 +12,7 @@ interface MoneyFactory
     /**
      * Creates money from an amount in major units. Zeros beyond the currency precision in a string amount
      * (e.g. "0.9900" from a DECIMAL(10,4) column) are accepted, non-zero digits throw instead of being truncated.
-     * Floats are rounded half up to the currency precision as the numbers they represent (1.005 as 1.01).
+     * Floats are used with 15 significant digits and rounded half up to the currency precision (1.005 as 1.01).
      *
      * @param int|float|numeric-string $decimal
      * @param non-empty-string|Currencyable $currency

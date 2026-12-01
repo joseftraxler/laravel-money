@@ -86,7 +86,7 @@ trait MoneyNormalizer
             // converted exactly, formatting through a float would lose digits of integers beyond 2^53
             $amount = (string) $amount;
         } elseif (is_float($amount)) {
-            // floats are rounded half up to the currency precision as the numbers they represent, not by their
+            // floats are used with 15 significant digits and rounded half up to the currency precision, not by their
             // binary values (1.005 as 1.01, although it is 1.00499…), the result then goes through the string
             // normalization below (e.g. "-0.00" becomes "0.00")
             $amount = Calculator::roundToDecimalPlaces(FloatConverter::toDecimal($amount), $precision, RoundMode::HalfUp);

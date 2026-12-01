@@ -54,10 +54,12 @@ final class MoneyAllocateTest extends TestCase
         $this->assertSame(['0.00', '10.00'], self::decimals(Money::USD('10')->allocate(-0.0, 1.0)));
     }
 
-    public function testAllocatesByFloatRatiosAsByTheShortestDecimalsWithoutRounding(): void
+    public function testAllocatesByFloatRatiosWithFifteenSignificantDigits(): void
     {
-        // 0.1 + 0.2 is 0.30000000000000004, so it gets the leftover cent before 0.3
-        $this->assertSame(['0.01', '0.00'], self::decimals(Money::USD('0.01')->allocate(0.1 + 0.2, 0.3)));
+        // the shortest decimal of 0.1 + 0.2 is 0.30000000000000004, but it is the same ratio as 0.3,
+        // so it does not get the leftover cent before 0.3
+        $this->assertSame(['0.01', '0.00'], self::decimals(Money::USD('0.01')->allocate(0.3, 0.1 + 0.2)));
+        $this->assertSame(['0.00', '0.01'], self::decimals(Money::USD('0.01')->allocate(0.3, 0.30000000000001)));
         $this->assertSame(
             self::decimals(Money::USD('999.99')->allocate(1, 2, 7)),
             self::decimals(Money::USD('999.99')->allocate(0.1, 0.2, 0.7)),

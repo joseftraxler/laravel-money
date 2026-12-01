@@ -50,8 +50,8 @@ When retrieving the value, the package converts the decimal to `Money` using `Mo
 with a higher precision than the currency (e.g. `DECIMAL(10,4)`) is accepted while the digits beyond the currency
 precision are zeros (`"19.9900"`), a value with non-zero digits beyond it (`"19.9950"`) throws `InvalidNumberException`
 instead of being truncated. This applies when the database driver returns the value as a string, as MySQL and PostgreSQL do;
-floats, e.g. from SQLite, are rounded half up to the currency precision as the numbers they represent, like floats
-given to `Money::fromDecimal()` (`1.005` as `"1.01"`).
+floats, e.g. from SQLite, are used with [15 significant digits](creating-money.md#numeric-strings-are-recommended)
+and rounded half up to the currency precision, like floats given to `Money::fromDecimal()` (`1.005` as `"1.01"`).
 
 ## Dynamic currency column
 
@@ -127,13 +127,14 @@ Besides `Money`, a money attribute accepts an integer or a numeric-string. A flo
 because it would be rounded silently, as well as a value in another notation (e.g. `"1e2"` or `" 12"`) or cents
 with a decimal point (`"150.00"`). Cents are stored as an integer (`"+0150"` as `"150"`).
 
-A float, e.g. from a calculation, can be assigned as `Money` created by `Money::fromDecimal()`, which rounds it
-to the currency precision explicitly:
+A float, e.g. from a `float` column or a form, can be assigned as `Money` created by `Money::fromDecimal()`, which
+rounds it to the currency precision explicitly (do not calculate with floats before, see
+[Numeric strings are recommended](creating-money.md#numeric-strings-are-recommended)):
 
 ```php
 use JosefTraxler\LaravelMoney\Money;
 
-Money::fromDecimal(19.99 * 1.21, 'EUR'); // => 24.19 EUR
+Money::fromDecimal(19.99, 'EUR'); // => 19.99 EUR
 ```
 
 With a fixed currency, a decimal value is normalized by `Money::fromDecimal()`, so `"12.3"` is stored as `"12.30"`

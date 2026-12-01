@@ -60,13 +60,11 @@ Money::EUR('0.25')->divide(2, RoundMode::fromNative(\RoundingMode::HalfEven)); /
 
 The multiplier and the divisor must be an integer, a float or a numeric-string in decimal notation (e.g. `"2.5"`),
 other strings such as `"1e2"` throw `InvalidNumberException`, which extends `\InvalidArgumentException`.
-A float, e.g. a rate or a quantity from a `float` cast or a form, is used as the number it represents, i.e. the shortest
-decimal number that converts back to the same float (`1.005`, `0.30000000000000004`), not as its binary value.
-Unlike a float amount, it is not rounded, the exact result is rounded only once to minor units. Small and large
-floats are used with all their digits (`0.0000001` for `1.0E-7`), which a cast to a string would write
-with an exponent or round. `NAN` and `INF` throw `InvalidNumberException`. With the modes rounding in one
-direction (`Up`, `Down`, `AwayFromZero`, `TowardsZero`), pass a calculated value as a numeric-string or round
-the float first, its representation error would otherwise move the result by a whole minor unit:
+A float, e.g. a rate or a quantity from a `float` cast or a form, is used with
+[15 significant digits](creating-money.md#numeric-strings-are-recommended), not as its binary value (see there also
+why not to calculate with floats before passing them). Unlike a float amount, it is not rounded to the precision,
+the exact result is rounded only once to minor units. Small and large floats are written out without an exponent
+(`0.0000001` for `1.0E-7`). `NAN` and `INF` throw `InvalidNumberException`:
 
 ```php
 use JosefTraxler\LaravelMoney\Enums\RoundMode;
@@ -74,14 +72,10 @@ use JosefTraxler\LaravelMoney\Enums\RoundMode;
 Money::EUR('10.00')->multiply(1.5); // => 15.00 EUR
 // the float 1.005 is 1.00499… in binary, but it is used as 1.005
 Money::EUR('1.00')->multiply(1.005); // => 1.01 EUR
-// the float 0.1 + 0.2 is 0.30000000000000004, so the product 0.015000000000000002 is just above the half
-Money::EUR('0.05')->multiply(0.1 + 0.2, RoundMode::HalfDown); // => 0.02 EUR
-Money::EUR('0.05')->multiply('0.3', RoundMode::HalfDown); // => 0.01 EUR
-// rounding in one direction moves such a result by a whole cent
-Money::EUR('10.00')->multiply(0.1 + 0.2, RoundMode::Up); // => 3.01 EUR
-Money::EUR('10.00')->multiply('0.3', RoundMode::Up); // => 3.00 EUR
+// the float 0.07 is 0.0700000000000000066… in binary, but rounding up does not add a cent
+Money::EUR('10.00')->multiply(0.07, RoundMode::Up); // => 0.70 EUR
 Money::EUR('0.01')->divide(1e-7); // => 100000.00 EUR
-Money::EUR('0.01')->multiply(1.2345678901234567e14); // => 1234567890123.46 EUR
+Money::EUR('0.01')->multiply(1.25e14); // => 1250000000000.00 EUR
 ```
 
 The results are the same as those of `moneyphp/money` with `BcMathCalculator` (which has no rounding
@@ -103,14 +97,12 @@ Money::EUR('5.50')->isRatioOf(Money::EUR('10.00'), '0.55', 1); // => true
 Money::EUR('0.67')->isRatioOf(Money::EUR('1.00'), 2, 3); // => false
 Money::EUR('-2.00')->isRatioOf(Money::EUR('3.00'), 2, -3); // => true
 Money::EUR('5.50')->isRatioOf(Money::EUR('10.00'), 0.55, 1); // => true
-Money::EUR('0.03')->isRatioOf(Money::EUR('0.10'), 0.1 + 0.2, 1); // => false
 ```
 
 The numerator and the denominator, like the multiplier, must be an integer, a float or a numeric-string in decimal
-notation, otherwise `isRatioOf()` throws `InvalidNumberException`. A float is compared as the number it represents
-without rounding, as in `multiply()`, so e.g. `0.55` is the ratio of `5.50` to `10.00`, while `0.1 + 0.2`
-(`0.30000000000000004`) is not the ratio of `0.03` to `0.10`. Like `ratioOf()`, it accepts only an amount
-in the same currency.
+notation, otherwise `isRatioOf()` throws `InvalidNumberException`. A float is used with 15 significant digits
+without further rounding, as in `multiply()`, so e.g. `0.55` is the ratio of `5.50` to `10.00`, although its binary
+value is `0.55000000000000004…`. Like `ratioOf()`, it accepts only an amount in the same currency.
 
 `round()` rounds the amount half up to the major unit, another mode and unit can be given:
 
@@ -187,9 +179,9 @@ gives each part back exactly what it got. This differs from `moneyphp/money`, wh
 as `-0.01, -0.02, -0.02`.
 A zero ratio gives a zero part, but at least one ratio must be positive. Decimal ratios are calculated exactly
 with all their decimal places and must be in decimal notation, otherwise they throw `InvalidNumberException`
-(as in [`multiply()` and `divide()`](#arithmetic)). A float ratio is used as the number it represents without
-rounding, as in `multiply()`, `NAN` and `INF` throw `InvalidNumberException`. To keep the keys of an array of ratios,
-combine the keys with the result: `array_combine(array_keys($ratios), $money->allocate(...$ratios))`.
+(as in [`multiply()` and `divide()`](#arithmetic)). A float ratio is used with 15 significant digits without
+further rounding, as in `multiply()`, `NAN` and `INF` throw `InvalidNumberException`. To keep the keys of an array
+of ratios, combine the keys with the result: `array_combine(array_keys($ratios), $money->allocate(...$ratios))`.
 A negative ratio or `allocateTo()` with a negative `n` throw `MoneyAllocationException`, which extends
 `\InvalidArgumentException`. Calling `allocate()` without any ratio (e.g. with ratios from an empty data set)
 throws its subclass `NoRatiosException`, calling it with all ratios zero throws `ZeroRatiosSumException`

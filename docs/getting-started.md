@@ -73,10 +73,11 @@ Precision values are validated and cached per currency for performance.
 
 > ⚠️ When a decimal string value contains non-zero digits beyond the currency precision (e.g. `"0.999"` for EUR),
 it throws `InvalidNumberException` instead of being truncated, zeros beyond the precision (`"0.9900"`) are accepted.
-Round such amounts explicitly before creating money. Float values are instead rounded half up to the configured
-precision as the numbers they represent, which compensates for binary floating-point representation (e.g. the float
-`1.15` is stored as `1.1499999…`, so truncation would yield `"1.14"`, and the float `1.005` is stored as `1.00499…`,
-but it is rounded as `1.005` to `"1.01"`).
+Round such amounts explicitly before creating money. Float values are instead used with
+[15 significant digits](creating-money.md#numeric-strings-are-recommended) and rounded half up to the configured
+precision, which compensates for binary floating-point representation (e.g. the float `1.15` is stored
+as `1.1499999…`, so truncation would yield `"1.14"`, and the float `1.005` is stored as `1.00499…`, but it is rounded
+as `1.005` to `"1.01"`).
 
 ---
 
