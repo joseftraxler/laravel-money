@@ -64,7 +64,9 @@ A float, e.g. a rate or a quantity from a `float` cast or a form, is used as the
 decimal number that converts back to the same float (`1.005`, `0.30000000000000004`), not as its binary value.
 Unlike a float amount, it is not rounded, the exact result is rounded only once to minor units. Small and large
 floats are used with all their digits (`0.0000001` for `1.0E-7`), which a cast to a string would write
-with an exponent or round. `NAN` and `INF` throw `InvalidNumberException`:
+with an exponent or round. `NAN` and `INF` throw `InvalidNumberException`. With the modes rounding in one
+direction (`Up`, `Down`, `AwayFromZero`, `TowardsZero`), pass a calculated value as a numeric-string or round
+the float first, its representation error would otherwise move the result by a whole minor unit:
 
 ```php
 use JosefTraxler\LaravelMoney\Enums\RoundMode;
@@ -75,6 +77,9 @@ Money::EUR('1.00')->multiply(1.005); // => 1.01 EUR
 // the float 0.1 + 0.2 is 0.30000000000000004, so the product 0.015000000000000002 is just above the half
 Money::EUR('0.05')->multiply(0.1 + 0.2, RoundMode::HalfDown); // => 0.02 EUR
 Money::EUR('0.05')->multiply('0.3', RoundMode::HalfDown); // => 0.01 EUR
+// rounding in one direction moves such a result by a whole cent
+Money::EUR('10.00')->multiply(0.1 + 0.2, RoundMode::Up); // => 3.01 EUR
+Money::EUR('10.00')->multiply('0.3', RoundMode::Up); // => 3.00 EUR
 Money::EUR('0.01')->divide(1e-7); // => 100000.00 EUR
 Money::EUR('0.01')->multiply(1.2345678901234567e14); // => 1234567890123.46 EUR
 ```
