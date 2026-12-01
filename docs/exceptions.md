@@ -22,6 +22,11 @@ try {
 }
 ```
 
+The exception classes and the interfaces `MoneyException` and `ZeroDivisorException` are public API, so you can
+rely on them in `catch`. Their named constructors (e.g. `InvalidNumberException::becauseFloatIsAssignedToCast()`)
+are `@internal` – they are meant only for the package itself and may be renamed or change their parameters
+in any release.
+
 ---
 
 [Documentation](README.md) · Next: [Design notes](design-notes.md)

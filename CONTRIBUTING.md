@@ -70,7 +70,8 @@ as a named argument, e.g. `in_array($x, $list, strict: true)` or `bcadd($a, '0',
 Exceptions are concrete classes extending the PHP exception that fits them
 (e.g. `\InvalidArgumentException`) and implementing `MoneyException`. A class is `final` unless it has subclasses
 (`final` is not used for classes that may be worth mocking). Exceptions are created by named constructors
-describing the cause with the `because` prefix, e.g. `InvalidCurrencyException::becauseCodeIsNotIso4217($code)`.
+describing the cause with the `because` prefix, e.g. `InvalidCurrencyException::becauseCodeIsNotIso4217($code)`,
+and marked `@internal`, as they are not public API.
 
 ### Assertions
 

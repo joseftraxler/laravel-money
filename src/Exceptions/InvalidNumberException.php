@@ -14,26 +14,31 @@ namespace JosefTraxler\LaravelMoney\Exceptions;
  */
 final class InvalidNumberException extends \InvalidArgumentException implements MoneyException
 {
+    /** @internal */
     public static function becauseMultiplierIsNotInDecimalNotation(string $multiplier): self
     {
         return new self(self::message('Multiplier', $multiplier));
     }
 
+    /** @internal */
     public static function becauseDivisorIsNotInDecimalNotation(string $divisor): self
     {
         return new self(self::message('Divisor', $divisor));
     }
 
+    /** @internal */
     public static function becauseRatioIsNotInDecimalNotation(string $ratio): self
     {
         return new self(self::message('Ratio', $ratio));
     }
 
+    /** @internal */
     public static function becauseAmountIsNotInDecimalNotation(string $amount): self
     {
         return new self(self::message('Amount', $amount));
     }
 
+    /** @internal */
     public static function becauseCastValueIsNeitherMoneyNorNumber(mixed $value): self
     {
         return new self(sprintf(
@@ -42,6 +47,7 @@ final class InvalidNumberException extends \InvalidArgumentException implements 
         ));
     }
 
+    /** @internal */
     public static function becauseFloatIsAssignedToCast(): self
     {
         return new self('Float amount cannot be assigned to a money cast, use a numeric-string or Money, e.g. Money::fromDecimal() rounds a float to the currency precision.');
@@ -49,6 +55,8 @@ final class InvalidNumberException extends \InvalidArgumentException implements 
 
     /**
      * Cents of a money cast, unlike Money::fromCents(), must not have a decimal point (e.g. "150.00").
+     *
+     * @internal
      */
     public static function becauseCastCentsAreNotInteger(mixed $cents): self
     {
@@ -62,16 +70,19 @@ final class InvalidNumberException extends \InvalidArgumentException implements 
         ));
     }
 
+    /** @internal */
     public static function becauseAmountIsNotInLocaleFormat(string $amount, string $locale): self
     {
         return new self(sprintf('Amount must be a number in the format of the locale "%s", "%s" given.', $locale, $amount));
     }
 
+    /** @internal */
     public static function becauseAmountHasNonZeroDigitsBeyondPrecision(string $amount, int $precision): self
     {
         return new self(sprintf('Amount must not have non-zero digits beyond the currency precision of %d decimal places, "%s" given.', $precision, $amount));
     }
 
+    /** @internal */
     public static function becauseCentsHaveNonZeroFraction(string $cents): self
     {
         return new self(sprintf('Cents must not have a non-zero fractional part, "%s" given.', $cents));

@@ -70,7 +70,7 @@ final class MoneyExceptionsTest extends TestCase
         }
     }
 
-    public function testNamedConstructorsAreNamedByTheCause(): void
+    public function testNamedConstructorsAreNamedByTheCauseAndInternal(): void
     {
         $files = glob(__DIR__ . '/../../src/Exceptions/*.php');
         $this->assertNotEmpty($files);
@@ -85,6 +85,7 @@ final class MoneyExceptionsTest extends TestCase
                     continue;
                 }
                 $this->assertStringStartsWith('because', $method->getName(), $class . '::' . $method->getName());
+                $this->assertMatchesRegularExpression('~^\s*(?:/\*\*|\*)\s*@internal\b~m', (string) $method->getDocComment(), $class . '::' . $method->getName());
             }
         }
     }
