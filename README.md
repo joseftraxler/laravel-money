@@ -517,6 +517,11 @@ For example, in `en_US`, this may render as `€12.35`:
 ```
 
 Formatting uses PHP `NumberFormatter`, so the `intl` extension is required.
+The amount is not converted through a float, so all its digits are kept:
+
+```php
+Money::EUR('12345678901234567.89')->toHumanReadable(locale: 'en_US'); // => "€12,345,678,901,234,567.89"
+```
 
 You can specify a custom locale:
 

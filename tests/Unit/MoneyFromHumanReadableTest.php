@@ -127,7 +127,7 @@ final class MoneyFromHumanReadableTest extends TestCase
     #[TestWith(['he_IL', 'ILS'], 'directional mark before the currency symbol')]
     public function testParsesTheFormattedAmount(string $locale, string $currency = 'EUR'): void
     {
-        foreach (['-1234567.89', '0.05', '1000000'] as $decimal) {
+        foreach (['-1234567.89', '0.05', '1000000', '-12345678901234567.89'] as $decimal) {
             $money = Money::fromDecimal($decimal, $currency);
 
             $this->assertSame($money->getDecimal(), Money::fromHumanReadable($money->toHumanReadable($locale), $currency, $locale)->getDecimal());

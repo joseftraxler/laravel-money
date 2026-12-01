@@ -14,11 +14,14 @@ class MoneyFormatter implements \JosefTraxler\LaravelMoney\Contracts\MoneyFormat
 {
     public function humanReadableAmount(Money $money, ?string $locale = null): string
     {
-        return self::decimalFormatter(
+        $formatter = self::decimalFormatter(
             $locale,
             $money->getCurrency(),
-        )->format(
-            (float) $money->getDecimal(),
+        );
+
+        return self::formatExactly(
+            $money->getDecimal(),
+            static fn (float $number): string|false => $formatter->format($number),
         ) ?: $money->getDecimal();
     }
 
@@ -41,13 +44,54 @@ class MoneyFormatter implements \JosefTraxler\LaravelMoney\Contracts\MoneyFormat
 
     public function humanReadable(Money $money, ?string $locale = null): string
     {
-        return (string) self::currencyFormatter(
+        $formatter = self::currencyFormatter(
             $locale,
             $money->getCurrency(),
-        )->formatCurrency(
-            (float) $money->getDecimal(),
-            $money->getCurrency()->getCode(),
+        );
+
+        return self::formatExactly(
+            $money->getDecimal(),
+            static fn (float $number): string|false => $formatter->formatCurrency($number, $money->getCurrency()->getCode()),
         ) ?: $money->getCurrency()->getCode() . "\u{00A0}" . $money->getDecimal();
+    }
+
+    /**
+     * Formats the decimal without converting it to a float, which keeps only about 15 significant digits
+     * (e.g. 12345678901234567.89 would be formatted as 12,345,678,901,234,568.00). The formatter formats a power
+     * of ten with the same sign and count of integer digits instead, which a float holds exactly, and its digits
+     * are replaced by the digits of the decimal in the script of the locale. The symbols, the grouping, the sign
+     * and the currency in the result depend only on the sign and the count of digits, not on their values.
+     *
+     * @param numeric-string $decimal
+     * @param \Closure(float): (string|false) $format
+     */
+    private static function formatExactly(string $decimal, \Closure $format): string|false
+    {
+        // another implementation of the money may return a decimal in another form, e.g. "+12.34" or "0012.34",
+        // whose digits would not correspond to the digits of the formatted power of ten
+        if (preg_match('/\A-?(?:0|[1-9]\d*)(?:\.\d+)?\z/', $decimal) !== 1) {
+            return $format((float) $decimal);
+        }
+        $sign = str_starts_with($decimal, '-') ? '-' : '';
+        [$integer, $fraction] = explode('.', ltrim($decimal, '-') . '.');
+        $digits = $integer . $fraction;
+
+        $formatted = $format((float) ($sign . '1e' . (strlen($integer) - 1)));
+        // e.g. a decimal with another count of decimal places than the precision of the currency
+        if ($formatted === false || preg_match_all('/\p{Nd}/u', $formatted) !== strlen($digits)) {
+            return $format((float) $decimal);
+        }
+
+        $position = 0;
+        return preg_replace_callback(
+            '/\p{Nd}/u',
+            static function (array $digit) use ($digits, &$position): string {
+                // digits of a script are consecutive code points starting with its zero
+                $zero = (int) \IntlChar::ord($digit[0]) - \IntlChar::charDigitValue($digit[0]);
+                return (string) \IntlChar::chr($zero + (int) $digits[$position++]);
+            },
+            $formatted,
+        ) ?? $format((float) $decimal);
     }
 
     protected static function currencyFormatter(?string $locale, Currency $currency): \NumberFormatter

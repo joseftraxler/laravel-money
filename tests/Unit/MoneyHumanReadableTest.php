@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use JosefTraxler\LaravelMoney\Contracts;
 use JosefTraxler\LaravelMoney\Currency;
 use JosefTraxler\LaravelMoney\Facades\MoneyFormatter;
 use JosefTraxler\LaravelMoney\Money;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Examples\TestExampleCurrencyEnum;
 use Tests\TestCase;
 
@@ -59,6 +61,41 @@ final class MoneyHumanReadableTest extends TestCase
 
         $this->assertSame('-₩1,234,567', Money::KRW(-1234567)->toHumanReadable('ko_KR'));
         $this->assertSame('-1,234,567', Money::KRW(-1234567)->toHumanReadableAmount('ko_KR'));
+    }
+
+    #[TestWith(['12345678901234567.89', 'EUR', 'en', '€12,345,678,901,234,567.89', '12,345,678,901,234,567.89'])]
+    #[TestWith(['-12345678901234567.89', 'EUR', 'en', '-€12,345,678,901,234,567.89', '-12,345,678,901,234,567.89'], 'negative')]
+    #[TestWith(['-12345678901234567.89', 'CZK', 'cs_CZ', "-12\u{00A0}345\u{00A0}678\u{00A0}901\u{00A0}234\u{00A0}567,89\u{00A0}Kč", "-12\u{00A0}345\u{00A0}678\u{00A0}901\u{00A0}234\u{00A0}567,89"], 'currency after the amount')]
+    #[TestWith(['9007199254740993.01', 'CHF', 'de_CH', "CHF\u{00A0}9’007’199’254’740’993.01", '9’007’199’254’740’993.01'], 'integer beyond 2^53')]
+    #[TestWith(['123456789012345678901234567890.12', 'INR', 'en_IN', '₹1,23,45,67,89,01,23,45,67,89,01,23,45,67,890.12', '1,23,45,67,89,01,23,45,67,89,01,23,45,67,890.12'], 'Indian grouping')]
+    #[TestWith(['-1234567890123456.78', 'EGP', 'ar_EG', "\u{061C}-\u{200F}١٬٢٣٤٬٥٦٧٬٨٩٠٬١٢٣٬٤٥٦٫٧٨\u{00A0}ج.م.\u{200F}", "\u{061C}-١٬٢٣٤٬٥٦٧٬٨٩٠٬١٢٣٬٤٥٦٫٧٨"], 'Arabic-Indic digits and directional marks')]
+    #[TestWith(['98765432109876543210', 'JPY', 'ja_JP', '￥98,765,432,109,876,543,210', '98,765,432,109,876,543,210'], 'zero precision')]
+    #[TestWith(['1234567890123456.789', 'BHD', 'en', "BHD\u{00A0}1,234,567,890,123,456.789", '1,234,567,890,123,456.789'], 'three decimal places')]
+    #[TestWith(['0.07', 'USD', 'en', '$0.07', '0.07'], 'amount below one')]
+    #[TestWith(['-0.07', 'USD', 'en', '-$0.07', '-0.07'], 'negative amount below one')]
+    #[TestWith(['0.29', 'USD', 'en_US@cf=account', '$0.29', '0.29'], 'accounting format')]
+    #[TestWith(['-12345678901234567.89', 'USD', 'en_US@cf=account', '($12,345,678,901,234,567.89)', '-12,345,678,901,234,567.89'], 'negative accounting format')]
+    public function testFormatsAmountsExactly(string $decimal, string $currency, string $locale, string $expected, string $expectedAmount): void
+    {
+        $money = Money::fromDecimal($decimal, $currency);
+
+        $this->assertSame($expected, $money->toHumanReadable($locale));
+        $this->assertSame($expectedAmount, $money->toHumanReadableAmount($locale));
+    }
+
+    #[TestWith(['1234.5', '€1,234.50', '1,234.50'], 'another count of decimal places than the precision')]
+    #[TestWith(['+12.34', '€12.34', '12.34'], 'plus sign')]
+    #[TestWith([' 12.34', '€12.34', '12.34'], 'leading whitespace')]
+    #[TestWith(['0012.34', '€12.34', '12.34'], 'leading zeros')]
+    #[TestWith(['-0012.34', '-€12.34', '-12.34'], 'negative with leading zeros')]
+    public function testFormatsADecimalNotInTheNormalizedFormOfMoney(string $decimal, string $expected, string $expectedAmount): void
+    {
+        $money = $this->createStub(Contracts\Money::class);
+        $money->method('getDecimal')->willReturn($decimal);
+        $money->method('getCurrency')->willReturn(Currency::of('EUR'));
+
+        $this->assertSame($expected, MoneyFormatter::humanReadable($money, 'en'));
+        $this->assertSame($expectedAmount, MoneyFormatter::humanReadableAmount($money, 'en'));
     }
 
     private static function nbsp(string $string): string
