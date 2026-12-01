@@ -7,6 +7,7 @@ namespace JosefTraxler\LaravelMoney\Exceptions;
 /**
  * Thrown when
  * - an amount, a multiplier, a divisor, a ratio or its numerator or denominator is a string that is not a number in decimal notation (e.g. "1e2" or " 2"),
+ * - a float amount is NAN or INF,
  * - a localized amount cannot be parsed,
  * - an amount has non-zero digits beyond the currency precision or cents have a non-zero fractional part,
  * - a value assigned to a money cast is neither money nor a number or is a float,
@@ -48,6 +49,12 @@ final class InvalidNumberException extends \InvalidArgumentException implements 
     public static function becauseAmountIsNotInDecimalNotation(string $amount): self
     {
         return new self(self::message('Amount', $amount));
+    }
+
+    /** @internal */
+    public static function becauseFloatIsNotFinite(float $number): self
+    {
+        return new self(sprintf('Float must be a finite number, %s given.', var_export($number, return: true)));
     }
 
     /** @internal */

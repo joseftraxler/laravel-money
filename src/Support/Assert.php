@@ -81,6 +81,16 @@ final class Assert
     }
 
     /**
+     * @template T of float
+     * @param T $number
+     * @return Assertions\FloatNumber<T>
+     */
+    public static function thatFloat(float $number): Assertions\FloatNumber
+    {
+        return new Assertions\FloatNumber($number);
+    }
+
+    /**
      * @template T of int|string
      * @param T $cents
      * @return Assertions\Cents<T>

@@ -20,12 +20,17 @@ Money::EUR('123.45');
 Money::fromDecimal('123.45', Currency::of('EUR'));
 // the float 0.1 + 0.2 is 0.30000000000000004
 Money::fromDecimal(0.1 + 0.2, 'EUR'); // => 0.30 EUR
+// the float 1.005 is 1.00499… in binary, but it is rounded as 1.005
+Money::fromDecimal(1.005, 'EUR'); // => 1.01 EUR
 ```
 
 A string amount with non-zero digits beyond the [currency precision](getting-started.md#currency-precision) (e.g. `"123.456"`)
 throws `InvalidNumberException` instead of losing them, zeros beyond it are accepted. A string that is not
 a number in decimal notation (e.g. `"1e2"` or `" 10"`) throws `InvalidNumberException` too. The exception extends
-`\InvalidArgumentException`. Floats are rounded to the precision, which removes their binary representation errors.
+`\InvalidArgumentException`. Floats are rounded half up to the precision as the numbers they represent, i.e. the shortest
+decimal numbers that convert back to the same floats (`1.005`, `0.30000000000000004`), not by their binary values,
+which removes their binary representation errors and rounds halves consistently. `NAN` and `INF` throw
+`InvalidNumberException`.
 
 ## From cents
 

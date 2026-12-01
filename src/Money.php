@@ -33,7 +33,7 @@ class Money implements
      * @param numeric-string|float|int $decimal
      * @param Contracts\Currencyable|non-empty-string $currency
      *
-     * @throws Exceptions\InvalidNumberException when the amount is not a number in decimal notation
+     * @throws Exceptions\InvalidNumberException when the amount is not a number in decimal notation, a float amount is NAN or INF
      *                                           or a string amount has non-zero digits beyond the currency precision
      * @throws Exceptions\InvalidCurrencyException when the currency code is not a three-letter code
      */
