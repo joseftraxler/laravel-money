@@ -39,8 +39,8 @@ final class Allocator
      */
     public static function allocate(string $cents, int|string ...$ratios): array
     {
-        $ratios = self::integerRatios(Assert::thatRatios(array_values($ratios))->isNotEmpty()->value());
-        Assert::thatRatios($ratios)->hasNonZeroRatio();
+        $ratios = self::integerRatios(Assert::thatRatios(array_values($ratios))->areGiven()->value());
+        Assert::thatRatios($ratios)->areNotAllZero();
         $total = self::sum(...$ratios);
         if (count($ratios) === 1) {
             return [$cents];
