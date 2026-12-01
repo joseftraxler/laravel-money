@@ -28,7 +28,7 @@ trait MoneyNormalizer
         // zeros beyond the precision (e.g. "0.9900" from a DECIMAL(10,4) column) do not change the amount,
         // other digits would be lost; floats are rounded to the precision instead
         if (is_string($amountInMajorUnit)) {
-            Assert::that($amountInMajorUnit)->hasNoNonZeroDigitsBeyond($precision);
+            Assert::thatAmount($amountInMajorUnit)->hasNoNonZeroDigitsBeyond($precision);
         }
         return $normalized;
     }
@@ -58,7 +58,7 @@ trait MoneyNormalizer
     {
         $normalized = self::normalizeAmount($cents, precision: 0);
         // zeros in the fraction (e.g. "150.00" from a DECIMAL column) do not change the amount, other digits would be lost
-        Assert::that($cents)->isWholeNumberOfCents();
+        Assert::thatCents($cents)->hasNoNonZeroFraction();
         if ($precision === 0) {
             return $normalized;
         }
@@ -91,7 +91,7 @@ trait MoneyNormalizer
             );
         }
 
-        $amount = Assert::that($amount)->asAmountInDecimalNotation();
+        $amount = Assert::thatAmount($amount)->isInDecimalNotation()->value();
 
         $parts = explode('.', ltrim($amount, '+'));
 

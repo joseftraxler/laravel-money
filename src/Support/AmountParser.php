@@ -98,7 +98,7 @@ final class AmountParser
 
         // zeros beyond the currency precision do not change the amount, other digits would be lost;
         // checked here to report the amount as given
-        Assert::that($number)->hasNoNonZeroDigitsBeyond($currency->getPrecision(), givenAs: $amount);
+        Assert::thatAmount($number)->hasNoNonZeroDigitsBeyond($currency->getPrecision(), givenAs: $amount);
 
         return $number;
     }

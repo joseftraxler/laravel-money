@@ -17,26 +17,47 @@ use JosefTraxler\LaravelMoney\Exceptions\ZeroPartsException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroRatiosSumException;
 use JosefTraxler\LaravelMoney\Money;
 use JosefTraxler\LaravelMoney\Support\Assert;
-use JosefTraxler\LaravelMoney\Support\MoneyAssertion;
-use JosefTraxler\LaravelMoney\Support\NumberAssertion;
+use JosefTraxler\LaravelMoney\Support\Assertions\AmountAssertion;
+use JosefTraxler\LaravelMoney\Support\Assertions\JsonMoneyAssertion;
+use JosefTraxler\LaravelMoney\Support\Assertions\MoneyAssertion;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 final class AssertTest extends TestCase
 {
-    public function testReturnsAssertionsByTheTypeOfTheValue(): void
+    public function testReturnsTheAssertionsOfMoneyAndOfAnAmount(): void
     {
         $this->assertInstanceOf(MoneyAssertion::class, Assert::that(Money::EUR('1.00')));
-        $this->assertInstanceOf(NumberAssertion::class, Assert::that(1));
-        $this->assertInstanceOf(NumberAssertion::class, Assert::that('1.00'));
+        $this->assertInstanceOf(AmountAssertion::class, Assert::thatAmount(1));
+        $this->assertInstanceOf(AmountAssertion::class, Assert::thatAmount('1.00'));
+    }
+
+    public function testChecksReturnTheAssertionSoTheyCanBeChained(): void
+    {
+        $money = Money::EUR('1.00');
+        $assertion = Assert::that($money);
+
+        $this->assertSame($assertion, $assertion->hasSameCurrencyAs(Money::EUR('2.00'))->hasCurrency('EUR'));
+        $this->assertSame($money, $assertion->isNonZeroRemainderDivisor()->isNonZeroRatioDenominator()->value());
+    }
+
+    #[TestWith([12])]
+    #[TestWith(['12.50'])]
+    #[TestWith(['-0.10'])]
+    public function testValueReturnsTheValueAsGiven(int|string $number): void
+    {
+        $this->assertSame($number, Assert::thatAmount($number)->isInDecimalNotation()->hasNoNonZeroDigitsBeyond(2)->value());
+        $this->assertSame($number, Assert::thatMultiplier($number)->isInDecimalNotation()->value());
+        $this->assertSame($number, Assert::thatDivisor($number)->isInDecimalNotation()->isNonZero()->value());
+        $this->assertSame($number, Assert::thatCents($number)->value());
     }
 
     public function testPassesForMoneyInTheSameCurrency(): void
     {
-        Assert::that(Money::EUR('1.00'))->hasSameCurrencyAs(Money::EUR('2.00'), Money::EUR('3.00'));
-        Assert::that(Money::EUR('1.00'))->hasSameCurrencyAs();
+        $money = Money::EUR('1.00');
 
-        $this->addToAssertionCount(1);
+        $this->assertSame($money, Assert::that($money)->hasSameCurrencyAs(Money::EUR('2.00'), Money::EUR('3.00'))->value());
+        $this->assertSame($money, Assert::that($money)->hasSameCurrencyAs()->value());
     }
 
     public function testThrowsExceptionForMoneyInAnotherCurrencyExpectingTheCurrencyOfTheAssertedMoney(): void
@@ -51,10 +72,9 @@ final class AssertTest extends TestCase
     #[TestWith(['eur'])]
     public function testPassesForMoneyInTheCurrency(string $currency): void
     {
-        Assert::that(Money::EUR('1.00'))->hasCurrency($currency);
-        Assert::that(Money::EUR('1.00'))->hasCurrency(Currency::of($currency));
+        $money = Money::EUR('1.00');
 
-        $this->addToAssertionCount(1);
+        $this->assertSame($money, Assert::that($money)->hasCurrency($currency)->hasCurrency(Currency::of($currency))->value());
     }
 
     public function testThrowsExceptionForMoneyInAnotherCurrencyExpectingTheGivenCurrency(): void
@@ -65,12 +85,13 @@ final class AssertTest extends TestCase
         Assert::that(Money::EUR('1.00'))->hasCurrency(Currency::of('USD'));
     }
 
-    public function testPassesForNonZeroRemainderDivisor(): void
+    #[TestWith(['0.01'])]
+    #[TestWith(['-0.01'])]
+    public function testPassesForNonZeroRemainderDivisor(string $amount): void
     {
-        Assert::that(Money::EUR('0.01'))->isNonZeroRemainderDivisor();
-        Assert::that(Money::EUR('-0.01'))->isNonZeroRemainderDivisor();
+        $money = Money::EUR($amount);
 
-        $this->addToAssertionCount(1);
+        $this->assertSame($money, Assert::that($money)->isNonZeroRemainderDivisor()->value());
     }
 
     public function testThrowsExceptionForZeroRemainderDivisor(): void
@@ -81,12 +102,13 @@ final class AssertTest extends TestCase
         Assert::that(Money::EUR('0.00'))->isNonZeroRemainderDivisor();
     }
 
-    public function testPassesForNonZeroRatioDenominator(): void
+    #[TestWith(['0.01'])]
+    #[TestWith(['-0.01'])]
+    public function testPassesForNonZeroRatioDenominator(string $amount): void
     {
-        Assert::that(Money::EUR('0.01'))->isNonZeroRatioDenominator();
-        Assert::that(Money::EUR('-0.01'))->isNonZeroRatioDenominator();
+        $money = Money::EUR($amount);
 
-        $this->addToAssertionCount(1);
+        $this->assertSame($money, Assert::that($money)->isNonZeroRatioDenominator()->value());
     }
 
     public function testThrowsExceptionForZeroRatioDenominator(): void
@@ -97,15 +119,15 @@ final class AssertTest extends TestCase
         Assert::that(Money::EUR('0.00'))->isNonZeroRatioDenominator();
     }
 
-    #[TestWith([12, '12'])]
-    #[TestWith([-12, '-12'])]
-    #[TestWith(['12', '12'])]
-    #[TestWith(['+12.50', '+12.50'])]
-    #[TestWith(['-0.001', '-0.001'])]
-    #[TestWith(['00012.50', '00012.50'])]
-    public function testReturnsAmountInDecimalNotationAsString(int|string $amount, string $expected): void
+    #[TestWith([12])]
+    #[TestWith([-12])]
+    #[TestWith(['12'])]
+    #[TestWith(['+12.50'])]
+    #[TestWith(['-0.001'])]
+    #[TestWith(['00012.50'])]
+    public function testPassesForAmountInDecimalNotation(int|string $amount): void
     {
-        $this->assertSame($expected, Assert::that($amount)->asAmountInDecimalNotation());
+        $this->assertSame($amount, Assert::thatAmount($amount)->isInDecimalNotation()->value());
     }
 
     #[TestWith(['.5'])]
@@ -120,35 +142,56 @@ final class AssertTest extends TestCase
         $this->expectException(InvalidNumberException::class);
         $this->expectExceptionMessage(sprintf('Amount must be an integer or a number in decimal notation, "%s" given.', $amount));
 
-        Assert::that($amount)->asAmountInDecimalNotation();
+        Assert::thatAmount($amount)->isInDecimalNotation();
     }
 
-    #[TestWith([12])]
-    #[TestWith(['-12.50'])]
-    public function testPassesForAmountInDecimalNotation(int|string $amount): void
+    #[TestWith([12, 2])]
+    #[TestWith(['12', 0])]
+    #[TestWith(['12.34', 2])]
+    #[TestWith(['12.3400', 2])]
+    #[TestWith(['12.000', 0])]
+    public function testPassesForAmountWithoutNonZeroDigitsBeyondThePrecision(int|string $amount, int $precision): void
     {
-        Assert::that($amount)->isAmountInDecimalNotation();
-
-        $this->addToAssertionCount(1);
+        $this->assertSame($amount, Assert::thatAmount($amount)->hasNoNonZeroDigitsBeyond($precision)->value());
     }
 
-    #[TestWith(['.5'])]
-    #[TestWith(['1e2'])]
-    public function testThrowsExceptionForAmountNotInDecimalNotationOnCheck(string $amount): void
+    #[TestWith(['12.345', 2])]
+    #[TestWith(['12.3401', 2])]
+    #[TestWith(['12.5', 0])]
+    public function testThrowsExceptionForAmountWithNonZeroDigitsBeyondThePrecision(string $amount, int $precision): void
+    {
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage(sprintf('Amount must not have non-zero digits beyond the currency precision of %d decimal places, "%s" given.', $precision, $amount));
+
+        Assert::thatAmount($amount)->hasNoNonZeroDigitsBeyond($precision);
+    }
+
+    public function testReportsTheAmountAsGivenForNonZeroDigitsBeyondThePrecision(): void
+    {
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage('Amount must not have non-zero digits beyond the currency precision of 2 decimal places, "1 234,567 Kč" given.');
+
+        Assert::thatAmount('1234.567')->hasNoNonZeroDigitsBeyond(precision: 2, givenAs: '1 234,567 Kč');
+    }
+
+    #[TestWith(['abc'])]
+    #[TestWith(['1.5e3'])]
+    #[TestWith(['.555'])]
+    public function testThrowsExceptionForAmountNotInDecimalNotationBeforeCheckingDigitsBeyondThePrecision(string $amount): void
     {
         $this->expectException(InvalidNumberException::class);
         $this->expectExceptionMessage(sprintf('Amount must be an integer or a number in decimal notation, "%s" given.', $amount));
 
-        Assert::that($amount)->isAmountInDecimalNotation();
+        Assert::thatAmount($amount)->hasNoNonZeroDigitsBeyond(2);
     }
 
-    #[TestWith([3, '3'])]
-    #[TestWith(['-2.5', '-2.5'])]
-    #[TestWith(['.5', '.5'])]
-    #[TestWith(['5.', '5.'])]
-    public function testReturnsMultiplierInDecimalNotationAsString(int|string $multiplier, string $expected): void
+    #[TestWith([3])]
+    #[TestWith(['-2.5'])]
+    #[TestWith(['.5'])]
+    #[TestWith(['5.'])]
+    public function testPassesForMultiplierInDecimalNotation(int|string $multiplier): void
     {
-        $this->assertSame($expected, Assert::that($multiplier)->asMultiplierInDecimalNotation());
+        $this->assertSame($multiplier, Assert::thatMultiplier($multiplier)->isInDecimalNotation()->value());
     }
 
     #[TestWith(['1e2'])]
@@ -159,16 +202,16 @@ final class AssertTest extends TestCase
         $this->expectException(InvalidNumberException::class);
         $this->expectExceptionMessage(sprintf('Multiplier must be an integer or a number in decimal notation, "%s" given.', $multiplier));
 
-        Assert::that($multiplier)->asMultiplierInDecimalNotation();
+        Assert::thatMultiplier($multiplier)->isInDecimalNotation();
     }
 
-    #[TestWith([3, '3'])]
-    #[TestWith(['-2.5', '-2.5'])]
-    #[TestWith(['.5', '.5'])]
-    #[TestWith(['0', '0'])]
-    public function testReturnsDivisorInDecimalNotationAsString(int|string $divisor, string $expected): void
+    #[TestWith([3])]
+    #[TestWith(['-2.5'])]
+    #[TestWith(['.5'])]
+    #[TestWith(['0'])]
+    public function testPassesForDivisorInDecimalNotation(int|string $divisor): void
     {
-        $this->assertSame($expected, Assert::that($divisor)->asDivisorInDecimalNotation());
+        $this->assertSame($divisor, Assert::thatDivisor($divisor)->isInDecimalNotation()->value());
     }
 
     #[TestWith(['1e2'])]
@@ -179,27 +222,7 @@ final class AssertTest extends TestCase
         $this->expectException(InvalidNumberException::class);
         $this->expectExceptionMessage(sprintf('Divisor must be an integer or a number in decimal notation, "%s" given.', $divisor));
 
-        Assert::that($divisor)->asDivisorInDecimalNotation();
-    }
-
-    #[TestWith([3, '3'])]
-    #[TestWith(['1.5', '1.5'])]
-    #[TestWith(['.5', '.5'])]
-    #[TestWith(['-1', '-1'])]
-    public function testReturnsRatioInDecimalNotationAsString(int|string $ratio, string $expected): void
-    {
-        $this->assertSame($expected, Assert::that($ratio)->asRatioInDecimalNotation());
-    }
-
-    #[TestWith(['1e2'])]
-    #[TestWith([' 2'])]
-    #[TestWith(['.'])]
-    public function testThrowsExceptionForRatioNotInDecimalNotation(string $ratio): void
-    {
-        $this->expectException(InvalidNumberException::class);
-        $this->expectExceptionMessage(sprintf('Ratio must be an integer or a number in decimal notation, "%s" given.', $ratio));
-
-        Assert::that($ratio)->asRatioInDecimalNotation();
+        Assert::thatDivisor($divisor)->isInDecimalNotation();
     }
 
     #[TestWith([1])]
@@ -209,9 +232,7 @@ final class AssertTest extends TestCase
     #[TestWith(['0.00000000000001'])]
     public function testPassesForNonZeroDivisor(int|string $divisor): void
     {
-        Assert::that($divisor)->isNonZeroDivisor();
-
-        $this->addToAssertionCount(1);
+        $this->assertSame($divisor, Assert::thatDivisor($divisor)->isNonZero()->value());
     }
 
     #[TestWith([0])]
@@ -223,7 +244,7 @@ final class AssertTest extends TestCase
         $this->expectException(DivisionByZeroException::class);
         $this->expectExceptionMessage('Cannot divide money by zero.');
 
-        Assert::that($divisor)->isNonZeroDivisor();
+        Assert::thatDivisor($divisor)->isNonZero();
     }
 
     public function testThrowsExceptionForDivisorNotInDecimalNotationBeforeCheckingZero(): void
@@ -231,59 +252,27 @@ final class AssertTest extends TestCase
         $this->expectException(InvalidNumberException::class);
         $this->expectExceptionMessage('Divisor must be an integer or a number in decimal notation, "0e1" given.');
 
-        Assert::that('0e1')->isNonZeroDivisor();
+        Assert::thatDivisor('0e1')->isNonZero();
     }
 
-    #[TestWith([12, 2])]
-    #[TestWith(['12', 0])]
-    #[TestWith(['12.34', 2])]
-    #[TestWith(['12.3400', 2])]
-    #[TestWith(['12.000', 0])]
-    public function testPassesForAmountWithoutNonZeroDigitsBeyondThePrecision(int|string $amount, int $precision): void
-    {
-        Assert::that($amount)->hasNoNonZeroDigitsBeyond($precision);
-
-        $this->addToAssertionCount(1);
-    }
-
-    #[TestWith(['12.345', 2])]
-    #[TestWith(['12.3401', 2])]
-    #[TestWith(['12.5', 0])]
-    public function testThrowsExceptionForAmountWithNonZeroDigitsBeyondThePrecision(string $amount, int $precision): void
-    {
-        $this->expectException(InvalidNumberException::class);
-        $this->expectExceptionMessage(sprintf('Amount must not have non-zero digits beyond the currency precision of %d decimal places, "%s" given.', $precision, $amount));
-
-        Assert::that($amount)->hasNoNonZeroDigitsBeyond($precision);
-    }
-
-    public function testReportsTheAmountAsGivenForNonZeroDigitsBeyondThePrecision(): void
-    {
-        $this->expectException(InvalidNumberException::class);
-        $this->expectExceptionMessage('Amount must not have non-zero digits beyond the currency precision of 2 decimal places, "1 234,567 Kč" given.');
-
-        Assert::that('1234.567')->hasNoNonZeroDigitsBeyond(precision: 2, givenAs: '1 234,567 Kč');
-    }
-
-    #[TestWith([150])]
-    #[TestWith(['150'])]
-    #[TestWith(['150.00'])]
-    #[TestWith(['-150.0'])]
-    public function testPassesForWholeNumberOfCents(int|string $cents): void
-    {
-        Assert::that($cents)->isWholeNumberOfCents();
-
-        $this->addToAssertionCount(1);
-    }
-
+    #[TestWith([3])]
     #[TestWith(['1.5'])]
-    #[TestWith(['-150.01'])]
-    public function testThrowsExceptionForCentsWithNonZeroFraction(string $cents): void
+    #[TestWith(['.5'])]
+    #[TestWith(['-1'])]
+    public function testPassesForRatioInDecimalNotation(int|string $ratio): void
+    {
+        $this->assertSame($ratio, Assert::thatRatio($ratio)->isInDecimalNotation()->value());
+    }
+
+    #[TestWith(['1e2'])]
+    #[TestWith([' 2'])]
+    #[TestWith(['.'])]
+    public function testThrowsExceptionForRatioNotInDecimalNotation(string $ratio): void
     {
         $this->expectException(InvalidNumberException::class);
-        $this->expectExceptionMessage(sprintf('Cents must not have a non-zero fractional part, "%s" given.', $cents));
+        $this->expectExceptionMessage(sprintf('Ratio must be an integer or a number in decimal notation, "%s" given.', $ratio));
 
-        Assert::that($cents)->isWholeNumberOfCents();
+        Assert::thatRatio($ratio)->isInDecimalNotation();
     }
 
     #[TestWith([0])]
@@ -292,9 +281,7 @@ final class AssertTest extends TestCase
     #[TestWith(['-0.00'])]
     public function testPassesForNonNegativeRatio(int|string $ratio): void
     {
-        Assert::that($ratio)->isNonNegativeRatio();
-
-        $this->addToAssertionCount(1);
+        $this->assertSame($ratio, Assert::thatRatio($ratio)->isNonNegative()->value());
     }
 
     #[TestWith([-1, '-1'])]
@@ -304,7 +291,7 @@ final class AssertTest extends TestCase
         $this->expectException(MoneyAllocationException::class);
         $this->expectExceptionMessage(sprintf('Ratios must be zero or positive, %s given.', $given));
 
-        Assert::that($ratio)->isNonNegativeRatio();
+        Assert::thatRatio($ratio)->isNonNegative();
     }
 
     public function testThrowsExceptionForRatioNotInDecimalNotationBeforeCheckingTheSign(): void
@@ -312,64 +299,42 @@ final class AssertTest extends TestCase
         $this->expectException(InvalidNumberException::class);
         $this->expectExceptionMessage('Ratio must be an integer or a number in decimal notation, "-1e2" given.');
 
-        Assert::that('-1e2')->isNonNegativeRatio();
+        Assert::thatRatio('-1e2')->isNonNegative();
     }
 
-    #[TestWith(['1'])]
+    #[TestWith([150])]
     #[TestWith(['150'])]
-    public function testPassesForNonZeroSumOfRatios(string $sum): void
+    #[TestWith(['150.00'])]
+    #[TestWith(['-150.0'])]
+    public function testPassesForCentsWithoutNonZeroFraction(int|string $cents): void
     {
-        Assert::that($sum)->isNonZeroSumOfRatios();
-
-        $this->addToAssertionCount(1);
+        $this->assertSame($cents, Assert::thatCents($cents)->hasNoNonZeroFraction()->value());
     }
 
-    public function testThrowsExceptionForZeroSumOfRatios(): void
+    #[TestWith(['1.5'])]
+    #[TestWith(['-150.01'])]
+    public function testThrowsExceptionForCentsWithNonZeroFraction(string $cents): void
     {
-        $this->expectException(ZeroRatiosSumException::class);
-        $this->expectExceptionMessage('Cannot allocate money when all ratios are zero.');
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage(sprintf('Cents must not have a non-zero fractional part, "%s" given.', $cents));
 
-        Assert::that('0')->isNonZeroSumOfRatios();
+        Assert::thatCents($cents)->hasNoNonZeroFraction();
     }
 
-
-    #[TestWith([1])]
-    #[TestWith([-1])]
-    public function testPassesForNonZeroNumberOfParts(int $n): void
+    #[TestWith(['abc'])]
+    #[TestWith(['1.5e3'])]
+    #[TestWith(['.5'])]
+    public function testThrowsExceptionForCentsNotInDecimalNotationBeforeCheckingTheFraction(string $cents): void
     {
-        Assert::numberOfParts($n)->isNonZero();
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage(sprintf('Amount must be an integer or a number in decimal notation, "%s" given.', $cents));
 
-        $this->addToAssertionCount(1);
+        Assert::thatCents($cents)->hasNoNonZeroFraction();
     }
 
-    public function testThrowsExceptionForZeroNumberOfParts(): void
+    public function testPassesForNonEmptyRatios(): void
     {
-        $this->expectException(ZeroPartsException::class);
-        $this->expectExceptionMessage('Cannot allocate money into zero parts.');
-
-        Assert::numberOfParts(0)->isNonZero();
-    }
-
-    #[TestWith([0])]
-    #[TestWith([3])]
-    public function testPassesForNonNegativeNumberOfParts(int $n): void
-    {
-        Assert::numberOfParts($n)->isNonNegative();
-
-        $this->addToAssertionCount(1);
-    }
-
-    public function testThrowsExceptionForNegativeNumberOfParts(): void
-    {
-        $this->expectException(MoneyAllocationException::class);
-        $this->expectExceptionMessage('Number of parts must be zero or positive, -2 given.');
-
-        Assert::numberOfParts(-2)->isNonNegative();
-    }
-
-    public function testReturnsNonEmptyRatios(): void
-    {
-        $this->assertSame([1, '0.5'], Assert::ratios([1, '0.5'])->asNonEmpty());
+        $this->assertSame([1, '0.5'], Assert::thatRatios([1, '0.5'])->isNotEmpty()->value());
     }
 
     public function testThrowsExceptionForNoRatios(): void
@@ -377,14 +342,66 @@ final class AssertTest extends TestCase
         $this->expectException(NoRatiosException::class);
         $this->expectExceptionMessage('Cannot allocate money without any ratios.');
 
-        Assert::ratios([])->asNonEmpty();
+        Assert::thatRatios([])->isNotEmpty();
+    }
+
+    /**
+     * @param list<int|string> $ratios
+     */
+    #[TestWith([[0, '0.5']])]
+    #[TestWith([['0', '0.00', 1]])]
+    #[TestWith([['0', 'abc']], 'ratio not in decimal notation, which is checked by RatioAssertion')]
+    public function testPassesForRatiosWithNonZeroRatio(array $ratios): void
+    {
+        $this->assertSame($ratios, Assert::thatRatios($ratios)->hasNonZeroRatio()->value());
+    }
+
+    /**
+     * @param list<int|string> $ratios
+     */
+    #[TestWith([[0, '0', '-0.00']])]
+    #[TestWith([[]])]
+    public function testThrowsExceptionForRatiosThatAreAllZero(array $ratios): void
+    {
+        $this->expectException(ZeroRatiosSumException::class);
+        $this->expectExceptionMessage('Cannot allocate money when all ratios are zero.');
+
+        Assert::thatRatios($ratios)->hasNonZeroRatio();
+    }
+
+    #[TestWith([1])]
+    #[TestWith([-1])]
+    public function testPassesForNonZeroNumberOfParts(int $n): void
+    {
+        $this->assertSame($n, Assert::thatNumberOfParts($n)->isNonZero()->value());
+    }
+
+    public function testThrowsExceptionForZeroNumberOfParts(): void
+    {
+        $this->expectException(ZeroPartsException::class);
+        $this->expectExceptionMessage('Cannot allocate money into zero parts.');
+
+        Assert::thatNumberOfParts(0)->isNonZero();
+    }
+
+    #[TestWith([0])]
+    #[TestWith([3])]
+    public function testPassesForNonNegativeNumberOfParts(int $n): void
+    {
+        $this->assertSame($n, Assert::thatNumberOfParts($n)->isNonNegative()->value());
+    }
+
+    public function testThrowsExceptionForNegativeNumberOfParts(): void
+    {
+        $this->expectException(MoneyAllocationException::class);
+        $this->expectExceptionMessage('Number of parts must be zero or positive, -2 given.');
+
+        Assert::thatNumberOfParts(-2)->isNonZero()->isNonNegative();
     }
 
     public function testPassesForIso4217CurrencyCode(): void
     {
-        Assert::currencyCode('EUR')->isIso4217();
-
-        $this->addToAssertionCount(1);
+        $this->assertSame('EUR', Assert::thatCurrencyCode('EUR')->isIso4217()->value());
     }
 
     #[TestWith(['EURO'])]
@@ -396,16 +413,21 @@ final class AssertTest extends TestCase
         $this->expectException(InvalidCurrencyException::class);
         $this->expectExceptionMessage(sprintf('Currency code must be a valid ISO 4217 code, "%s" given.', $code));
 
-        Assert::currencyCode($code)->isIso4217();
+        Assert::thatCurrencyCode($code)->isIso4217();
     }
 
     public function testPassesForJsonDataWithDecimalAndCurrencyKeys(): void
     {
-        Assert::json(['decimal' => null, 'currency' => null])->hasDecimalAndCurrencyKeys();
+        $data = ['decimal' => null, 'currency' => null, 'other' => true];
 
-        $this->addToAssertionCount(1);
+        $this->assertInstanceOf(JsonMoneyAssertion::class, Assert::thatJson($data)->hasDecimalAndCurrencyKeys());
+        $this->assertSame($data, Assert::thatJson($data)->hasDecimalAndCurrencyKeys()->value());
+        $this->assertSame($data, Assert::thatJson($data)->value());
     }
 
+    /**
+     * @param array<mixed> $data
+     */
     #[TestWith([['currency' => 'EUR']], 'missing decimal')]
     #[TestWith([['decimal' => '1.00']], 'missing currency')]
     #[TestWith([['1.00', 'EUR']], 'list')]
@@ -414,14 +436,16 @@ final class AssertTest extends TestCase
         $this->expectException(InvalidJsonException::class);
         $this->expectExceptionMessage('JSON data must contain "decimal" and "currency" keys.');
 
-        Assert::json($data)->hasDecimalAndCurrencyKeys();
+        Assert::thatJson($data)->hasDecimalAndCurrencyKeys();
     }
 
     #[TestWith(['1.00'])]
     #[TestWith([100])]
-    public function testReturnsStringOrIntegerJsonDecimal(int|string $decimal): void
+    public function testPassesForJsonDataWithStringOrIntegerDecimal(int|string $decimal): void
     {
-        $this->assertSame($decimal, Assert::json(['decimal' => $decimal])->asStringOrIntegerDecimal());
+        $data = ['currency' => null, 'decimal' => $decimal];
+
+        $this->assertSame($data, Assert::thatJson($data)->hasDecimalAndCurrencyKeys()->hasStringOrIntegerDecimal()->value());
     }
 
     #[TestWith([1.5, 'float'])]
@@ -432,12 +456,14 @@ final class AssertTest extends TestCase
         $this->expectException(InvalidJsonException::class);
         $this->expectExceptionMessage(sprintf('JSON decimal must be a string or an integer, %s given.', $type));
 
-        Assert::json(['decimal' => $decimal])->asStringOrIntegerDecimal();
+        Assert::thatJson(['decimal' => $decimal, 'currency' => 'EUR'])->hasDecimalAndCurrencyKeys()->hasStringOrIntegerDecimal();
     }
 
-    public function testReturnsNonEmptyStringJsonCurrency(): void
+    public function testPassesForJsonDataWithNonEmptyStringCurrency(): void
     {
-        $this->assertSame('EUR', Assert::json(['currency' => 'EUR'])->asNonEmptyStringCurrency());
+        $data = ['decimal' => null, 'currency' => 'EUR'];
+
+        $this->assertSame($data, Assert::thatJson($data)->hasDecimalAndCurrencyKeys()->hasNonEmptyStringCurrency()->value());
     }
 
     #[TestWith([''])]
@@ -448,91 +474,95 @@ final class AssertTest extends TestCase
         $this->expectException(InvalidJsonException::class);
         $this->expectExceptionMessage('JSON currency must be a non-empty string.');
 
-        Assert::json(['currency' => $currency])->asNonEmptyStringCurrency();
+        Assert::thatJson(['decimal' => '1.00', 'currency' => $currency])->hasDecimalAndCurrencyKeys()->hasNonEmptyStringCurrency();
+    }
+
+    public function testChecksTheJsonDecimalBeforeTheCurrencyInTheChain(): void
+    {
+        $this->expectException(InvalidJsonException::class);
+        $this->expectExceptionMessage('JSON decimal must be a string or an integer, float given.');
+
+        Assert::thatJson(['decimal' => 1.5, 'currency' => ''])
+            ->hasDecimalAndCurrencyKeys()
+            ->hasStringOrIntegerDecimal()
+            ->hasNonEmptyStringCurrency();
     }
 
     #[TestWith(['EUR'])]
     #[TestWith([''])]
-    public function testReturnsDefaultCurrencyCodeFromConfig(string $code): void
+    public function testPassesForStringDefaultCurrencyInConfig(string $currency): void
     {
-        $this->assertSame($code, Assert::config($code)->asDefaultCurrencyCode());
+        $this->assertSame($currency, Assert::thatConfig($currency)->isStringDefaultCurrency()->value());
     }
 
     #[TestWith([978])]
     #[TestWith([['EUR']])]
-    public function testThrowsExceptionForDefaultCurrencyCodeThatIsNotString(mixed $code): void
+    public function testThrowsExceptionForDefaultCurrencyThatIsNotString(mixed $currency): void
     {
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage('Invalid default currency, value must be a string.');
 
-        Assert::config($code)->asDefaultCurrencyCode();
+        Assert::thatConfig($currency)->isStringDefaultCurrency();
     }
 
-    #[TestWith([0, 0])]
-    #[TestWith([3, 3])]
-    #[TestWith(['2', 2])]
-    public function testReturnsNonNegativePrecisionOfCurrencyFromConfig(int|string $precision, int $expected): void
+    #[TestWith([0])]
+    #[TestWith([3])]
+    public function testPassesForNonNegativePrecisionOfCurrencyInConfig(int $precision): void
     {
-        $this->assertSame($expected, Assert::config($precision)->asNonNegativePrecisionOf('EUR'));
+        $this->assertSame($precision, Assert::thatConfig($precision)->isNonNegativePrecisionOf('EUR')->value());
     }
 
-    #[TestWith(['abc'])]
-    #[TestWith(['1.5'])]
-    #[TestWith([1.5])]
     #[TestWith([null])]
+    #[TestWith(['2'])]
+    #[TestWith([1.5])]
     public function testThrowsExceptionForPrecisionOfCurrencyThatIsNotInteger(mixed $precision): void
     {
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage('Invalid precision for currency EUR, value must be an integer.');
 
-        Assert::config($precision)->asNonNegativePrecisionOf('EUR');
+        Assert::thatConfig($precision)->isNonNegativePrecisionOf('EUR');
     }
 
-    #[TestWith([-1])]
-    #[TestWith(['-1'])]
-    public function testThrowsExceptionForNegativePrecisionOfCurrency(int|string $precision): void
+    public function testThrowsExceptionForNegativePrecisionOfCurrency(): void
     {
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage('Invalid precision for currency EUR, value must be greater than or equal to 0.');
 
-        Assert::config($precision)->asNonNegativePrecisionOf('EUR');
+        Assert::thatConfig(-1)->isNonNegativePrecisionOf('EUR');
     }
 
-    #[TestWith([0, 0])]
-    #[TestWith([3, 3])]
-    #[TestWith(['2', 2])]
-    public function testReturnsNonNegativeDefaultPrecisionFromConfig(int|string $precision, int $expected): void
+    #[TestWith([0])]
+    #[TestWith([3])]
+    public function testPassesForNonNegativeDefaultPrecisionInConfig(int $precision): void
     {
-        $this->assertSame($expected, Assert::config($precision)->asNonNegativeDefaultPrecision());
+        $this->assertSame($precision, Assert::thatConfig($precision)->isNonNegativeDefaultPrecision()->value());
     }
 
-    #[TestWith(['abc'])]
-    #[TestWith([1.5])]
     #[TestWith([null])]
+    #[TestWith(['2'])]
+    #[TestWith([1.5])]
     public function testThrowsExceptionForDefaultPrecisionThatIsNotInteger(mixed $precision): void
     {
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage('Invalid default precision, value must be an integer.');
 
-        Assert::config($precision)->asNonNegativeDefaultPrecision();
+        Assert::thatConfig($precision)->isNonNegativeDefaultPrecision();
     }
 
-    #[TestWith([-1])]
-    #[TestWith(['-1'])]
-    public function testThrowsExceptionForNegativeDefaultPrecision(int|string $precision): void
+    public function testThrowsExceptionForNegativeDefaultPrecision(): void
     {
         $this->expectException(InvalidConfigurationException::class);
         $this->expectExceptionMessage('Invalid default precision, value must be greater than or equal to 0.');
 
-        Assert::config($precision)->asNonNegativeDefaultPrecision();
+        Assert::thatConfig(-1)->isNonNegativeDefaultPrecision();
     }
 
     #[TestWith([12])]
     #[TestWith(['12.50'])]
     #[TestWith(['1e2'])]
-    public function testReturnsNumberAssignedToCast(int|string $number): void
+    public function testPassesForNumberAssignedToCast(int|string $number): void
     {
-        $this->assertSame($number, Assert::castValue($number)->asNumber());
+        $this->assertSame($number, Assert::thatCastValue($number)->isNumber()->value());
     }
 
     #[TestWith(['abc', '"abc"'])]
@@ -543,7 +573,7 @@ final class AssertTest extends TestCase
         $this->expectException(InvalidNumberException::class);
         $this->expectExceptionMessage(sprintf('Value must be a Money instance or a number, %s given.', $given));
 
-        Assert::castValue($value)->asNumber();
+        Assert::thatCastValue($value)->isNumber();
     }
 
     public function testThrowsExceptionForFloatAssignedToCast(): void
@@ -551,14 +581,14 @@ final class AssertTest extends TestCase
         $this->expectException(InvalidNumberException::class);
         $this->expectExceptionMessage('Float amount cannot be assigned to a money cast');
 
-        Assert::castValue(12.5)->asNumber();
+        Assert::thatCastValue(12.5)->isNumber();
     }
 
-    public function testReturnsCastCurrencyAsCurrencyable(): void
+    public function testPassesForCurrencyableCastCurrency(): void
     {
         $currency = Currency::of('EUR');
 
-        $this->assertSame($currency, Assert::castCurrency($currency)->asCurrencyable());
+        $this->assertSame($currency, Assert::thatCastCurrency($currency)->isCurrencyable()->value());
     }
 
     #[TestWith(['EUR', 'string'])]
@@ -569,16 +599,16 @@ final class AssertTest extends TestCase
         $this->expectException(InvalidCurrencyException::class);
         $this->expectExceptionMessage(sprintf('Currency must be a currency code or an instance of Currencyable, %s given.', $type));
 
-        Assert::castCurrency($currency)->asCurrencyable();
+        Assert::thatCastCurrency($currency)->isCurrencyable();
     }
 
-    #[TestWith([150, '150'])]
-    #[TestWith([-150, '-150'])]
-    #[TestWith(['+150', '+150'])]
-    #[TestWith(['00150', '00150'])]
-    public function testReturnsCastCentsInIntegerNotationAsString(int|string $cents, string $expected): void
+    #[TestWith([150])]
+    #[TestWith([-150])]
+    #[TestWith(['+150'])]
+    #[TestWith(['00150'])]
+    public function testPassesForIntegerCastCents(int|string $cents): void
     {
-        $this->assertSame($expected, Assert::castCents($cents)->asIntegerNotation());
+        $this->assertSame($cents, Assert::thatCastCents($cents)->isInteger()->value());
     }
 
     #[TestWith(['150.00', '150.00'])]
@@ -596,6 +626,6 @@ final class AssertTest extends TestCase
         $this->expectException(InvalidNumberException::class);
         $this->expectExceptionMessage(sprintf('Cents must be an integer or a numeric-string without a decimal point, "%s" given.', $given));
 
-        Assert::castCents($cents)->asIntegerNotation();
+        Assert::thatCastCents($cents)->isInteger();
     }
 }

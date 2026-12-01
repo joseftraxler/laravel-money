@@ -31,7 +31,7 @@ class Currency implements Contracts\Currency
     {
         $code = strtoupper($code instanceof Contracts\Currencyable ? $code->getCode() : $code);
 
-        Support\Assert::currencyCode($code)->isIso4217();
+        Support\Assert::thatCurrencyCode($code)->isIso4217();
 
         return self::$instances[$code] ??= new Currency($code);
     }

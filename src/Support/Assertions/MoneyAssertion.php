@@ -2,43 +2,53 @@
 
 declare(strict_types=1);
 
-namespace JosefTraxler\LaravelMoney\Support;
+namespace JosefTraxler\LaravelMoney\Support\Assertions;
 
 use JosefTraxler\LaravelMoney\Contracts\Currencyable;
 use JosefTraxler\LaravelMoney\Contracts\Money;
 use JosefTraxler\LaravelMoney\Exceptions\DivisionByZeroException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
+use JosefTraxler\LaravelMoney\Support\Assert;
 
 /**
- * Assertions on money, created by Assert::that(). Methods is… and has… only check the money,
- * unlike methods as… of other assertions, which also return the checked value with the narrowed type.
+ * Assertions on money, created by Assert::that(). Methods is… and has… check the money and return the assertion,
+ * value() returns the money as given.
+ *
+ * @template-covariant T of Money
  *
  * @internal
  */
 final class MoneyAssertion
 {
+    /**
+     * @param T $money
+     */
     public function __construct(
         private readonly Money $money,
     ) {
     }
 
     /**
+     * @return self<T>
+     *
      * @throws MoneyMismatchCurrencyException when any of the given money is in another currency,
      *                                        the currency of the asserted money is the expected one
      */
-    public function hasSameCurrencyAs(Money ...$money): void
+    public function hasSameCurrencyAs(Money ...$money): self
     {
         foreach ($money as $m) {
             (new self($m))->hasCurrency($this->money->getCurrency());
         }
+        return $this;
     }
 
     /**
      * @param non-empty-string|Currencyable $currency
+     * @return self<T>
      *
      * @throws MoneyMismatchCurrencyException when the money is in another currency
      */
-    public function hasCurrency(string|Currencyable $currency): void
+    public function hasCurrency(string|Currencyable $currency): self
     {
         if (! $this->money->getCurrency()->equals($currency)) {
             throw MoneyMismatchCurrencyException::becauseCurrenciesDiffer(
@@ -46,29 +56,44 @@ final class MoneyAssertion
                 actual: $this->money->getCurrency(),
             );
         }
+        return $this;
     }
 
     /**
      * The money is the divisor of mod(), whose remainder is calculated.
      *
+     * @return self<T>
+     *
      * @throws DivisionByZeroException when the money is zero
      */
-    public function isNonZeroRemainderDivisor(): void
+    public function isNonZeroRemainderDivisor(): self
     {
         if ($this->money->isZero()) {
             throw DivisionByZeroException::becauseRemainderDivisorIsZero();
         }
+        return $this;
     }
 
     /**
      * The money is the amount to which ratioOf() relates another one.
      *
+     * @return self<T>
+     *
      * @throws DivisionByZeroException when the money is zero
      */
-    public function isNonZeroRatioDenominator(): void
+    public function isNonZeroRatioDenominator(): self
     {
         if ($this->money->isZero()) {
             throw DivisionByZeroException::becauseRatioDenominatorIsZero();
         }
+        return $this;
+    }
+
+    /**
+     * @return T
+     */
+    public function value(): Money
+    {
+        return $this->money;
     }
 }

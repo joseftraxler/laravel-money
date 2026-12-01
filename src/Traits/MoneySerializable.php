@@ -35,14 +35,15 @@ trait MoneySerializable
             throw InvalidJsonException::becauseSyntaxIsInvalid($exception);
         }
 
-        $jsonData = Assert::json($data);
-        $jsonData->hasDecimalAndCurrencyKeys();
-        $decimal = $jsonData->asStringOrIntegerDecimal();
-        $currency = $jsonData->asNonEmptyStringCurrency();
+        $data = Assert::thatJson($data)
+            ->hasDecimalAndCurrencyKeys()
+            ->hasStringOrIntegerDecimal()
+            ->hasNonEmptyStringCurrency()
+            ->value();
 
         // integers are passed as strings to be converted exactly, those beyond PHP_INT_MAX are decoded as strings
-        $decimal = Assert::that((string) $decimal)->asAmountInDecimalNotation();
+        $decimal = Assert::thatAmount((string) $data['decimal'])->isInDecimalNotation()->value();
 
-        return static::fromDecimal($decimal, $currency);
+        return static::fromDecimal($decimal, $data['currency']);
     }
 }

@@ -112,7 +112,7 @@ class MoneyCastBuilder
                 }
 
                 if (! $value instanceof Money) {
-                    $normalized = ($this->normalizeValue)(Assert::castValue($value)->asNumber());
+                    $normalized = ($this->normalizeValue)(Assert::thatCastValue($value)->isNumber()->value());
 
                     // the currency column may be changed after the amount (e.g. in the same fill()),
                     // so the amount is normalized by its precision only on reading
@@ -143,7 +143,7 @@ class MoneyCastBuilder
                     $currency = \JosefTraxler\LaravelMoney\Currency::of($currency);
                 }
 
-                return Assert::castCurrency($currency)->asCurrencyable();
+                return Assert::thatCastCurrency($currency)->isCurrencyable()->value();
             }
         };
     }
