@@ -39,14 +39,9 @@ final class Allocator
      */
     public static function allocate(string $cents, int|string ...$ratios): array
     {
-        if ($ratios === []) {
-            throw NoRatiosException::becauseNoRatiosAreGiven();
-        }
-        $ratios = self::integerRatios(array_values($ratios));
+        $ratios = self::integerRatios(Assert::ratios(array_values($ratios))->asNonEmpty());
         $total = self::sum(...$ratios);
-        if ($total === '0') {
-            throw ZeroRatiosSumException::becauseAllRatiosAreZero();
-        }
+        Assert::that($total)->isNonZeroSumOfRatios();
         if (count($ratios) === 1) {
             return [$cents];
         }
@@ -96,12 +91,8 @@ final class Allocator
      */
     public static function allocateTo(string $cents, int $n): array
     {
-        if ($n === 0) {
-            throw ZeroPartsException::becauseNumberOfPartsIsZero();
-        }
-        if ($n < 0) {
-            throw MoneyAllocationException::becauseNumberOfPartsIsNegative($n);
-        }
+        Assert::numberOfParts($n)->isNonZero();
+        Assert::numberOfParts($n)->isNonNegative();
         return self::allocate($cents, ...array_fill(0, $n, 1));
     }
 
@@ -121,9 +112,7 @@ final class Allocator
         $numbers = [];
         foreach ($ratios as $ratio) {
             $number = Assert::that($ratio)->asRatioInDecimalNotation();
-            if (str_starts_with($number, '-') && bccomp($number, '0', strlen($number)) !== 0) {
-                throw MoneyAllocationException::becauseRatioIsNegative($ratio);
-            }
+            Assert::that($number)->isNonNegativeRatio();
             $decimalPlaces = max($decimalPlaces, strlen(explode('.', $number, limit: 2)[1] ?? ''));
             $numbers[] = $number;
         }

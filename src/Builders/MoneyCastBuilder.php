@@ -8,8 +8,6 @@ use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Database\Eloquent\Model;
 use JosefTraxler\LaravelMoney\Contracts\Currencyable;
 use JosefTraxler\LaravelMoney\Contracts\Money;
-use JosefTraxler\LaravelMoney\Exceptions\InvalidCurrencyException;
-use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Support\Assert;
 
 class MoneyCastBuilder
@@ -114,14 +112,7 @@ class MoneyCastBuilder
                 }
 
                 if (! $value instanceof Money) {
-                    if (! is_numeric($value)) {
-                        throw InvalidNumberException::becauseCastValueIsNeitherMoneyNorNumber($value);
-                    }
-                    // a float would be rounded silently, unlike a numeric-string with the same digits
-                    if (is_float($value)) {
-                        throw InvalidNumberException::becauseFloatIsAssignedToCast();
-                    }
-                    $normalized = ($this->normalizeValue)($value);
+                    $normalized = ($this->normalizeValue)(Assert::castValue($value)->asNumber());
 
                     // the currency column may be changed after the amount (e.g. in the same fill()),
                     // so the amount is normalized by its precision only on reading
@@ -152,11 +143,7 @@ class MoneyCastBuilder
                     $currency = \JosefTraxler\LaravelMoney\Currency::of($currency);
                 }
 
-                if (! $currency instanceof Currencyable) {
-                    throw InvalidCurrencyException::becauseCurrencyIsNeitherCodeNorCurrencyable($currency);
-                }
-
-                return $currency;
+                return Assert::castCurrency($currency)->asCurrencyable();
             }
         };
     }

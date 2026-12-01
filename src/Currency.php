@@ -31,9 +31,7 @@ class Currency implements Contracts\Currency
     {
         $code = strtoupper($code instanceof Contracts\Currencyable ? $code->getCode() : $code);
 
-        if (preg_match('/^[A-Z]{3}\z/', $code) !== 1) {
-            throw Exceptions\InvalidCurrencyException::becauseCodeIsNotIso4217($code);
-        }
+        Support\Assert::currencyCode($code)->isIso4217();
 
         return self::$instances[$code] ??= new Currency($code);
     }
