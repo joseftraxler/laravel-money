@@ -99,7 +99,8 @@ In Blade:
 The examples in this README show the expected result of an expression after `// =>`, money as its amount
 and currency code (e.g. `10.45 EUR`) and strings in quotes.
 
-Currency codes are strict ISO 4217-style codes. They must contain exactly three letters.
+Currency codes are strict ISO 4217-style codes. They must contain exactly three letters,
+otherwise `InvalidCurrencyException` is thrown.
 
 ### Currency precision
 
@@ -134,7 +135,8 @@ Money::fromDecimal(0.1 + 0.2, 'EUR'); // => 0.30 EUR
 ```
 
 A string amount with non-zero digits beyond the [currency precision](#currency-precision) (e.g. `"123.456"`)
-throws `InvalidNumberException` instead of losing them, zeros beyond it are accepted. The exception extends
+throws `InvalidNumberException` instead of losing them, zeros beyond it are accepted. A string that is not
+a number in decimal notation (e.g. `"1e2"` or `" 10"`) throws `InvalidNumberException` too. The exception extends
 `\InvalidArgumentException`. Floats are rounded to the precision, which removes their binary representation errors.
 
 ### From cents
@@ -177,6 +179,25 @@ Such a separator is ambiguous when it could also group thousands (`1.000` in `cs
 A currency code or symbol of the given currency is optional. Zeros beyond the currency precision are ignored
 (`1,230` is `1.23 CZK`). An amount in another format or with non-zero digits beyond the currency precision,
 which would be lost, throws `InvalidNumberException`, which extends `\InvalidArgumentException`.
+
+### From JSON
+
+Money is serialized to JSON by `toJson()` or `json_encode()` with the decimal as a string,
+`fromJson()` creates it back:
+
+```php
+use JosefTraxler\LaravelMoney\Money;
+
+Money::EUR('19.99')->toJson(); // => '{"decimal":"19.99","currency":"EUR"}'
+Money::fromJson('{"decimal":"19.99","currency":"EUR"}'); // => 19.99 EUR
+Money::fromJson('{"decimal":20,"currency":"EUR"}'); // => 20.00 EUR
+```
+
+The decimal string follows the same rules as in [`fromDecimal()`](#from-decimal). A JSON integer is converted
+exactly, even beyond `PHP_INT_MAX`. A JSON number with a fractional part or an exponent (e.g. `12.34`)
+has already been rounded as a float when the JSON is decoded, so it throws `InvalidJsonException`
+instead of being accepted inexactly. Invalid JSON, a missing key or a currency that is not
+a non-empty string throw `InvalidJsonException` too.
 
 ### Numeric strings are recommended
 
@@ -623,6 +644,29 @@ instead of being truncated, `"150.00"` is accepted.
 ### Strict currency codes
 
 Currency codes are validated as three-letter ISO 4217-style codes. Whitespace is not trimmed automatically. This is intentional: invalid or unnormalized input should be handled before creating a currency value.
+
+### Exceptions
+
+All exceptions thrown because of invalid input – `InvalidNumberException`, `InvalidCurrencyException`,
+`InvalidJsonException`, `MoneyMismatchCurrencyException`, `MoneyAllocationException` and the exceptions
+for [division by zero](#division-by-zero) – implement the `MoneyException` interface and extend
+`\InvalidArgumentException`, so input from users or other systems can be validated by catching one of them:
+
+<!-- readme-example: skip -->
+```php
+use JosefTraxler\LaravelMoney\Exceptions\MoneyException;
+use JosefTraxler\LaravelMoney\Money;
+
+try {
+    // the presence and type of the fields are checked by the request validation
+    $price = Money::fromHumanReadable($request->string('price')->toString(), $request->string('currency')->toString());
+} catch (MoneyException) {
+    // e.g. report a validation error
+}
+```
+
+An error in the configuration or in a cast definition (e.g. a cast without a currency and without a default
+currency) is a programming error, so it does not implement `MoneyException`.
 
 ### Precision caching
 

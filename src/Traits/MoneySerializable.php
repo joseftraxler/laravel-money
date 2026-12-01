@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace JosefTraxler\LaravelMoney\Traits;
 
+use JosefTraxler\LaravelMoney\Exceptions\InvalidJsonException;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
+
 /**
  * @phpstan-require-implements \JosefTraxler\LaravelMoney\Contracts\MoneyGettable
  * @phpstan-require-implements \JosefTraxler\LaravelMoney\Contracts\MoneyFactory
@@ -26,18 +29,30 @@ trait MoneySerializable
 
     public static function fromJson(string $json): static
     {
-        $data = (array) json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+        try {
+            $data = (array) json_decode($json, true, flags: JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING);
+        } catch (\JsonException $exception) {
+            throw InvalidJsonException::syntax($exception);
+        }
 
         if (! array_key_exists('decimal', $data) || ! array_key_exists('currency', $data)) {
-            throw new \InvalidArgumentException('JSON data must contain "decimal" and "currency" keys');
+            throw InvalidJsonException::missingKeys();
         }
-        if (! is_numeric($data['decimal'])) {
-            throw new \InvalidArgumentException('JSON decimal must be numeric');
+        // toJson() writes the decimal as a string, a JSON number with a fractional part or an exponent
+        // has already been rounded as a float
+        if (! is_string($data['decimal']) && ! is_int($data['decimal'])) {
+            throw InvalidJsonException::decimal($data['decimal']);
         }
         if (! is_string($data['currency']) || $data['currency'] === '') {
-            throw new \InvalidArgumentException('JSON currency must be a non-empty string');
+            throw InvalidJsonException::currency();
         }
 
-        return static::fromDecimal($data['decimal'], $data['currency']);
+        // integers are passed as strings to be converted exactly, those beyond PHP_INT_MAX are decoded as strings
+        $decimal = (string) $data['decimal'];
+        if (! is_numeric($decimal)) {
+            throw InvalidNumberException::notation($decimal);
+        }
+
+        return static::fromDecimal($decimal, $data['currency']);
     }
 }

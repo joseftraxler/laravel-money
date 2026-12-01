@@ -240,8 +240,8 @@ final class MoneyInitiatorsTest extends TestCase
     #[TestWith(["1.5\n"], 'decimal with trailing newline')]
     public function testThrowsExceptionForAnInvalidAmount(string $amount): void
     {
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Amount must be a numeric-string or a float.');
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage(sprintf('Amount must be an integer or a number in decimal notation, "%s" given.', $amount));
 
         new Money($amount, 'EUR');
     }
@@ -251,8 +251,8 @@ final class MoneyInitiatorsTest extends TestCase
     #[TestWith(["10\n"], 'cents with trailing newline')]
     public function testThrowsExceptionForAnInvalidCentsAmount(string $cents): void
     {
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Amount must be a numeric-string or a float.');
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage(sprintf('Amount must be an integer or a number in decimal notation, "%s" given.', $cents));
 
         Money::fromCents($cents, 'EUR');
     }

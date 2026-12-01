@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace JosefTraxler\LaravelMoney\Exceptions;
 
 /**
- * Thrown when a multiplier, a divisor or a ratio is a string that is not a number in decimal notation (e.g. "1e2" or " 2")
- * or when a localized amount cannot be parsed, an amount has non-zero digits beyond the currency precision
+ * Thrown when an amount, a multiplier, a divisor or a ratio is a string that is not a number in decimal notation
+ * (e.g. "1e2" or " 2"), when a value assigned to a money cast is neither money nor a number,
+ * when a localized amount cannot be parsed, an amount has non-zero digits beyond the currency precision
  * or cents have a non-zero fractional part.
  */
 final class InvalidNumberException extends \InvalidArgumentException implements MoneyException
@@ -24,6 +25,19 @@ final class InvalidNumberException extends \InvalidArgumentException implements 
     public static function ratio(string $ratio): self
     {
         return new self(self::message('Ratio', $ratio));
+    }
+
+    public static function notation(string $amount): self
+    {
+        return new self(self::message('Amount', $amount));
+    }
+
+    public static function castValue(mixed $value): self
+    {
+        return new self(sprintf(
+            'Value must be a Money instance or a number, %s given.',
+            is_string($value) ? '"' . $value . '"' : get_debug_type($value),
+        ));
     }
 
     public static function amount(string $amount, string $locale): self

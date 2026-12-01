@@ -16,7 +16,8 @@ trait MoneyNormalizer
     /**
      * @return numeric-string
      *
-     * @throws InvalidNumberException when a string amount has non-zero digits beyond the currency precision
+     * @throws InvalidNumberException when the amount is not a number in decimal notation
+     *                                or a string amount has non-zero digits beyond the currency precision
      */
     private static function normalizeAmountInMajorUnit(
         string|float|int $amountInMajorUnit,
@@ -51,7 +52,7 @@ trait MoneyNormalizer
     /**
      * @return numeric-string
      *
-     * @throws InvalidNumberException when the cents have a non-zero fractional part
+     * @throws InvalidNumberException when the cents are not a number in decimal notation or have a non-zero fractional part
      */
     private static function centsToDecimal(int|string $cents, int $precision): string
     {
@@ -73,7 +74,11 @@ trait MoneyNormalizer
         return $sign . substr_replace($digits, '.', strlen($digits) - $precision, 0);
     }
 
-    /** @return numeric-string */
+    /**
+     * @return numeric-string
+     *
+     * @throws InvalidNumberException when the amount is not a number in decimal notation
+     */
     private static function normalizeAmount(int|float|string $amount, int $precision): string
     {
         if (is_float($amount) || is_int($amount)) {
@@ -86,7 +91,7 @@ trait MoneyNormalizer
         }
 
         if (preg_match('/^[+-]?\d+(\.\d+)?\z/', $amount) !== 1) {
-            throw new \InvalidArgumentException('Amount must be a numeric-string or a float.');
+            throw InvalidNumberException::notation($amount);
         }
 
         $parts = explode('.', ltrim($amount, '+'));

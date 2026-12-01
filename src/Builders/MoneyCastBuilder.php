@@ -8,6 +8,8 @@ use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Database\Eloquent\Model;
 use JosefTraxler\LaravelMoney\Contracts\Currencyable;
 use JosefTraxler\LaravelMoney\Contracts\Money;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidCurrencyException;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 
 class MoneyCastBuilder
@@ -107,7 +109,7 @@ class MoneyCastBuilder
 
                 if (! $value instanceof Money) {
                     if (! is_numeric($value)) {
-                        throw new \InvalidArgumentException('Value must be Money instance or a numeric value.');
+                        throw InvalidNumberException::castValue($value);
                     }
                     return $value;
                 }
@@ -131,7 +133,7 @@ class MoneyCastBuilder
                 }
 
                 if (! $currency instanceof Currencyable) {
-                    throw new \InvalidArgumentException('Currency must be a string or instance of Currency');
+                    throw InvalidCurrencyException::type($currency);
                 }
 
                 return $currency;

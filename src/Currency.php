@@ -24,13 +24,15 @@ class Currency implements Contracts\Currency
      * Returns a currency instance by its ISO 4217 code.
      *
      * @param non-empty-string|Contracts\Currencyable $code
+     *
+     * @throws Exceptions\InvalidCurrencyException when the code is not a three-letter code
      */
     final public static function of(string|Contracts\Currencyable $code): Contracts\Currency
     {
         $code = strtoupper($code instanceof Contracts\Currencyable ? $code->getCode() : $code);
 
         if (preg_match('/^[A-Z]{3}\z/', $code) !== 1) {
-            throw new \InvalidArgumentException('Currency code must be a valid ISO 4217 code.');
+            throw Exceptions\InvalidCurrencyException::code($code);
         }
 
         return self::$instances[$code] ??= new Currency($code);
