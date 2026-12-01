@@ -68,6 +68,22 @@ rounded half away from zero to 14 decimal places, without trailing zeros and wit
 when nothing remains after it (e.g. `"0.55"`, `"1"` or `"0.66666666666667"` for 2/3).
 Both accept only an amount in the same currency, otherwise they throw `MoneyMismatchCurrencyException`.
 
+`isRatioOf()` tells whether the amount is exactly a given share of another amount, given by a numerator
+and a denominator. It compares `amount × denominator` with `total × numerator` in minor units without
+division and rounding, so also ratios that `ratioOf()` rounds, such as 2/3, are compared exactly:
+
+```php
+Money::EUR('2.00')->isRatioOf(Money::EUR('3.00'), 2, 3); // => true
+Money::EUR('2.00')->isRatioOf(Money::EUR('3.00'), 1, '1.5'); // => true
+Money::EUR('5.50')->isRatioOf(Money::EUR('10.00'), '0.55', 1); // => true
+Money::EUR('0.67')->isRatioOf(Money::EUR('1.00'), 2, 3); // => false
+Money::EUR('-2.00')->isRatioOf(Money::EUR('3.00'), 2, -3); // => true
+```
+
+The numerator and the denominator, like the multiplier, must be an integer or a numeric-string in decimal notation,
+otherwise `isRatioOf()` throws `InvalidNumberException`. Like `ratioOf()`, it accepts only an amount
+in the same currency.
+
 `round()` rounds the amount half up to the major unit, another mode and unit can be given:
 
 ```php
@@ -86,7 +102,8 @@ over `MajorUnit`, `Ten`, `Hundred`, `Thousand`, `TenThousand` and `HundredThousa
 ## Division by zero
 
 `divide()`, `mod()` and `ratioOf()` throw `DivisionByZeroException` for a zero divisor (`divide()` ignores
-digits beyond 14 decimal places, so e.g. `"0.000000000000001"` is zero too). All exceptions
+digits beyond 14 decimal places, so e.g. `"0.000000000000001"` is zero too), `isRatioOf()` for a zero total
+or a zero denominator (compared with all its decimal places, as the ratio is compared exactly). All exceptions
 thrown when a result is undefined because of division by zero – including `NoRatiosException`,
 `ZeroRatiosSumException` and `ZeroPartsException` from [allocation](#allocation) – implement
 the `ZeroDivisorException` interface, so a zero divisor, which is often an ordinary state of the data,
@@ -112,7 +129,7 @@ $share = $part->nullable()->ratioOf($total) ?? '-';
 $parts = $budget->nullable()->allocate(...$ratios) ?? [];
 ```
 
-Only `ratioOf()`, `divide()`, `mod()`, `allocate()` and `allocateTo()` can be called through `nullable()`.
+Only `ratioOf()`, `isRatioOf()`, `divide()`, `mod()`, `allocate()` and `allocateTo()` can be called through `nullable()`.
 Other errors still throw, e.g. `MoneyMismatchCurrencyException` or `MoneyAllocationException` for a negative ratio.
 
 ## Allocation

@@ -37,6 +37,8 @@ final class TestExampleAssertTypes
         assertType('int', Assert::thatAmount($integer)->isInDecimalNotation()->value());
         assertType('int|numeric-string', Assert::thatMultiplier($number)->isInDecimalNotation()->value());
         assertType('int|numeric-string', Assert::thatDivisor($number)->isInDecimalNotation()->isNonZero()->value());
+        assertType('int|numeric-string', Assert::thatNumerator($number)->isInDecimalNotation()->value());
+        assertType('int|numeric-string', Assert::thatDenominator($number)->isInDecimalNotation()->isNonZero()->value());
         assertType('int|numeric-string', Assert::thatRatio($number)->isInDecimalNotation()->isNonNegative()->value());
         assertType('int|string', Assert::thatCents($number)->hasNoNonZeroFraction()->value());
         assertType('non-empty-list<int|string>', Assert::thatRatios($ratios)->areGiven()->areNotAllZero()->value());
