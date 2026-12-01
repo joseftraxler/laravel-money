@@ -40,7 +40,7 @@ final class Calculator
      */
     public static function hasDigitsBeyond(string $number, int $decimalPlaces): bool
     {
-        return trim(substr(explode('.', $number, 2)[1] ?? '', $decimalPlaces), '0') !== '';
+        return trim(substr(explode('.', $number, limit: 2)[1] ?? '', $decimalPlaces), '0') !== '';
     }
 
     /**
@@ -51,7 +51,7 @@ final class Calculator
     public static function add(string $cents, string ...$addends): string
     {
         foreach ($addends as $addend) {
-            $cents = bcadd($cents, $addend, 0);
+            $cents = bcadd($cents, $addend, scale: 0);
         }
         return $cents;
     }
@@ -64,7 +64,7 @@ final class Calculator
     public static function subtract(string $cents, string ...$subtrahends): string
     {
         foreach ($subtrahends as $subtrahend) {
-            $cents = bcsub($cents, $subtrahend, 0);
+            $cents = bcsub($cents, $subtrahend, scale: 0);
         }
         return $cents;
     }
@@ -98,7 +98,7 @@ final class Calculator
      */
     public static function mod(string $cents, string $divisor): string
     {
-        return bcmod($cents, $divisor, 0);
+        return bcmod($cents, $divisor, scale: 0);
     }
 
     /**
@@ -108,7 +108,7 @@ final class Calculator
      */
     public static function compare(string $a, string $b): int
     {
-        return bccomp($a, $b, 0);
+        return bccomp($a, $b, scale: 0);
     }
 
     /**
@@ -117,7 +117,7 @@ final class Calculator
      */
     public static function absolute(string $cents): string
     {
-        return self::isNegative($cents) ? bcsub('0', $cents, 0) : $cents;
+        return self::isNegative($cents) ? bcsub('0', $cents, scale: 0) : $cents;
     }
 
     /**
@@ -126,7 +126,7 @@ final class Calculator
      */
     public static function negative(string $cents): string
     {
-        return bcsub('0', $cents, 0);
+        return bcsub('0', $cents, scale: 0);
     }
 
     /**
@@ -141,8 +141,8 @@ final class Calculator
         if ($unit === 0) {
             return $cents;
         }
-        $factor = bcpow('10', (string) $unit, 0);
-        return bcmul(self::round(bcdiv($cents, $factor, $unit), $mode), $factor, 0);
+        $factor = bcpow('10', (string) $unit, scale: 0);
+        return bcmul(self::round(bcdiv($cents, $factor, $unit), $mode), $factor, scale: 0);
     }
 
     /**
@@ -155,8 +155,8 @@ final class Calculator
     {
         $negative = self::isNegative($number);
         // bcmath truncates towards zero
-        $truncated = bcadd($number, '0', 0);
-        $fraction = rtrim(explode('.', $number, 2)[1] ?? '', '0');
+        $truncated = bcadd($number, '0', scale: 0);
+        $fraction = rtrim(explode('.', $number, limit: 2)[1] ?? '', '0');
 
         if ($fraction === '') {
             return $truncated;
@@ -176,7 +176,7 @@ final class Calculator
             },
         };
 
-        return $awayFromZero ? bcadd($truncated, $negative ? '-1' : '1', 0) : $truncated;
+        return $awayFromZero ? bcadd($truncated, $negative ? '-1' : '1', scale: 0) : $truncated;
     }
 
     /**

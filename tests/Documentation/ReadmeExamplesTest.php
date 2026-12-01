@@ -107,7 +107,7 @@ final class ReadmeExamplesTest extends TestCase
                     $sign = '-';
                 }
 
-                $php .= var_export(self::money($sign . $token->text, $currency->text), true);
+                $php .= var_export(self::money($sign . $token->text, $currency->text), return: true);
                 $i += 2;
 
                 continue;
@@ -192,7 +192,7 @@ final class ReadmeExamplesTest extends TestCase
         }
 
         set_error_handler(static function (int $severity, string $message, string $file, int $errorLine): never {
-            throw new ErrorException($message, 0, $severity, $file, $errorLine);
+            throw new ErrorException($message, code: 0, severity: $severity, filename: $file, line: $errorLine);
         });
 
         try {

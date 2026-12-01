@@ -45,7 +45,7 @@ final class AmountParser
                 '.' => ',',
                 default => null,
             };
-            if ($alternative !== null && ! in_array($alternative, $groupingSeparators, true)) {
+            if ($alternative !== null && ! in_array($alternative, $groupingSeparators, strict: true)) {
                 $alternativeDecimalSeparators[] = $alternative;
             }
         }
@@ -82,7 +82,7 @@ final class AmountParser
         // e.g. "1.000" in cs_CZ, where the dot may be typed to group thousands as well as to separate decimals;
         // "1234.560" is not ambiguous, because the dot cannot group thousands there
         if (
-            in_array($matches['separator'], $alternativeDecimalSeparators, true)
+            in_array($matches['separator'], $alternativeDecimalSeparators, strict: true)
             && count($groups) === 1
             && self::hasValidGroups([$groups[0], $fraction], $formatter)
         ) {
@@ -138,7 +138,7 @@ final class AmountParser
         return match (true) {
             preg_match('/^[' . self::SPACES . ']$/u', $separator) === 1 => [' ', "\u{00A0}", "\u{202F}"],
             // the version of ICU decides whether e.g. de_CH groups with a typographic or a straight apostrophe
-            in_array($separator, ["'", "\u{2019}"], true) => ["'", "\u{2019}"],
+            in_array($separator, ["'", "\u{2019}"], strict: true) => ["'", "\u{2019}"],
             default => [],
         };
     }

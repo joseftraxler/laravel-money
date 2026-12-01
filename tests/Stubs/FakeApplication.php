@@ -81,7 +81,7 @@ final class FakeApplication implements Application, ArrayAccess
      */
     public function environment(...$environments)
     {
-        return count($environments) === 0 ? 'testing' : in_array('testing', $environments, true);
+        return count($environments) === 0 ? 'testing' : in_array('testing', $environments, strict: true);
     }
 
     public function runningInConsole()

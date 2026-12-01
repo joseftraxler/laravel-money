@@ -30,7 +30,7 @@ trait MoneySerializable
     public static function fromJson(string $json): static
     {
         try {
-            $data = (array) json_decode($json, true, flags: JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING);
+            $data = (array) json_decode($json, associative: true, flags: JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING);
         } catch (\JsonException $exception) {
             throw InvalidJsonException::syntax($exception);
         }

@@ -66,7 +66,7 @@ final class MoneyphpComparisonTest extends TestCase
     {
         foreach (self::amounts() as $amount) {
             foreach (self::factors() as $factor) {
-                if (bccomp($factor, '0', 14) === 0) {
+                if (bccomp($factor, '0', scale: 14) === 0) {
                     continue;
                 }
                 foreach (self::roundModesOfMoneyphp() as $mode) {
@@ -149,7 +149,7 @@ final class MoneyphpComparisonTest extends TestCase
                             $this->assertSame('0', $money->round($mode, $unit)->getCents());
                             continue;
                         }
-                        if (strlen(ltrim($amount, '-')) < $centsUnit && in_array($mode, [RoundMode::Up, RoundMode::Down], true)) {
+                        if (strlen(ltrim($amount, '-')) < $centsUnit && in_array($mode, [RoundMode::Up, RoundMode::Down], strict: true)) {
                             // moneyphp rounds amounts with fewer digits than the unit to zero even up or down,
                             // the correct result is zero or the unit with the sign of the rounding direction
                             $this->assertSame(
@@ -275,7 +275,7 @@ final class MoneyphpComparisonTest extends TestCase
     {
         return array_values(array_filter(
             RoundMode::cases(),
-            static fn (RoundMode $mode): bool => ! in_array($mode, [RoundMode::TowardsZero, RoundMode::AwayFromZero], true),
+            static fn (RoundMode $mode): bool => ! in_array($mode, [RoundMode::TowardsZero, RoundMode::AwayFromZero], strict: true),
         ));
     }
 

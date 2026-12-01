@@ -74,6 +74,6 @@ final class AsMoney
         }
         /** @var numeric-string $value */
         $value = (string) $value;
-        return bcadd($value, '0', 0);
+        return bcadd($value, '0', scale: 0);
     }
 }

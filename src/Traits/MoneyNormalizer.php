@@ -56,9 +56,9 @@ trait MoneyNormalizer
      */
     private static function centsToDecimal(int|string $cents, int $precision): string
     {
-        $normalized = self::normalizeAmount($cents, 0);
+        $normalized = self::normalizeAmount($cents, precision: 0);
         // zeros in the fraction (e.g. "150.00" from a DECIMAL column) do not change the amount, other digits would be lost
-        if (Calculator::hasDigitsBeyond((string) $cents, 0)) {
+        if (Calculator::hasDigitsBeyond((string) $cents, decimalPlaces: 0)) {
             throw InvalidNumberException::cents((string) $cents);
         }
         if ($precision === 0) {
@@ -71,7 +71,7 @@ trait MoneyNormalizer
         }
 
         /** @var numeric-string */
-        return $sign . substr_replace($digits, '.', strlen($digits) - $precision, 0);
+        return $sign . substr_replace($digits, '.', strlen($digits) - $precision, length: 0);
     }
 
     /**
