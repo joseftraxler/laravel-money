@@ -6,7 +6,7 @@ namespace JosefTraxler\LaravelMoney\Traits;
 
 use JosefTraxler\LaravelMoney\Contracts\Currency;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
-use JosefTraxler\LaravelMoney\Support\Calculator;
+use JosefTraxler\LaravelMoney\Support\Assert;
 
 /**
  * @phpstan-require-implements \JosefTraxler\LaravelMoney\Contracts\Money
@@ -27,8 +27,8 @@ trait MoneyNormalizer
         $normalized = self::normalizeAmount($amountInMajorUnit, $precision);
         // zeros beyond the precision (e.g. "0.9900" from a DECIMAL(10,4) column) do not change the amount,
         // other digits would be lost; floats are rounded to the precision instead
-        if (is_string($amountInMajorUnit) && Calculator::hasDigitsBeyond($amountInMajorUnit, $precision)) {
-            throw InvalidNumberException::decimalPlaces($amountInMajorUnit, $precision);
+        if (is_string($amountInMajorUnit)) {
+            Assert::that($amountInMajorUnit)->hasNoNonZeroDigitsBeyond($precision);
         }
         return $normalized;
     }
@@ -58,9 +58,7 @@ trait MoneyNormalizer
     {
         $normalized = self::normalizeAmount($cents, precision: 0);
         // zeros in the fraction (e.g. "150.00" from a DECIMAL column) do not change the amount, other digits would be lost
-        if (Calculator::hasDigitsBeyond((string) $cents, decimalPlaces: 0)) {
-            throw InvalidNumberException::cents((string) $cents);
-        }
+        Assert::that($cents)->isWholeNumberOfCents();
         if ($precision === 0) {
             return $normalized;
         }
@@ -93,9 +91,7 @@ trait MoneyNormalizer
             );
         }
 
-        if (! Calculator::isAmountNotation($amount)) {
-            throw InvalidNumberException::notation($amount);
-        }
+        $amount = Assert::that($amount)->asAmountInDecimalNotation();
 
         $parts = explode('.', ltrim($amount, '+'));
 

@@ -12,7 +12,7 @@ final class MoneyMismatchCurrencyException extends \InvalidArgumentException imp
      * @param non-empty-string|Currencyable $expected
      * @param non-empty-string|Currencyable $actual
      */
-    public static function make(string|Currencyable $expected, string|Currencyable $actual): self
+    public static function becauseCurrenciesDiffer(string|Currencyable $expected, string|Currencyable $actual): self
     {
         return new self(
             sprintf(

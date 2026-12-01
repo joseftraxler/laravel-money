@@ -7,11 +7,9 @@ namespace JosefTraxler\LaravelMoney\Traits;
 use JosefTraxler\LaravelMoney\Contracts\Money;
 use JosefTraxler\LaravelMoney\Enums\RoundMode;
 use JosefTraxler\LaravelMoney\Enums\RoundUnit;
-use JosefTraxler\LaravelMoney\Exceptions\DivisionByZeroException;
-use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
-use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\NullableMoney;
 use JosefTraxler\LaravelMoney\Support\Allocator;
+use JosefTraxler\LaravelMoney\Support\Assert;
 use JosefTraxler\LaravelMoney\Support\Calculator;
 
 /**
@@ -22,7 +20,7 @@ trait MoneyCalculator
 {
     public function add(Money ...$money): static
     {
-        $this->assertSameCurrency(...$money);
+        Assert::that($this)->hasSameCurrencyAs(...$money);
         return static::fromCents(
             Calculator::add($this->getCents(), ...array_map(static fn (Money $m): string => $m->getCents(), array_values($money))),
             $this->getCurrency(),
@@ -31,7 +29,7 @@ trait MoneyCalculator
 
     public function subtract(Money ...$money): static
     {
-        $this->assertSameCurrency(...$money);
+        Assert::that($this)->hasSameCurrencyAs(...$money);
         return static::fromCents(
             Calculator::subtract($this->getCents(), ...array_map(static fn (Money $m): string => $m->getCents(), array_values($money))),
             $this->getCurrency(),
@@ -73,25 +71,17 @@ trait MoneyCalculator
 
     public function multiply(int|string $multiplier, RoundMode $mode = RoundMode::HalfUp): static
     {
-        if (is_string($multiplier) && ! Calculator::isDecimalNotation($multiplier)) {
-            throw InvalidNumberException::multiplier($multiplier);
-        }
+        $multiplier = Assert::that($multiplier)->asMultiplierInDecimalNotation();
         return static::fromCents(
-            Calculator::multiply($this->getCents(), (string) $multiplier, $mode),
+            Calculator::multiply($this->getCents(), $multiplier, $mode),
             $this->getCurrency(),
         );
     }
 
     public function divide(int|string $divisor, RoundMode $mode = RoundMode::HalfUp): static
     {
-        if (is_string($divisor) && ! Calculator::isDecimalNotation($divisor)) {
-            throw InvalidNumberException::divisor($divisor);
-        }
-        $divisor = (string) $divisor;
-        // digits beyond the scale of the calculation are ignored, so they make no divisor non-zero
-        if (bccomp($divisor, '0', Calculator::SCALE) === 0) {
-            throw DivisionByZeroException::divide();
-        }
+        $divisor = Assert::that($divisor)->asDivisorInDecimalNotation();
+        Assert::that($divisor)->isNonZeroDivisor();
         return static::fromCents(
             Calculator::divide($this->getCents(), $divisor, $mode),
             $this->getCurrency(),
@@ -100,10 +90,8 @@ trait MoneyCalculator
 
     public function mod(Money $divisor): static
     {
-        $this->assertSameCurrency($divisor);
-        if ($divisor->isZero()) {
-            throw DivisionByZeroException::mod();
-        }
+        Assert::that($this)->hasSameCurrencyAs($divisor);
+        Assert::that($divisor)->isNonZeroRemainderDivisor();
         return static::fromCents(
             Calculator::mod($this->getCents(), $divisor->getCents()),
             $this->getCurrency(),
@@ -112,10 +100,8 @@ trait MoneyCalculator
 
     public function ratioOf(Money $money): string
     {
-        $this->assertSameCurrency($money);
-        if ($money->isZero()) {
-            throw DivisionByZeroException::ratioOf();
-        }
+        Assert::that($this)->hasSameCurrencyAs($money);
+        Assert::that($money)->isNonZeroRatioDenominator();
         return bcdiv($this->getCents(), $money->getCents(), Calculator::SCALE);
     }
 
@@ -208,7 +194,7 @@ trait MoneyCalculator
 
     public function compare(Money $money): int
     {
-        $this->assertSameCurrency($money);
+        Assert::that($this)->hasSameCurrencyAs($money);
         return Calculator::compare($this->getCents(), $money->getCents());
     }
 
@@ -223,20 +209,5 @@ trait MoneyCalculator
     private static function asStatic(Money $money): static
     {
         return $money instanceof static ? $money : static::fromCents($money->getCents(), $money->getCurrency());
-    }
-
-    /**
-     * @throws MoneyMismatchCurrencyException
-     */
-    private function assertSameCurrency(Money ...$money): void
-    {
-        foreach ($money as $m) {
-            if (! $this->isSameCurrency($m)) {
-                throw MoneyMismatchCurrencyException::make(
-                    expected: $this->getCurrency(),
-                    actual: $m->getCurrency(),
-                );
-            }
-        }
     }
 }

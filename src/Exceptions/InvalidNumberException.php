@@ -14,27 +14,27 @@ namespace JosefTraxler\LaravelMoney\Exceptions;
  */
 final class InvalidNumberException extends \InvalidArgumentException implements MoneyException
 {
-    public static function multiplier(string $multiplier): self
+    public static function becauseMultiplierIsNotInDecimalNotation(string $multiplier): self
     {
         return new self(self::message('Multiplier', $multiplier));
     }
 
-    public static function divisor(string $divisor): self
+    public static function becauseDivisorIsNotInDecimalNotation(string $divisor): self
     {
         return new self(self::message('Divisor', $divisor));
     }
 
-    public static function ratio(string $ratio): self
+    public static function becauseRatioIsNotInDecimalNotation(string $ratio): self
     {
         return new self(self::message('Ratio', $ratio));
     }
 
-    public static function notation(string $amount): self
+    public static function becauseAmountIsNotInDecimalNotation(string $amount): self
     {
         return new self(self::message('Amount', $amount));
     }
 
-    public static function castValue(mixed $value): self
+    public static function becauseCastValueIsNeitherMoneyNorNumber(mixed $value): self
     {
         return new self(sprintf(
             'Value must be a Money instance or a number, %s given.',
@@ -42,7 +42,7 @@ final class InvalidNumberException extends \InvalidArgumentException implements 
         ));
     }
 
-    public static function castFloat(): self
+    public static function becauseFloatIsAssignedToCast(): self
     {
         return new self('Float amount cannot be assigned to a money cast, use a numeric-string or Money, e.g. Money::fromDecimal() rounds a float to the currency precision.');
     }
@@ -50,7 +50,7 @@ final class InvalidNumberException extends \InvalidArgumentException implements 
     /**
      * Cents of a money cast, unlike Money::fromCents(), must not have a decimal point (e.g. "150.00").
      */
-    public static function castCents(mixed $cents): self
+    public static function becauseCastCentsAreNotInteger(mixed $cents): self
     {
         return new self(sprintf(
             'Cents must be an integer or a numeric-string without a decimal point, "%s" given.',
@@ -62,17 +62,17 @@ final class InvalidNumberException extends \InvalidArgumentException implements 
         ));
     }
 
-    public static function amount(string $amount, string $locale): self
+    public static function becauseAmountIsNotInLocaleFormat(string $amount, string $locale): self
     {
         return new self(sprintf('Amount must be a number in the format of the locale "%s", "%s" given.', $locale, $amount));
     }
 
-    public static function decimalPlaces(string $amount, int $precision): self
+    public static function becauseAmountHasNonZeroDigitsBeyondPrecision(string $amount, int $precision): self
     {
         return new self(sprintf('Amount must not have non-zero digits beyond the currency precision of %d decimal places, "%s" given.', $precision, $amount));
     }
 
-    public static function cents(string $cents): self
+    public static function becauseCentsHaveNonZeroFraction(string $cents): self
     {
         return new self(sprintf('Cents must not have a non-zero fractional part, "%s" given.', $cents));
     }

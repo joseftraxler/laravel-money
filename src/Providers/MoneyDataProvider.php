@@ -29,7 +29,7 @@ class MoneyDataProvider implements MoneyDataProviderInterface
             return null;
         }
         if (! is_string($defaultCode)) {
-            throw InvalidConfigurationException::defaultCurrency();
+            throw InvalidConfigurationException::becauseDefaultCurrencyIsNotString();
         }
         return \JosefTraxler\LaravelMoney\Currency::of($defaultCode);
     }
@@ -59,10 +59,10 @@ class MoneyDataProvider implements MoneyDataProviderInterface
                 ?? $this->getDefaultPrecision($currency),
             FILTER_VALIDATE_INT,
             FILTER_NULL_ON_FAILURE,
-        ) ?? throw InvalidConfigurationException::precision($currency->getCode());
+        ) ?? throw InvalidConfigurationException::becausePrecisionIsNotInteger($currency->getCode());
 
         if ($result < 0) {
-            throw InvalidConfigurationException::negativePrecision($currency->getCode());
+            throw InvalidConfigurationException::becausePrecisionIsNegative($currency->getCode());
         }
 
         return $result;
@@ -79,10 +79,10 @@ class MoneyDataProvider implements MoneyDataProviderInterface
             ) ?? $this->detectDefaultPrecision($currency),
             FILTER_VALIDATE_INT,
             FILTER_NULL_ON_FAILURE,
-        ) ?? throw InvalidConfigurationException::defaultPrecision();
+        ) ?? throw InvalidConfigurationException::becauseDefaultPrecisionIsNotInteger();
 
         if ($result < 0) {
-            throw InvalidConfigurationException::negativeDefaultPrecision();
+            throw InvalidConfigurationException::becauseDefaultPrecisionIsNegative();
         }
 
         return $result;

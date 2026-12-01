@@ -10,7 +10,7 @@ use JosefTraxler\LaravelMoney\Contracts\Currencyable;
 use JosefTraxler\LaravelMoney\Contracts\Money;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidCurrencyException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
-use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
+use JosefTraxler\LaravelMoney\Support\Assert;
 
 class MoneyCastBuilder
 {
@@ -37,12 +37,7 @@ class MoneyCastBuilder
             getCurrency: fn (Model $model) => $currency,
             isCurrencyFromColumn: false,
             setCurrency: function (Money $money) use ($currency) {
-                if (! $money->getCurrency()->equals($currency)) {
-                    throw MoneyMismatchCurrencyException::make(
-                        expected: $currency,
-                        actual: $money->getCurrency(),
-                    );
-                }
+                Assert::that($money)->hasCurrency($currency);
                 return [];
             },
         );
@@ -120,11 +115,11 @@ class MoneyCastBuilder
 
                 if (! $value instanceof Money) {
                     if (! is_numeric($value)) {
-                        throw InvalidNumberException::castValue($value);
+                        throw InvalidNumberException::becauseCastValueIsNeitherMoneyNorNumber($value);
                     }
                     // a float would be rounded silently, unlike a numeric-string with the same digits
                     if (is_float($value)) {
-                        throw InvalidNumberException::castFloat();
+                        throw InvalidNumberException::becauseFloatIsAssignedToCast();
                     }
                     $normalized = ($this->normalizeValue)($value);
 
@@ -158,7 +153,7 @@ class MoneyCastBuilder
                 }
 
                 if (! $currency instanceof Currencyable) {
-                    throw InvalidCurrencyException::type($currency);
+                    throw InvalidCurrencyException::becauseCurrencyIsNeitherCodeNorCurrencyable($currency);
                 }
 
                 return $currency;

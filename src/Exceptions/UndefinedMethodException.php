@@ -10,7 +10,7 @@ namespace JosefTraxler\LaravelMoney\Exceptions;
  */
 final class UndefinedMethodException extends \BadMethodCallException implements MoneyException
 {
-    public static function make(string $class, string $method): self
+    public static function becauseMethodDoesNotExist(string $class, string $method): self
     {
         return new self(sprintf('Method %s does not exist in %s', $method, $class));
     }

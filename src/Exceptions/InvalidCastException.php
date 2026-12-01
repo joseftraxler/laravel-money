@@ -10,12 +10,12 @@ namespace JosefTraxler\LaravelMoney\Exceptions;
  */
 final class InvalidCastException extends \InvalidArgumentException implements MoneyException
 {
-    public static function missingCurrency(): self
+    public static function becauseCurrencyIsMissing(): self
     {
         return new self('Money cast requires currency argument.');
     }
 
-    public static function storage(string $storage): self
+    public static function becauseStorageIsUnsupported(string $storage): self
     {
         return new self(sprintf('Money cast storage must be "decimal" or "cents", "%s" given.', $storage));
     }
