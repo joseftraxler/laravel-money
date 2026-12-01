@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace JosefTraxler\LaravelMoney\Exceptions;
 
 /**
- * Thrown when an amount, a multiplier, a divisor or a ratio is a string that is not a number in decimal notation
- * (e.g. "1e2" or " 2"), when a value assigned to a money cast is neither money nor a number,
- * when a localized amount cannot be parsed, an amount has non-zero digits beyond the currency precision
- * or cents have a non-zero fractional part.
+ * Thrown when
+ * - an amount, a multiplier, a divisor or a ratio is a string that is not a number in decimal notation (e.g. "1e2" or " 2"),
+ * - a localized amount cannot be parsed,
+ * - an amount has non-zero digits beyond the currency precision or cents have a non-zero fractional part,
+ * - a value assigned to a money cast is neither money nor a number or is a float,
+ * - cents of a money cast are not an integer without a decimal point.
  */
 final class InvalidNumberException extends \InvalidArgumentException implements MoneyException
 {
@@ -37,6 +39,26 @@ final class InvalidNumberException extends \InvalidArgumentException implements 
         return new self(sprintf(
             'Value must be a Money instance or a number, %s given.',
             is_string($value) ? '"' . $value . '"' : get_debug_type($value),
+        ));
+    }
+
+    public static function castFloat(): self
+    {
+        return new self('Float amount cannot be assigned to a money cast, use a numeric-string or Money, e.g. Money::fromDecimal() rounds a float to the currency precision.');
+    }
+
+    /**
+     * Cents of a money cast, unlike Money::fromCents(), must not have a decimal point (e.g. "150.00").
+     */
+    public static function castCents(mixed $cents): self
+    {
+        return new self(sprintf(
+            'Cents must be an integer or a numeric-string without a decimal point, "%s" given.',
+            match (true) {
+                is_string($cents) => $cents,
+                is_float($cents) => var_export($cents, return: true),
+                default => get_debug_type($cents),
+            },
         ));
     }
 
