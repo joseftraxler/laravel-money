@@ -26,15 +26,10 @@ class MoneyDataProvider implements MoneyDataProviderInterface
     public function defaultCurrency(): ?Currency
     {
         $defaultCode = $this->config->get('money.default_currency');
-        if (is_null($defaultCode)) {
+        if (is_null($defaultCode) || $defaultCode === '') {
             return null;
         }
-        // an empty string passes as a string, so it is checked after the type without changing the result
-        $defaultCode = Assert::config($defaultCode)->asDefaultCurrencyCode();
-        if ($defaultCode === '') {
-            return null;
-        }
-        return \JosefTraxler\LaravelMoney\Currency::of($defaultCode);
+        return \JosefTraxler\LaravelMoney\Currency::of(Assert::thatConfig($defaultCode)->isStringDefaultCurrency()->value());
     }
 
     /**
@@ -57,10 +52,15 @@ class MoneyDataProvider implements MoneyDataProviderInterface
      */
     private function resolvePrecision(Currency $currency): int
     {
-        return Assert::config(
+        // a string (e.g. "2" from an environment variable) is converted to an integer, an invalid value to null
+        $precision = filter_var(
             $this->config->get('money.currencies.' . $currency->getCode() . '.precision')
                 ?? $this->getDefaultPrecision($currency),
-        )->asNonNegativePrecisionOf($currency->getCode());
+            FILTER_VALIDATE_INT,
+            FILTER_NULL_ON_FAILURE,
+        );
+
+        return Assert::thatConfig($precision)->isNonNegativePrecisionOf($currency->getCode())->value();
     }
 
     /**
@@ -68,11 +68,16 @@ class MoneyDataProvider implements MoneyDataProviderInterface
      */
     public function getDefaultPrecision(Currency $currency): int
     {
-        return Assert::config(
+        // a string (e.g. "2" from an environment variable) is converted to an integer, an invalid value to null
+        $precision = filter_var(
             $this->config->get(
                 'money.default_precision',
             ) ?? $this->detectDefaultPrecision($currency),
-        )->asNonNegativeDefaultPrecision();
+            FILTER_VALIDATE_INT,
+            FILTER_NULL_ON_FAILURE,
+        );
+
+        return Assert::thatConfig($precision)->isNonNegativeDefaultPrecision()->value();
     }
 
     private function detectDefaultPrecision(Currency $currency): int

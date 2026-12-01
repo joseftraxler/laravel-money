@@ -39,9 +39,9 @@ final class Allocator
      */
     public static function allocate(string $cents, int|string ...$ratios): array
     {
-        $ratios = self::integerRatios(Assert::ratios(array_values($ratios))->asNonEmpty());
+        $ratios = self::integerRatios(Assert::thatRatios(array_values($ratios))->isNotEmpty()->value());
+        Assert::thatRatios($ratios)->hasNonZeroRatio();
         $total = self::sum(...$ratios);
-        Assert::that($total)->isNonZeroSumOfRatios();
         if (count($ratios) === 1) {
             return [$cents];
         }
@@ -91,8 +91,7 @@ final class Allocator
      */
     public static function allocateTo(string $cents, int $n): array
     {
-        Assert::numberOfParts($n)->isNonZero();
-        Assert::numberOfParts($n)->isNonNegative();
+        Assert::thatNumberOfParts($n)->isNonZero()->isNonNegative();
         return self::allocate($cents, ...array_fill(0, $n, 1));
     }
 
@@ -111,8 +110,7 @@ final class Allocator
         $decimalPlaces = 0;
         $numbers = [];
         foreach ($ratios as $ratio) {
-            $number = Assert::that($ratio)->asRatioInDecimalNotation();
-            Assert::that($number)->isNonNegativeRatio();
+            $number = (string) Assert::thatRatio($ratio)->isInDecimalNotation()->isNonNegative()->value();
             $decimalPlaces = max($decimalPlaces, strlen(explode('.', $number, limit: 2)[1] ?? ''));
             $numbers[] = $number;
         }

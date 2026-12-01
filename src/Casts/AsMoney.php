@@ -30,8 +30,7 @@ final class AsMoney
                 return $money->getDecimal();
             },
             normalizeValue: function (int|string $value): int|string {
-                Assert::that($value)->isAmountInDecimalNotation();
-                return $value;
+                return Assert::thatAmount($value)->isInDecimalNotation()->value();
             },
         );
         return is_null($currency) ? $builder : $builder->withCurrency($currency);
@@ -67,6 +66,6 @@ final class AsMoney
      */
     private static function cents(mixed $value): string
     {
-        return bcadd(Assert::castCents($value)->asIntegerNotation(), '0', scale: 0);
+        return bcadd((string) Assert::thatCastCents($value)->isInteger()->value(), '0', scale: 0);
     }
 }

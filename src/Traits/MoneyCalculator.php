@@ -71,19 +71,18 @@ trait MoneyCalculator
 
     public function multiply(int|string $multiplier, RoundMode $mode = RoundMode::HalfUp): static
     {
-        $multiplier = Assert::that($multiplier)->asMultiplierInDecimalNotation();
+        $multiplier = Assert::thatMultiplier($multiplier)->isInDecimalNotation()->value();
         return static::fromCents(
-            Calculator::multiply($this->getCents(), $multiplier, $mode),
+            Calculator::multiply($this->getCents(), (string) $multiplier, $mode),
             $this->getCurrency(),
         );
     }
 
     public function divide(int|string $divisor, RoundMode $mode = RoundMode::HalfUp): static
     {
-        $divisor = Assert::that($divisor)->asDivisorInDecimalNotation();
-        Assert::that($divisor)->isNonZeroDivisor();
+        $divisor = Assert::thatDivisor($divisor)->isInDecimalNotation()->isNonZero()->value();
         return static::fromCents(
-            Calculator::divide($this->getCents(), $divisor, $mode),
+            Calculator::divide($this->getCents(), (string) $divisor, $mode),
             $this->getCurrency(),
         );
     }
