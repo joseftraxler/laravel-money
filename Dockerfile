@@ -1,5 +1,5 @@
 # Development image for running the tests and checks locally with the PHP extensions the package needs.
-# Usage is described in the Testing section of README.md.
+# Usage is described in the Testing section of CONTRIBUTING.md.
 ARG PHP_VERSION=8.5
 
 FROM php:${PHP_VERSION}-cli

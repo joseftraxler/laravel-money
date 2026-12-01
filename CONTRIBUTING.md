@@ -1,0 +1,121 @@
+# Contributing
+
+Contributions are welcome.
+
+## Testing
+
+Run the test suite:
+
+```bash
+composer test
+```
+
+Show code coverage (requires a coverage driver such as PCOV or Xdebug, the development image below has PCOV).
+CI requires 100 % line coverage:
+
+```bash
+composer coverage
+```
+
+Run static analysis:
+
+```bash
+composer stan
+```
+
+Check code style:
+
+```bash
+composer cs
+```
+
+Fix code style:
+
+```bash
+composer cs-fix
+```
+
+To run them without installing PHP and its extensions locally, use the development image from `Dockerfile`
+(PHP 8.5 by default, another version can be set with `--build-arg PHP_VERSION=8.4`):
+
+```bash
+docker build -t laravel-money-dev .
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev composer install
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev composer test
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev composer coverage
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev composer stan
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev composer cs
+```
+
+## Pull requests
+
+Before opening a pull request, please ensure:
+
+- tests pass: `composer test` (they also run the PHP examples in the documentation and check the results after `// =>`)
+- code coverage stays at 100 %: `composer coverage`
+- code style passes: `composer cs`
+- static analysis passes: `composer stan`
+- commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) (e.g. `feat: …`, `fix: …`,
+  `feat!: …` for breaking changes), releases and the changelog are generated from them
+
+## Coding conventions
+
+### Named arguments for literals
+
+A literal whose meaning is not clear without the signature (`true`, `false`, `null` or a number) is passed
+as a named argument, e.g. `in_array($x, $list, strict: true)` or `bcadd($a, '0', scale: 0)`.
+
+### Exceptions
+
+Exceptions are concrete classes extending the PHP exception that fits them
+(e.g. `\InvalidArgumentException`) and implementing `MoneyException`. A class is `final` unless it has subclasses
+(`final` is not used for classes that may be worth mocking). Exceptions are created by named constructors
+describing the cause with the `because` prefix, e.g. `InvalidCurrencyException::becauseCodeIsNotIso4217($code)`.
+
+### Assertions
+
+Runtime checks of arguments are written with `Assert` (`src/Support/Assert.php`), whose entry point is chosen
+by the role of the value: `Assert::that()` for money, `thatAmount()`, `thatDivisor()`, `thatRatios()`, `thatJson()`,
+`thatConfig()` and others. Each of them returns an assertion class from `src/Support/Assertions/`, which offers
+only the checks that fit its role.
+
+- `is…` and `has…` check a single value, `are…` and `have…` a collection as a whole,
+  e.g. `Assert::thatRatios($ratios)->areGiven()`.
+- The checks return an assertion (usually the same one), so they can be chained, and `value()` returns the given value with the type
+  narrowed by the checks:
+
+  ```php
+  $divisor = Assert::thatDivisor($divisor)->isInDecimalNotation()->isNonZero()->value();
+  ```
+
+- The public signatures keep their type annotations (`numeric-string` etc.), the assertions are only
+  the runtime check.
+
+### Regular expressions for validation
+
+Regular expressions validating input end with `\z`, not `$`, which also matches before a trailing newline.
+
+### Data providers
+
+A data provider is named after its test: `testSomething` → `dataSomethingProvider`. A few simple cases
+are given by `#[TestWith]` instead.
+
+### Examples in the documentation
+
+Examples in the documentation show meaningful usage rather than edge cases. They are run by the tests,
+which check the result written after `// =>`.
+
+### Breaking changes
+
+A commit with `!` (e.g. `feat!: …`) has a `BREAKING CHANGE:` footer in its body with a short description
+and an example before and after the change, a longer list links to an anchor in [UPGRADE.md](UPGRADE.md).
+semantic-release puts the footer into the release notes. An illustrative example:
+
+```text
+refactor!: accept only RoundMode in multiply(), divide() and round()
+
+BREAKING CHANGE: multiply(), divide() and round() accept only RoundMode.
+
+Before: $money->round(\RoundingMode::HalfEven)
+After: $money->round(RoundMode::fromNative(\RoundingMode::HalfEven))
+```

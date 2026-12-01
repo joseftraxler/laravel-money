@@ -144,7 +144,7 @@ final class MoneyAllocateTest extends TestCase
 
     public function testAllowsToKeepTheKeysOfTheRatiosByCombiningThemWithTheResult(): void
     {
-        // the example from README: string keys are unpacked as named arguments into the variadic parameter
+        // the example from docs/arithmetic.md: string keys are unpacked as named arguments into the variadic parameter
         $ratios = ['alice' => 1, 'bob' => 2];
         $parts = array_combine(array_keys($ratios), Money::USD('0.10')->allocate(...$ratios));
 
