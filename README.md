@@ -32,7 +32,7 @@ for Laravel – currency precision from configuration, Eloquent casts and value 
 ## Requirements
 
 - PHP 8.4+
-- Laravel 12+
+- Laravel 12 or 13
 - PHP `bcmath` and `intl` extensions
 
 ## Installation
