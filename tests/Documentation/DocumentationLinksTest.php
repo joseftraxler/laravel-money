@@ -70,7 +70,7 @@ final class DocumentationLinksTest extends TestCase
     #[TestWith(['Using custom currency class/enum', 'using-custom-currency-classenum'])]
     #[TestWith(['`fromDecimal()` and `RoundMode::Up`', 'fromdecimal-and-roundmodeup'])]
     #[TestWith(['Snake_case and kebab-case', 'snake_case-and-kebab-case'])]
-    #[TestWith(['Upgrade 1.x → 2.0', 'upgrade-1x--20'])]
+    #[TestWith(['Upgrade 1.x → 2.x', 'upgrade-1x--2x'])]
     public function testSlugsHeadingAsGitHub(string $heading, string $expected): void
     {
         $this->assertSame($expected, self::slug($heading));
