@@ -1,0 +1,146 @@
+# Creating money values
+
+- [From decimal](#from-decimal)
+- [From cents](#from-cents)
+- [Zero](#zero)
+- [From a localized amount](#from-a-localized-amount)
+- [From JSON](#from-json)
+- [Numeric strings are recommended](#numeric-strings-are-recommended)
+- [Using custom currency class/enum](#using-custom-currency-classenum)
+
+## From decimal
+
+```php
+use JosefTraxler\LaravelMoney\Currency;
+use JosefTraxler\LaravelMoney\Money;
+
+new Money('123.45', 'EUR');
+Money::fromDecimal('123.45', 'EUR');
+Money::EUR('123.45');
+Money::fromDecimal('123.45', Currency::of('EUR'));
+// the float 0.1 + 0.2 is 0.30000000000000004
+Money::fromDecimal(0.1 + 0.2, 'EUR'); // => 0.30 EUR
+```
+
+A string amount with non-zero digits beyond the [currency precision](getting-started.md#currency-precision) (e.g. `"123.456"`)
+throws `InvalidNumberException` instead of losing them, zeros beyond it are accepted. A string that is not
+a number in decimal notation (e.g. `"1e2"` or `" 10"`) throws `InvalidNumberException` too. The exception extends
+`\InvalidArgumentException`. Floats are rounded to the precision, which removes their binary representation errors.
+
+## From cents
+
+```php
+Money::fromCents(12345, 'EUR'); // => 123.45 EUR
+```
+
+Cents with a non-zero fractional part (e.g. `"1.5"`) throw `InvalidNumberException` instead of being truncated.
+
+## Zero
+
+```php
+Money::zero('EUR'); // => 0.00 EUR
+
+// the currency can come from a variable
+$price = Money::USD('19.99');
+Money::zero($price->getCurrency()); // => 0.00 USD
+```
+
+## From a localized amount
+
+Amounts from forms, imported files or documents written in a localized format can be parsed
+with `fromHumanReadable()`, the counterpart of `toHumanReadable()` and `toHumanReadableAmount()`
+(see [formatting](formatting.md)). The locale defaults to the application locale.
+
+```php
+Money::fromHumanReadable('1 234,56', 'CZK', 'cs_CZ'); // => 1234.56 CZK
+Money::fromHumanReadable('1.234,56 €', 'EUR', 'de_DE'); // => 1234.56 EUR
+// in the en_US locale
+Money::fromHumanReadable('-$1,234.56', 'USD'); // => -1234.56 USD
+```
+
+The amount is parsed exactly without converting it through a float. The decimal and grouping separators,
+the sizes of digit groups and the minus sign are taken from the locale (a grouping space may also be a normal or
+a non-breaking space). A dot or a comma is also accepted as the decimal separator when the locale does not use it
+for grouping, e.g. `12.50` in `cs_CZ`, but `12.50` in `de_DE` throws, because the dot groups thousands there.
+Such a separator is ambiguous when it could also group thousands (`1.000` in `cs_CZ` may be a thousand) and throws,
+`1234.560` is not ambiguous.
+A currency code or symbol of the given currency is optional. Zeros beyond the currency precision are ignored
+(`1,230` is `1.23 CZK`). An amount in another format or with non-zero digits beyond the currency precision,
+which would be lost, throws `InvalidNumberException`, which extends `\InvalidArgumentException`.
+
+## From JSON
+
+Money is serialized to JSON by `toJson()` or `json_encode()` with the decimal as a string,
+`fromJson()` creates it back:
+
+```php
+use JosefTraxler\LaravelMoney\Money;
+
+Money::EUR('19.99')->toJson(); // => '{"decimal":"19.99","currency":"EUR"}'
+Money::fromJson('{"decimal":"19.99","currency":"EUR"}'); // => 19.99 EUR
+Money::fromJson('{"decimal":20,"currency":"EUR"}'); // => 20.00 EUR
+```
+
+The decimal string follows the same rules as in [`fromDecimal()`](#from-decimal). A JSON integer is converted
+exactly, even beyond `PHP_INT_MAX`. A JSON number with a fractional part or an exponent (e.g. `12.34`)
+has already been rounded as a float when the JSON is decoded, so it throws `InvalidJsonException`
+instead of being accepted inexactly. Invalid JSON, a missing key or a currency that is not
+a non-empty string throw `InvalidJsonException` too.
+
+## Numeric strings are recommended
+
+The package accepts integers, floats, and numeric strings for convenience:
+
+```php
+Money::fromDecimal(10, 'EUR');
+Money::fromDecimal(10.50, 'EUR');
+Money::fromDecimal('10.50', 'EUR'); // recommended
+```
+
+For exact monetary input, prefer numeric strings:
+
+```php
+Money::fromDecimal('10.50', 'EUR');
+```
+
+## Using custom currency class/enum
+
+You can also use a custom currency class/enum that implements `JosefTraxler\LaravelMoney\Contracts\Currencyable`:
+
+```php
+enum MyCurrency: string implements JosefTraxler\LaravelMoney\Contracts\Currencyable
+{
+    case EUR = 'EUR';
+    case USD = 'USD';
+
+    public function getCode(): string
+    {
+        return $this->value;
+    }
+}
+
+Money::fromDecimal('123.45', MyCurrency::EUR); // => 123.45 EUR
+```
+
+or some model e.g.:
+
+```php
+use Illuminate\Database\Eloquent\Model;
+
+class Currency extends Model implements JosefTraxler\LaravelMoney\Contracts\Currencyable
+{
+    protected $fillable = ['code'];
+
+    public function getCode(): string
+    {
+        return $this->code;
+    }
+}
+
+$currency = new Currency(['code' => 'EUR']);
+Money::fromDecimal('123.45', $currency); // => 123.45 EUR
+```
+
+---
+
+[Documentation](README.md) · Next: [Arithmetic](arithmetic.md)
