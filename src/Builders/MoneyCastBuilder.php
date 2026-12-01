@@ -17,10 +17,13 @@ class MoneyCastBuilder
     /**
      * @param \Closure(mixed $value, Currencyable $currency): Money $getMoney
      * @param \Closure(Money $money): mixed $setMoney
+     * @param \Closure(int|string $value): (int|string) $normalizeValue checks a numeric value being set
+     *                                                             and normalizes it independently of the currency
      */
     public function __construct(
         private readonly \Closure $getMoney,
         private readonly \Closure $setMoney,
+        private readonly \Closure $normalizeValue,
     ) {
     }
 
@@ -31,8 +34,9 @@ class MoneyCastBuilder
     public function withCurrency(string|Currencyable $currency): CastsAttributes
     {
         return $this->cast(
-            fn (Model $model) => $currency,
-            function (Money $money) use ($currency) {
+            getCurrency: fn (Model $model) => $currency,
+            isCurrencyFromColumn: false,
+            setCurrency: function (Money $money) use ($currency) {
                 if (! $money->getCurrency()->equals($currency)) {
                     throw MoneyMismatchCurrencyException::make(
                         expected: $currency,
@@ -51,8 +55,9 @@ class MoneyCastBuilder
     public function withCurrencyColumn(string $column): CastsAttributes
     {
         return $this->cast(
-            fn (Model $model) => $model->getAttribute($column),
-            fn (Money $money): array => [
+            getCurrency: fn (Model $model) => $model->getAttribute($column),
+            isCurrencyFromColumn: true,
+            setCurrency: fn (Money $money): array => [
                 $column => $money->getCurrency()->getCode(),
             ],
         );
@@ -60,28 +65,34 @@ class MoneyCastBuilder
 
     /**
      * @param \Closure(Model $model): mixed $getCurrency
+     * @param bool $isCurrencyFromColumn whether the currency is read from a model column, so it may change together with the amount
      * @param \Closure(Money $money): array<string, mixed> $setCurrency
      *
      * @return CastsAttributes<Money,Money>
      */
-    private function cast(\Closure $getCurrency, \Closure $setCurrency): CastsAttributes
+    private function cast(\Closure $getCurrency, bool $isCurrencyFromColumn, \Closure $setCurrency): CastsAttributes
     {
         return new class (
             $this->getMoney,
             $this->setMoney,
+            $this->normalizeValue,
             $getCurrency,
+            $isCurrencyFromColumn,
             $setCurrency,
         ) implements CastsAttributes {
             /**
              * @param \Closure(mixed $value, Currencyable $currency): Money $getMoney
              * @param \Closure(Money $money): mixed $setMoney
+             * @param \Closure(int|string $value): (int|string) $normalizeValue
              * @param \Closure(Model $model): mixed $getCurrency
              * @param \Closure(Money $money): array<string, mixed> $setCurrency
              */
             public function __construct(
                 private readonly \Closure $getMoney,
                 private readonly \Closure $setMoney,
+                private readonly \Closure $normalizeValue,
                 private readonly \Closure $getCurrency,
+                private readonly bool $isCurrencyFromColumn,
                 private readonly \Closure $setCurrency,
             ) {
             }
@@ -111,7 +122,21 @@ class MoneyCastBuilder
                     if (! is_numeric($value)) {
                         throw InvalidNumberException::castValue($value);
                     }
-                    return $value;
+                    // a float would be rounded silently, unlike a numeric-string with the same digits
+                    if (is_float($value)) {
+                        throw InvalidNumberException::castFloat();
+                    }
+                    $normalized = ($this->normalizeValue)($value);
+
+                    // the currency column may be changed after the amount (e.g. in the same fill()),
+                    // so the amount is normalized by its precision only on reading
+                    $currency = $this->isCurrencyFromColumn ? null : $this->getCurrency($model);
+                    if ($currency === null) {
+                        return $normalized;
+                    }
+
+                    // normalized the same way as on reading, so the stored value can always be read
+                    return ($this->setMoney)(($this->getMoney)($normalized, $currency));
                 }
 
                 return [
