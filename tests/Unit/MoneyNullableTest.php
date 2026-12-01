@@ -27,6 +27,9 @@ final class MoneyNullableTest extends TestCase
         $this->assertNull($money->nullable()->isRatioOf(Money::USD('20'), numerator: 1, denominator: '0.000'));
         $this->assertNull($money->nullable()->divide(0));
         $this->assertNull($money->nullable()->divide('0.000000000000001'));
+        $this->assertNull($money->nullable()->divide(0.0));
+        $this->assertNull($money->nullable()->isRatioOf(Money::USD('20'), numerator: 1.0, denominator: -0.0));
+        $this->assertNull($money->nullable()->allocate(0.0, -0.0));
         $this->assertNull($money->nullable()->mod(Money::USD('0')));
         $this->assertNull($money->nullable()->allocate());
         $this->assertNull($money->nullable()->allocate(0, 0));
@@ -41,9 +44,12 @@ final class MoneyNullableTest extends TestCase
         $this->assertSame('0.55', $money->nullable()->ratioOf(Money::USD('10')));
         $this->assertTrue($money->nullable()->isRatioOf(Money::USD('10'), '0.55', denominator: 1));
         $this->assertFalse($money->nullable()->isRatioOf(Money::USD('10'), numerator: 1, denominator: 2));
+        $this->assertTrue($money->nullable()->isRatioOf(Money::USD('10'), 0.55, denominator: 1.0));
         $this->assertSame('2.75', $money->nullable()->divide(2)?->getDecimal());
+        $this->assertSame('2.20', $money->nullable()->divide(2.5)?->getDecimal());
         $this->assertSame('1.50', $money->nullable()->mod(Money::USD('2'))?->getDecimal());
         $this->assertSame(['2.75', '0.00', '2.75'], self::decimals($money->nullable()->allocate(1, 0, 1) ?? []));
+        $this->assertSame(['1.38', '4.12'], self::decimals($money->nullable()->allocate(0.25, 0.75) ?? []));
         $this->assertSame(['2.75', '2.75'], self::decimals($money->nullable()->allocateTo(2) ?? []));
     }
 
@@ -63,6 +69,7 @@ final class MoneyNullableTest extends TestCase
     public static function dataReturnsMoneyOfTheSameClassAsTheOriginalProvider(): iterable
     {
         yield 'divide' => [static fn (NullableMoney $money) => $money->divide(2)];
+        yield 'divide by a float' => [static fn (NullableMoney $money) => $money->divide(2.5)];
         yield 'mod' => [static fn (NullableMoney $money) => $money->mod(Money::USD('3'))];
         yield 'allocate' => [static fn (NullableMoney $money) => $money->allocate(1, 2)];
         yield 'allocateTo' => [static fn (NullableMoney $money) => $money->allocateTo(3)];
@@ -101,25 +108,31 @@ final class MoneyNullableTest extends TestCase
 
     #[TestWith(['1e2', 1])]
     #[TestWith([1, '0e0'])]
-    public function testStillThrowsOnANumeratorOrDenominatorNotInDecimalNotation(int|string $numerator, int|string $denominator): void
+    #[TestWith([NAN, 1])]
+    #[TestWith([1, INF])]
+    public function testStillThrowsOnANumeratorOrDenominatorNotInDecimalNotation(int|float|string $numerator, int|float|string $denominator): void
     {
         $this->expectException(InvalidNumberException::class);
 
         Money::USD('10')->nullable()->isRatioOf(Money::USD('0'), $numerator, $denominator);
     }
 
-    public function testStillThrowsOnARatioNotInDecimalNotation(): void
+    #[TestWith(['1e2'])]
+    #[TestWith([NAN])]
+    public function testStillThrowsOnARatioNotInDecimalNotation(float|string $ratio): void
     {
         $this->expectException(InvalidNumberException::class);
 
-        Money::USD('10')->nullable()->allocate('1e2');
+        Money::USD('10')->nullable()->allocate($ratio);
     }
 
-    public function testStillThrowsOnADivisorNotInDecimalNotation(): void
+    #[TestWith(['0e0'])]
+    #[TestWith([INF])]
+    public function testStillThrowsOnADivisorNotInDecimalNotation(float|string $divisor): void
     {
         $this->expectException(InvalidNumberException::class);
 
-        Money::USD('10')->nullable()->divide('0e0');
+        Money::USD('10')->nullable()->divide($divisor);
     }
 
     public function testStillThrowsOnANegativeRatio(): void

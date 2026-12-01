@@ -53,23 +53,25 @@ final class NullableMoney
     }
 
     /**
-     * @param int|numeric-string $numerator
-     * @param int|numeric-string $denominator
+     * @param int|float|numeric-string $numerator
+     * @param int|float|numeric-string $denominator
      * @return bool|null null when the given amount or the denominator is zero
      *
-     * @throws InvalidNumberException when the numerator or the denominator is not in decimal notation
+     * @throws InvalidNumberException when the numerator or the denominator is not in decimal notation or is a float NAN or INF
      * @throws MoneyMismatchCurrencyException
      */
-    public function isRatioOf(MoneyContract $total, int|string $numerator, int|string $denominator): ?bool
+    public function isRatioOf(MoneyContract $total, int|float|string $numerator, int|float|string $denominator): ?bool
     {
         return self::nullOnZeroDivisor(fn (): bool => $this->money->isRatioOf($total, $numerator, $denominator));
     }
 
     /**
-     * @param int|numeric-string $divisor
+     * @param int|float|numeric-string $divisor
      * @return TMoney|null null when the divisor is zero
+     *
+     * @throws InvalidNumberException when the divisor is not in decimal notation or a float divisor is NAN or INF
      */
-    public function divide(int|string $divisor, RoundMode $mode = RoundMode::HalfUp): ?MoneyContract
+    public function divide(int|float|string $divisor, RoundMode $mode = RoundMode::HalfUp): ?MoneyContract
     {
         return self::nullOnZeroDivisor(fn (): MoneyContract => $this->money->divide($divisor, $mode));
     }
@@ -85,13 +87,13 @@ final class NullableMoney
     }
 
     /**
-     * @param int<0, max>|numeric-string ...$ratios
+     * @param int<0, max>|float|numeric-string ...$ratios
      * @return non-empty-list<TMoney>|null null when no ratios are given or all ratios are zero
      *
-     * @throws InvalidNumberException when a ratio is not in decimal notation
+     * @throws InvalidNumberException when a ratio is not in decimal notation or a float ratio is NAN or INF
      * @throws MoneyAllocationException when a ratio is negative
      */
-    public function allocate(int|string ...$ratios): ?array
+    public function allocate(int|float|string ...$ratios): ?array
     {
         return self::nullOnZeroDivisor(fn (): array => $this->money->allocate(...$ratios));
     }

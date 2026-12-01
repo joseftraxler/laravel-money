@@ -58,24 +58,26 @@ interface MoneyCalculator
     public static function avg(Money $first, Money ...$money): static;
 
     /**
-     * The exact product is rounded to minor units by the mode.
+     * The exact product is rounded to minor units by the mode. A float multiplier is used as the number it represents,
+     * i.e. its shortest decimal that converts back to the same float, without rounding (e.g. "0.30000000000000004" for 0.1 + 0.2).
      *
-     * @param int|numeric-string $multiplier
+     * @param int|float|numeric-string $multiplier
      *
-     * @throws InvalidNumberException when the multiplier is not in decimal notation (e.g. "1e2")
+     * @throws InvalidNumberException when the multiplier is not in decimal notation (e.g. "1e2") or a float multiplier is NAN or INF
      */
-    public function multiply(int|string $multiplier, RoundMode $mode = RoundMode::HalfUp): static;
+    public function multiply(int|float|string $multiplier, RoundMode $mode = RoundMode::HalfUp): static;
 
     /**
      * The quotient is calculated with 14 decimal places and rounded to minor units by the mode, with further
      * non-zero digits it is rounded as the exact one (e.g. RoundMode::Up rounds any positive quotient up).
+     * A float divisor is used as the number it represents without rounding, as in multiply().
      *
-     * @param int|numeric-string $divisor
+     * @param int|float|numeric-string $divisor
      *
-     * @throws InvalidNumberException when the divisor is not in decimal notation (e.g. "1e2")
+     * @throws InvalidNumberException when the divisor is not in decimal notation (e.g. "1e2") or a float divisor is NAN or INF
      * @throws DivisionByZeroException when the divisor is zero (digits beyond 14 decimal places are ignored)
      */
-    public function divide(int|string $divisor, RoundMode $mode = RoundMode::HalfUp): static;
+    public function divide(int|float|string $divisor, RoundMode $mode = RoundMode::HalfUp): static;
 
     /**
      * Remainder after dividing the amount by another amount in the same currency.
@@ -101,15 +103,17 @@ interface MoneyCalculator
      * Whether the amount is exactly numerator / denominator of the total in the same currency, e.g.
      * Money::EUR('2.00')->isRatioOf(Money::EUR('3.00'), 2, 3) or Money::EUR('5.50')->isRatioOf(Money::EUR('10.00'), '0.55', 1).
      * The ratio is compared without division and rounding, so also ratios like 2/3 that ratioOf() rounds are compared exactly.
+     * A float numerator or denominator is used as the number it represents without rounding, as in multiply().
      *
-     * @param int|numeric-string $numerator
-     * @param int|numeric-string $denominator
+     * @param int|float|numeric-string $numerator
+     * @param int|float|numeric-string $denominator
      *
      * @throws InvalidNumberException when the numerator or the denominator is not in decimal notation (e.g. "1e2")
+     *                                or is a float NAN or INF
      * @throws MoneyMismatchCurrencyException
      * @throws DivisionByZeroException when the total or the denominator is zero
      */
-    public function isRatioOf(Money $total, int|string $numerator, int|string $denominator): bool;
+    public function isRatioOf(Money $total, int|float|string $numerator, int|float|string $denominator): bool;
 
     public function absolute(): static;
 
@@ -118,16 +122,17 @@ interface MoneyCalculator
     /**
      * Splits the amount by the given ratios without losing any minor units. A single ratio
      * gets the whole amount; a zero ratio gives a zero part, but at least one ratio must be
-     * positive. Decimal ratios are calculated exactly with all their decimal places.
+     * positive. Decimal ratios are calculated exactly with all their decimal places, a float ratio is used
+     * as the number it represents without rounding, as in multiply().
      *
-     * @param int<0, max>|numeric-string ...$ratios integers or non-negative numbers in decimal notation
+     * @param int<0, max>|float|numeric-string ...$ratios non-negative integers, floats or numbers in decimal notation
      * @return non-empty-list<static> parts in the order of the ratios
      *
      * @throws NoRatiosException when no ratios are given
      * @throws ZeroRatiosSumException when all ratios are zero
-     * @throws InvalidNumberException when a ratio is not in decimal notation (e.g. "1e2")
+     * @throws InvalidNumberException when a ratio is not in decimal notation (e.g. "1e2") or a float ratio is NAN or INF
      */
-    public function allocate(int|string ...$ratios): array;
+    public function allocate(int|float|string ...$ratios): array;
 
     /**
      * Splits the amount into n equal parts without losing any minor units.

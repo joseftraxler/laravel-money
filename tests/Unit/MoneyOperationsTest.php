@@ -51,7 +51,7 @@ final class MoneyOperationsTest extends TestCase
     }
 
     /**
-     * @param int|numeric-string $divisor
+     * @param int|float|numeric-string $divisor
      */
     #[TestWith([0])]
     #[TestWith(['0'])]
@@ -59,7 +59,10 @@ final class MoneyOperationsTest extends TestCase
     #[TestWith(['-0'])]
     #[TestWith(['0.000000000000001'])]
     #[TestWith(['-0.000000000000009'])]
-    public function testThrowsExceptionWhenDividingByZero(int|string $divisor): void
+    #[TestWith([0.0])]
+    #[TestWith([-0.0])]
+    #[TestWith([1e-15])]
+    public function testThrowsExceptionWhenDividingByZero(int|float|string $divisor): void
     {
         $this->expectException(DivisionByZeroException::class);
         $this->expectExceptionMessage('Cannot divide money by zero.');
@@ -106,6 +109,72 @@ final class MoneyOperationsTest extends TestCase
         $this->expectExceptionMessage("Divisor must be an integer or a number in decimal notation, \"{$divisor}\" given.");
 
         Money::USD(10)->divide($divisor);
+    }
+
+    /**
+     * @param numeric-string $amount
+     * @param numeric-string $expected
+     */
+    #[TestWith(['10.00', 1.5, '15.00'], 'decimal')]
+    #[TestWith(['10.00', 2.0, '20.00'], 'integral')]
+    #[TestWith(['10.00', -2.5, '-25.00'], 'negative')]
+    #[TestWith(['10.00', -0.0, '0.00'], 'negative zero')]
+    #[TestWith(['1.00', 1.005, '1.01'], 'half as the number it represents, not as its binary value 1.00499…')]
+    #[TestWith(['10000000.00', 1e-7, '1.00'], 'small float written with an exponent')]
+    #[TestWith(['0.01', 1.2345678901234567e14, '1234567890123.46'], 'large float written with an exponent')]
+    public function testMultipliesByAFloat(string $amount, float $multiplier, string $expected): void
+    {
+        $this->assertSame($expected, Money::EUR($amount)->multiply($multiplier)->getDecimal());
+    }
+
+    /**
+     * @param numeric-string $amount
+     * @param numeric-string $expected
+     */
+    #[TestWith(['10.00', 2.5, '4.00'], 'decimal')]
+    #[TestWith(['10.00', -2.5, '-4.00'], 'negative')]
+    #[TestWith(['0.01', 1e-7, '100000.00'], 'small float written with an exponent')]
+    #[TestWith(['123456789012345.67', 1.2345678901234567e14, '1.00'], 'large float written with an exponent')]
+    #[TestWith(['0.01', 1e-14, '1000000000000.00'], 'smallest non-zero divisor')]
+    public function testDividesByAFloat(string $amount, float $divisor, string $expected): void
+    {
+        $this->assertSame($expected, Money::EUR($amount)->divide($divisor)->getDecimal());
+    }
+
+    public function testMultipliesAndDividesByAFloatAsTheShortestDecimalWithoutRounding(): void
+    {
+        // 0.1 + 0.2 is 0.30000000000000004, so the product is just above the half
+        $this->assertSame('0.02', Money::EUR('0.05')->multiply(0.1 + 0.2, RoundMode::HalfDown)->getDecimal());
+        $this->assertSame('0.01', Money::EUR('0.05')->multiply('0.3', RoundMode::HalfDown)->getDecimal());
+        $this->assertSame('0.01', Money::EUR('10.00')->multiply(1e-7, RoundMode::Up)->getDecimal());
+        // the float 1.1 is 1.100000000000000088… in binary, which would give a quotient just below 3
+        $this->assertSame('3.00', Money::EUR('3.30')->divide(1.1, RoundMode::Down)->getDecimal());
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(): mixed}>
+     */
+    public static function dataThrowsExceptionForAFloatThatIsNotFiniteProvider(): iterable
+    {
+        yield 'multiply by NAN' => [static fn () => Money::USD('10')->multiply(NAN)];
+        yield 'multiply by INF' => [static fn () => Money::USD('10')->multiply(INF)];
+        yield 'divide by NAN' => [static fn () => Money::USD('10')->divide(NAN)];
+        yield 'divide by -INF' => [static fn () => Money::USD('10')->divide(-INF)];
+        yield 'isRatioOf with a NAN numerator' => [static fn () => Money::USD('10')->isRatioOf(Money::USD('20'), NAN, denominator: 2)];
+        yield 'isRatioOf with an INF denominator' => [static fn () => Money::USD('10')->isRatioOf(Money::USD('20'), numerator: 1, denominator: INF)];
+        yield 'allocate with an INF ratio' => [static fn () => Money::USD('10')->allocate(1, INF)];
+    }
+
+    /**
+     * @param \Closure(): mixed $operation
+     */
+    #[DataProvider('dataThrowsExceptionForAFloatThatIsNotFiniteProvider')]
+    public function testThrowsExceptionForAFloatThatIsNotFinite(\Closure $operation): void
+    {
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessageMatches('/^Float must be a finite number, -?(NAN|INF) given\.\z/');
+
+        $operation();
     }
 
     public function testDividesByTheSmallestNonZeroDivisor(): void
@@ -420,7 +489,12 @@ final class MoneyOperationsTest extends TestCase
     #[TestWith(['0.01', '10000000000000000.00', 1, '1000000000000000000'], 'ratio far below the scale of ratioOf()')]
     #[TestWith(['0.01', '0.03', '0.000000000000001', '0.000000000000003'], 'numbers far below the scale of divide()')]
     #[TestWith(['100', '300', 1, 3], 'currency without minor units')]
-    public function testTellsTheAmountIsTheRatioOfAnotherAmount(string $amount, string $total, int|string $numerator, int|string $denominator): void
+    #[TestWith(['2.00', '3.00', 2.0, 3.0], 'float numerator and denominator')]
+    #[TestWith(['5.50', '10.00', 0.55, 1], 'float numerator as the number it represents, not as its binary value 0.55000000000000004…')]
+    #[TestWith(['2.00', '3.00', 1, 1.5], 'float denominator')]
+    #[TestWith(['0.01', '100000.00', 1e-7, 1], 'float numerator written with an exponent')]
+    #[TestWith(['0.00', '10.00', -0.0, 3], 'float negative zero numerator')]
+    public function testTellsTheAmountIsTheRatioOfAnotherAmount(string $amount, string $total, int|float|string $numerator, int|float|string $denominator): void
     {
         $this->assertTrue(Money::USD($amount)->isRatioOf(Money::USD($total), $numerator, $denominator));
     }
@@ -434,7 +508,8 @@ final class MoneyOperationsTest extends TestCase
     #[TestWith(['0.01', '10000000000000000.00', 1, '999999999999999999'], 'ratio far below the scale of ratioOf()')]
     #[TestWith(['0.00', '10.00', 1, 3], 'zero part')]
     #[TestWith(['1.00', '10.00', 0, 3], 'zero numerator')]
-    public function testTellsTheAmountIsNotTheRatioOfAnotherAmount(string $amount, string $total, int|string $numerator, int|string $denominator): void
+    #[TestWith(['0.03', '0.10', 0.1 + 0.2, 1], 'float numerator 0.30000000000000004 compared without rounding')]
+    public function testTellsTheAmountIsNotTheRatioOfAnotherAmount(string $amount, string $total, int|float|string $numerator, int|float|string $denominator): void
     {
         $this->assertFalse(Money::USD($amount)->isRatioOf(Money::USD($total), $numerator, $denominator));
     }
@@ -477,7 +552,9 @@ final class MoneyOperationsTest extends TestCase
     #[TestWith([0])]
     #[TestWith(['-0.00'])]
     #[TestWith(['.0'])]
-    public function testThrowsExceptionWhenIsRatioOfWithZeroDenominator(int|string $denominator): void
+    #[TestWith([0.0])]
+    #[TestWith([-0.0])]
+    public function testThrowsExceptionWhenIsRatioOfWithZeroDenominator(int|float|string $denominator): void
     {
         $this->expectException(DivisionByZeroException::class);
         $this->expectExceptionMessage('Cannot compare the ratio of money with a ratio whose denominator is zero.');
@@ -510,12 +587,15 @@ final class MoneyOperationsTest extends TestCase
         yield 'add' => [static fn (TestExampleMoney $money) => $money->add(Money::USD('1'))];
         yield 'subtract' => [static fn (TestExampleMoney $money) => $money->subtract(Money::USD('1'))];
         yield 'multiply' => [static fn (TestExampleMoney $money) => $money->multiply(2)];
+        yield 'multiply by a float' => [static fn (TestExampleMoney $money) => $money->multiply(1.5)];
         yield 'divide' => [static fn (TestExampleMoney $money) => $money->divide(2)];
+        yield 'divide by a float' => [static fn (TestExampleMoney $money) => $money->divide(2.5)];
         yield 'mod' => [static fn (TestExampleMoney $money) => $money->mod(Money::USD('3'))];
         yield 'absolute' => [static fn (TestExampleMoney $money) => $money->absolute()];
         yield 'negative' => [static fn (TestExampleMoney $money) => $money->negative()];
         yield 'round' => [static fn (TestExampleMoney $money) => $money->round()];
         yield 'allocate' => [static fn (TestExampleMoney $money) => $money->allocate(1, 2)];
+        yield 'allocate by floats' => [static fn (TestExampleMoney $money) => $money->allocate(0.5, 1.5)];
         yield 'allocateTo' => [static fn (TestExampleMoney $money) => $money->allocateTo(3)];
     }
 
