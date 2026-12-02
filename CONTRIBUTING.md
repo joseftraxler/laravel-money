@@ -47,12 +47,37 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev composer
 docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev composer cs
 ```
 
+### Integrations
+
+The integrations with optional extensions (`src/Integrations`, e.g. Livewire) are not tested with the package
+itself, but in a Laravel application built from `laravel/laravel` in `build/app` (ignored by Git), which installs
+the package from this directory and registers it by the package discovery. Their tests are in `tests/Application`
+and require 100 % line coverage of `src/Integrations`:
+
+```bash
+composer test-app          # builds the application with Laravel 12 and Livewire 3 and runs the tests with coverage
+composer test-app-upgrade  # upgrades it to Laravel 13 and Livewire 4 and runs the tests again without coverage
+composer stan-app          # static analysis of src/Integrations with the dependencies of the application
+```
+
+The versions can be given to the scripts in `bin`, e.g. `bin/build-test-app '^13.0' '^4.0'` and then `bin/test-app`
+(`bin/test-app --no-coverage` runs the tests without a coverage driver). Laravel 12 does not support PHP 8.6,
+so build it with PHP 8.5 and upgrade it with PHP 8.6, as CI does, in the development images of both versions:
+
+```bash
+docker build --build-arg PHP_VERSION=8.5 -t laravel-money-dev:8.5 .
+docker build --build-arg PHP_VERSION=8.6 -t laravel-money-dev:8.6 .
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev:8.5 composer test-app
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev:8.6 composer test-app-upgrade
+```
+
 ## Pull requests
 
 Before opening a pull request, please ensure:
 
 - tests pass: `composer test` (they also run the PHP examples in the documentation and check the results after `// =>`)
 - code coverage stays at 100 %: `composer coverage`
+- the tests of the integrations pass: `composer test-app` (with 100 % coverage) and `composer test-app-upgrade`
 - code style passes: `composer cs`
 - static analysis passes: `composer stan`
 - commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) (e.g. `feat: …`, `fix: …`,

@@ -14,6 +14,8 @@ final class Iso4217
 {
     /**
      * Whether the string is a three-letter uppercase code, i.e. not e.g. "EURO", "eur" or "EUR\n".
+     *
+     * @phpstan-assert-if-true =non-empty-string $code
      */
     public static function isCode(string $code): bool
     {

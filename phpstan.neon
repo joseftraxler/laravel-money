@@ -5,4 +5,6 @@ parameters:
 		- tests/Examples
 		- tests/Stubs
 		- tests/TestCase.php
-
+	# the integrations need their extensions, they are analysed in the test application (phpstan.app.neon)
+	excludePaths:
+		- src/Integrations

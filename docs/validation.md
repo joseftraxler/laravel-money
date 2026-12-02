@@ -9,7 +9,7 @@
 - [Required and nullable](#required-and-nullable)
 - [Creating money from the request](#creating-money-from-the-request)
 - [Arrays and nested data](#arrays-and-nested-data)
-- [Filament](#filament)
+- [Livewire and Filament](#livewire-and-filament)
 - [Messages and translations](#messages-and-translations)
 
 `Money::fromDecimal()` and the [money casts](eloquent-casts.md) throw `InvalidNumberException` for an amount with more
@@ -110,7 +110,7 @@ parameter is a field (`'money:eur'` takes the currency from the field `eur`), as
 The rule `money` checks the amount, not whether the currency is one your application supports. Validate
 the currency field together with the amount, e.g. by an enum of the supported currencies and the rule `enum`
 of Laravel. Implement `Currencyable` in the enum, so that its cases can be given to `Money` and to the rule
-(see [Filament](#filament) below):
+(e.g. from a select in [Filament](integrations/filament.md#currency-from-another-field)):
 
 ```php
 use Illuminate\Support\Facades\Validator;
@@ -141,32 +141,6 @@ Validator::make(['price' => '19.99', 'currency' => 'GBP'], $rules)->errors()->to
 A value that is not a currency code (`EURO`) fails both fields, the currency by `enum` and the amount by `money`.
 A currency code that is not in the enum (`GBP`) fails only the currency field, the amount is still checked
 by the precision of that code, so its message does not repeat the error of the currency.
-
-In Filament, give the enum to `options()` of a select. Filament then validates the selected value against
-the cases of the enum and casts the state to the case, so `$get('currency')` returns a case
-(or `null` for a value that is not a case), which the rule accepts as a `Currencyable`:
-
-<!-- docs-example: skip -->
-```php
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
-use Filament\Schemas\Components\Utilities\Get;
-use JosefTraxler\LaravelMoney\Rules\MoneyAmount;
-
-$schema->components([
-    Select::make('currency')
-        ->options(SupportedCurrency::class)
-        ->required(),
-    TextInput::make('price')
-        ->required()
-        ->numeric()
-        ->rules(fn (Get $get): array => [MoneyAmount::currency($get('currency'))]),
-]);
-```
-
-In Filament 4 and 5 `$get()` returns the case of the enum, so an enum without `Currencyable` fails the rule
-as an invalid currency, give its value instead (`MoneyAmount::currency($get('currency')?->value)`). Filament 3 returns
-the value itself, so pass it as it is.
 
 ## Comparing the amount
 
@@ -271,25 +245,8 @@ $request->validate([
 ]);
 ```
 
-In Filament, a reference to another field does not work, as with the [currency field](#filament), because the fields
-are validated with the prefix of their state (e.g. `data.`). Return the state of the other field from a callback
-instead, a callback without parameters is accepted. Always give the state by a callback, not directly
-(`->lte($get('total'))`): a bound given directly is checked when the rule is created and throws
-`InvalidNumberException` for an invalid state, a callback is evaluated during the validation and an invalid
-state fails it with a message:
-
-<!-- docs-example: skip -->
-```php
-use Filament\Forms\Components\TextInput;
-use Filament\Schemas\Components\Utilities\Get;
-use JosefTraxler\LaravelMoney\Rules\MoneyAmount;
-
-TextInput::make('paid')
-    ->numeric()
-    ->rules(fn (Get $get): array => [
-        MoneyAmount::currency($get('currency'))->gt(0)->lte(fn (): mixed => $get('total')),
-    ]);
-```
+In Filament, a reference to another field does not work, return the state of the other field from a callback,
+see [comparing with another field in Filament](integrations/filament.md#comparing-with-another-field).
 
 ## Required and nullable
 
@@ -377,74 +334,13 @@ where the asterisks are at the same positions. For another structure, e.g. `line
 in `meta.currencies.*`, use the string notation `'money:meta.currencies.*'`, which Laravel resolves
 by the keys of the asterisks in order (`meta.currencies.0` for `lines.0.amount`).
 
-## Filament
+## Livewire and Filament
 
-Filament validates its fields by the rules of Laravel, so a fixed currency works in both notations in `rules()`:
-
-<!-- docs-example: skip -->
-```php
-use Filament\Forms\Components\TextInput;
-
-TextInput::make('price')
-    ->required()
-    ->numeric()
-    ->rules(['money:EUR,gt:0,max:10000']);
-```
-
-A reference to another field (`'money:currency'` or `MoneyAmount::currencyField('currency')`) does not work
-in Filament as it is: Filament validates the field as e.g. `data.price` in the state of the whole form and does not
-rewrite the references of rules, so the field would have to be the full path in the state (e.g. `data.currency`,
-which differs in actions or repeaters). For a currency chosen in another field, give its state
-to `MoneyAmount::currency()` by `Get` instead
-(`Filament\Schemas\Components\Utilities\Get` in Filament 4 and 5, `Filament\Forms\Get` in Filament 3). The rules
-are evaluated when the form is validated, so the currency field does not need to be `live()` for the validation,
-only when the form shows something by the currency (e.g. a prefix). A missing currency or a value that is
-not a currency code (e.g. a state modified in the browser) fails the rule instead of throwing, the `required`
-currency field reports a missing one as well (for an enum of currencies see
-[validating the currency](#validating-the-currency)):
-
-<!-- docs-example: skip -->
-```php
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
-use Filament\Schemas\Components\Utilities\Get;
-use JosefTraxler\LaravelMoney\Rules\MoneyAmount;
-
-$schema->components([
-    Select::make('currency')
-        ->options(['EUR' => 'Euro', 'JPY' => 'Japanese yen', 'BHD' => 'Bahraini dinar'])
-        ->required(),
-    TextInput::make('price')
-        ->required()
-        ->numeric()
-        ->rules(fn (Get $get): array => [MoneyAmount::currency($get('currency'))->gt(0)]),
-]);
-```
-
-`numeric()` adds the rule `numeric`, so Filament's `minValue()` and `maxValue()` compare the value too, the comparisons
-of the rule `money` give the messages with the currency. Without `numeric()`, `maxLength()` adds `max`, which then
-limits the length of the input, see [comparing the amount](#comparing-the-amount).
-
-The same works in a repeater, `Get` reads the currency of the same item.
-
-An attribute cast with a [currency column](eloquent-casts.md#currency-column) accepts only `Money`, so show its
-decimal in the field and create the money from the field and the currency when the form is saved. The rule
-validates the amount before, so `Money::fromDecimal()` does not throw:
-
-<!-- docs-example: skip -->
-```php
-use Filament\Forms\Components\TextInput;
-use Filament\Schemas\Components\Utilities\Get;
-use JosefTraxler\LaravelMoney\Money;
-use JosefTraxler\LaravelMoney\Rules\MoneyAmount;
-
-TextInput::make('price')
-    ->rules(fn (Get $get): array => [MoneyAmount::currency($get('currency'))])
-    ->formatStateUsing(fn ($state) => $state instanceof Money ? $state->getDecimal() : $state)
-    ->dehydrateStateUsing(fn (int|float|string|null $state, Get $get): ?Money => filled($state)
-        ? Money::fromDecimal($state, $get('currency'))
-        : null);
-```
+The rule accepts money, so it validates the state of a [Livewire](integrations/livewire.md#validation) component
+or a [Filament](integrations/filament.md) form with money as well as an amount. `numeric` fails for money and the size
+rules of Laravel compare the length of its text, so compare money in the rule. Filament validates its fields
+by the rules of Laravel, see [Filament](integrations/filament.md) for the currency from another field, comparisons
+with another field and a cast with a currency column.
 
 ## Messages and translations
 
@@ -495,4 +391,4 @@ $validator->errors()->first('price'); // => 'Enter the price in whole JPY.'
 
 ---
 
-[Documentation](README.md) · Next: [Exceptions](exceptions.md)
+[Documentation](README.md) · Next: [Livewire](integrations/livewire.md)
