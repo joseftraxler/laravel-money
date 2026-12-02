@@ -30,6 +30,9 @@ a number in decimal notation (e.g. `"1e2"` or `" 10"`) throws `InvalidNumberExce
 and rounded half up to the precision, not by their binary values, which removes their binary representation errors
 and rounds halves consistently. `NAN` and `INF` throw `InvalidNumberException`.
 
+To create money from a form, validate the amount by the [`money` rule](validation.md) first, so that the user gets
+a validation message instead of the exception.
+
 ## From cents
 
 ```php

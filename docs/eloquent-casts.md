@@ -140,6 +140,9 @@ $product->price = 19.99;
 $product->price->getDecimal(); // => "19.99"
 ```
 
+Validate an amount from a form by the [`money` rule](validation.md), which fails for more decimal places
+than the precision instead of rounding them.
+
 A decimal value is normalized by `Money::fromDecimal()`, so `"12.3"` and `12.3` are stored as `"12.30"` for EUR,
 `12.345` is stored as `"12.35"` and `"12.345"` throws `InvalidNumberException` already when assigned.
 
@@ -161,44 +164,26 @@ $order->price = 19.99; // throws InvalidNumberException
 $order->price = Money::fromDecimal(19.99, 'EUR'); // stores "19.99" and "EUR"
 ```
 
-Create the money from the request. Validate the currency first and then the number of decimal places of the amount
-by the precision of the currency, otherwise `Money::fromDecimal()` throws `InvalidNumberException` for an amount
-with more of them:
+Create the money from the request. Validate the amount by the precision of the currency with the
+[`money` rule](validation.md), otherwise `Money::fromDecimal()` throws `InvalidNumberException` for an amount
+with more decimal places:
 
 <!-- docs-example: skip -->
 ```php
-use JosefTraxler\LaravelMoney\Currency;
+use Illuminate\Validation\Rule;
 use JosefTraxler\LaravelMoney\Money;
 
-$currency = $request->validate(['currency' => ['required', 'string', 'regex:/^[A-Z]{3}\z/']])['currency'];
-$precision = Currency::of($currency)->getPrecision();
-$price = $request->validate(['price' => ['required', 'decimal:0,' . $precision]])['price'];
+$validated = $request->validate([
+    'currency' => ['required', Rule::in(['EUR', 'JPY', 'BHD'])],
+    'price' => ['required', 'money:currency'],
+]);
 
-$order->price = Money::fromDecimal($price, $currency);
+$order->price = Money::fromDecimal($validated['price'], $validated['currency']);
 ```
 
-In a Filament form, show the decimal of the money in the field and create the money from it and the currency field
-when the form is saved (in Filament 3, `Get` is `Filament\Forms\Get`). Make the currency field `required`
-(e.g. a `Select` of the supported codes), the form is validated before the money is created:
-
-<!-- docs-example: skip -->
-```php
-use Filament\Forms\Components\TextInput;
-use Filament\Schemas\Components\Utilities\Get;
-use JosefTraxler\LaravelMoney\Currency;
-use JosefTraxler\LaravelMoney\Money;
-
-TextInput::make('price')
-    // without a currency, only the required currency field reports the error
-    ->rules(fn (Get $get): array => filled($get('currency'))
-        ? ['decimal:0,' . Currency::of($get('currency'))->getPrecision()]
-        : [])
-    ->formatStateUsing(fn ($state) => $state instanceof Money ? $state->getDecimal() : $state)
-    ->dehydrateStateUsing(fn (?string $state, Get $get): ?Money => filled($state)
-        ? Money::fromDecimal($state, $get('currency'))
-        : null);
-```
+In a Filament form, show the decimal of the money in the field, validate it by the currency field and create
+the money when the form is saved, see [validation in Filament](validation.md#filament).
 
 ---
 
-[Documentation](README.md) · Next: [Exceptions](exceptions.md)
+[Documentation](README.md) · Next: [Validation](validation.md)
