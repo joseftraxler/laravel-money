@@ -107,6 +107,8 @@ Eloquent casts check the values:
   a float (e.g. `150.0`), assign cents as an integer.
 - With a fixed currency, an assigned decimal is normalized to the currency precision (`"12.3"` is stored as `"12.30"`
   for EUR) and `"12.345"` throws already when assigned.
+- A cast definition with another argument after the storage than `serialize` (e.g. `Money::class . ':EUR,decimal,foo'`)
+  throws `InvalidCastException`, 1.x ignored it.
 
 See [assigning numeric values](docs/eloquent-casts.md#assigning-numeric-values).
 

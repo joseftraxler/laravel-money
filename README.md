@@ -159,7 +159,8 @@ $items->maxMoney('price'); // => 10.00 EUR
 - **[Comparisons and aggregation](docs/comparisons-and-aggregation.md)** – comparisons, sum, minimum, maximum
   and average, also as collection macros
 - **[Formatting](docs/formatting.md)** – amounts formatted for the locale with `intl`
-- **[Eloquent casts](docs/eloquent-casts.md)** – decimal and cents columns with a fixed or dynamic currency
+- **[Eloquent casts](docs/eloquent-casts.md)** – decimal and cents columns with a fixed or dynamic currency,
+  optionally serialized to the decimal in arrays and JSON
 - **[Validation](docs/validation.md)** – a rule for amounts by the precision of their currency with exact comparisons,
   for Laravel and Filament, with translated messages, and money from the request
 - **[Exceptions](docs/exceptions.md)** – a common `MoneyException` interface for all exceptions
