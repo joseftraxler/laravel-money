@@ -166,19 +166,18 @@ $order->price = Money::fromDecimal(19.99, 'EUR'); // stores "19.99" and "EUR"
 
 Create the money from the request. Validate the amount by the precision of the currency with the
 [`money` rule](validation.md), otherwise `Money::fromDecimal()` throws `InvalidNumberException` for an amount
-with more decimal places:
+with more decimal places, and create the money by [`$request->money()`](validation.md#creating-money-from-the-request):
 
 <!-- docs-example: skip -->
 ```php
 use Illuminate\Validation\Rule;
-use JosefTraxler\LaravelMoney\Money;
 
-$validated = $request->validate([
+$request->validate([
     'currency' => ['required', Rule::in(['EUR', 'JPY', 'BHD'])],
-    'price' => ['required', 'money:currency'],
+    'price' => ['required', 'money:currency,gt:0'],
 ]);
 
-$order->price = Money::fromDecimal($validated['price'], $validated['currency']);
+$order->price = $request->money('price', currencyField: 'currency');
 ```
 
 In a Filament form, show the decimal of the money in the field, validate it by the currency field and create

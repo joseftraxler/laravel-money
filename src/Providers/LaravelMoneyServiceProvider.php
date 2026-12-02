@@ -7,15 +7,21 @@ namespace JosefTraxler\LaravelMoney\Providers;
 use Closure;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Factory as ValidationFactory;
 use Illuminate\Validation\Validator;
 use JosefTraxler\LaravelMoney\Contracts;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidConfigurationException;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidCurrencyException;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
+use JosefTraxler\LaravelMoney\Facades\MoneyDataProvider as MoneyDataProviderFacade;
 use JosefTraxler\LaravelMoney\Formatters\MoneyFormatter;
 use JosefTraxler\LaravelMoney\Money;
 use JosefTraxler\LaravelMoney\Rules\MoneyAmount;
+use JosefTraxler\LaravelMoney\Support\Assert;
 
 class LaravelMoneyServiceProvider extends ServiceProvider
 {
@@ -44,6 +50,7 @@ class LaravelMoneyServiceProvider extends ServiceProvider
         ], 'money-lang');
 
         $this->registerValidationRule();
+        $this->registerRequestMacro();
         $this->registerCollectionMacros();
     }
 
@@ -55,25 +62,68 @@ class LaravelMoneyServiceProvider extends ServiceProvider
     private function registerValidationRule(): void
     {
         $this->callAfterResolving('validator', function (ValidationFactory $factory): void {
-            $factory->extendDependent('money', function (string $attribute, mixed $value, array $parameters, Validator $validator): bool {
+            // the placeholders of the failures by the validator and the attribute, to replace them in a custom message
+            // without checking the amount again; the entries are removed with their validators
+            /** @var \WeakMap<Validator, array<string, array<string, string>>> $placeholders */
+            $placeholders = new \WeakMap();
+
+            $factory->extendDependent('money', function (string $attribute, mixed $value, array $parameters, Validator $validator) use ($placeholders): bool {
                 /** @var array<array-key, string> $parameters */
                 $failure = MoneyAmount::fromParameters($parameters)->setData($validator->getData())->failure($attribute, $value);
-                if ($failure !== null) {
-                    // the message of the failure is the fallback message of the rule, so a custom message
-                    // of the application (e.g. "price.money") still takes precedence
-                    $validator->fallbackMessages['money'] = $validator->getTranslator()
-                        ->choice($failure['key'], $failure['number'], $failure['replace']);
+                if ($failure === null) {
+                    return true;
                 }
-                return $failure === null;
+                // the message of the failure is the fallback message of the rule, so a custom message
+                // of the application (e.g. "price.money") still takes precedence
+                $validator->fallbackMessages['money'] = $validator->getTranslator()
+                    ->choice($failure['key'], $failure['number'], $failure['replace']);
+                $placeholders[$validator] = [...$placeholders[$validator] ?? [], $attribute => $failure['replace']];
+                return false;
             });
 
-            // the placeholders :currency and :precision in a custom message
-            $factory->replacer('money', function (string $message, string $attribute, string $rule, array $parameters, Validator $validator): string {
-                /** @var array<array-key, string> $parameters */
-                $replacements = MoneyAmount::fromParameters($parameters)->setData($validator->getData())->replacements($attribute);
-                return strtr($message, [':currency' => $replacements['currency'], ':precision' => $replacements['precision']]);
+            // the placeholders :currency, :precision and :value in a custom message
+            $factory->replacer('money', function (string $message, string $attribute, string $rule, array $parameters, Validator $validator) use ($placeholders): string {
+                $replace = $placeholders[$validator][$attribute] ?? [];
+                return strtr($message, [
+                    ':currency' => $replace['currency'] ?? '',
+                    ':precision' => $replace['precision'] ?? '',
+                    ':value' => $replace['value'] ?? '',
+                ]);
             });
         });
+    }
+
+    /**
+     * Registers Request::money(), which creates money from an amount of the request, null for an empty one.
+     * The currency is given, read from a field of the request or the default one. It is meant for validated input,
+     * so invalid input throws as Money::fromDecimal() does.
+     */
+    private function registerRequestMacro(): void
+    {
+        // illuminate/http is not a dependency of the package, but a part of every Laravel application
+        if (class_exists(Request::class)) {
+            Request::macro('money', function (string $key, string|Contracts\Currencyable|null $currency = null, ?string $currencyField = null): ?Money {
+                $amount = $this->input($key);
+                if ($amount === null || $amount === '') {
+                    return null;
+                }
+                if (! is_int($amount) && ! is_float($amount) && ! is_string($amount)) {
+                    throw InvalidNumberException::becauseAmountIsNotInDecimalNotation(get_debug_type($amount));
+                }
+
+                $currency ??= $currencyField !== null
+                    ? $this->input($currencyField)
+                    : MoneyDataProviderFacade::defaultCurrency() ?? throw InvalidConfigurationException::becauseDefaultCurrencyIsMissing();
+                if (! is_string($currency) && ! $currency instanceof Contracts\Currencyable) {
+                    throw InvalidCurrencyException::becauseCurrencyIsNeitherCodeNorCurrencyable($currency);
+                }
+                if ($currency === '') {
+                    throw InvalidCurrencyException::becauseCodeIsNotIso4217($currency);
+                }
+
+                return Money::fromDecimal(is_string($amount) ? Assert::thatAmount($amount)->isInDecimalNotation()->value() : $amount, $currency);
+            });
+        }
     }
 
     private function registerCollectionMacros(): void

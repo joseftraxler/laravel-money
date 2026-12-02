@@ -241,7 +241,7 @@ final class MoneyAmountRuleTest extends TestCase
     public function testThrowsWithoutDefaultCurrency(): void
     {
         $this->expectException(InvalidConfigurationException::class);
-        $this->expectExceptionMessage('Money validation rule requires a currency argument or a default currency.');
+        $this->expectExceptionMessage('Currency must be given, because there is no default currency in the configuration (money.default_currency).');
 
         MoneyAmount::defaultCurrency();
     }
