@@ -163,6 +163,8 @@ $items->maxMoney('price'); // => 10.00 EUR
   optionally serialized to the decimal in arrays and JSON
 - **[Validation](docs/validation.md)** – a rule for amounts by the precision of their currency with exact comparisons,
   for Laravel and Filament, with translated messages, and money from the request
+- **Integrations** – a [Livewire](docs/integrations/livewire.md) synthesizer for money and recipes
+  for [Filament](docs/integrations/filament.md) forms
 - **[Exceptions](docs/exceptions.md)** – a common `MoneyException` interface for all exceptions
 
 ## Compared to moneyphp/money

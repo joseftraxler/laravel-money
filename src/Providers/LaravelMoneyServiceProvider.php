@@ -19,10 +19,12 @@ use JosefTraxler\LaravelMoney\Exceptions\InvalidCurrencyException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Facades\MoneyDataProvider as MoneyDataProviderFacade;
 use JosefTraxler\LaravelMoney\Formatters\MoneyFormatter;
+use JosefTraxler\LaravelMoney\Integrations\Livewire\LivewireIntegrationServiceProvider;
 use JosefTraxler\LaravelMoney\Money;
 use JosefTraxler\LaravelMoney\Parsers\AmountParser;
 use JosefTraxler\LaravelMoney\Rules\MoneyAmount;
 use JosefTraxler\LaravelMoney\Support\Assert;
+use Livewire\LivewireManager;
 
 class LaravelMoneyServiceProvider extends ServiceProvider
 {
@@ -36,6 +38,11 @@ class LaravelMoneyServiceProvider extends ServiceProvider
             Contracts\MoneyDataProvider::class,
             fn (Application $app) => new MoneyDataProvider($app->make(Config::class)),
         );
+
+        // the integrations with optional extensions are registered only when the extension is installed
+        if (class_exists(LivewireManager::class)) {
+            $this->app->register(LivewireIntegrationServiceProvider::class);
+        }
     }
 
     public function boot(): void

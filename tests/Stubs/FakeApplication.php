@@ -20,6 +20,9 @@ final class FakeApplication implements Application, ArrayAccess
 
     private string $locale = 'en_US';
 
+    /** @var list<\Illuminate\Support\ServiceProvider> */
+    private array $providers = [];
+
     public function __construct()
     {
         $this->instances['app'] = $this;
@@ -113,9 +116,14 @@ final class FakeApplication implements Application, ArrayAccess
     {
     }
 
+    /**
+     * Only records the provider, it is neither registered nor booted.
+     *
+     * @param \Illuminate\Support\ServiceProvider|class-string<\Illuminate\Support\ServiceProvider> $provider
+     */
     public function register($provider, $force = false)
     {
-        throw new \RuntimeException('Not implemented yet');
+        return $this->providers[] = is_string($provider) ? new $provider($this) : $provider;
     }
 
     public function registerDeferredProvider($provider, $service = null)
@@ -161,11 +169,13 @@ final class FakeApplication implements Application, ArrayAccess
     }
 
     /**
-     * @return array<string,mixed>
+     * @param \Illuminate\Support\ServiceProvider|class-string<\Illuminate\Support\ServiceProvider> $provider
+     * @return list<\Illuminate\Support\ServiceProvider>
      */
     public function getProviders($provider)
     {
-        return [];
+        $name = is_string($provider) ? $provider : $provider::class;
+        return array_values(array_filter($this->providers, static fn ($registered): bool => $registered instanceof $name));
     }
 
     public function hasBeenBootstrapped()

@@ -207,7 +207,7 @@ $order->price = $request->money('price', currencyField: 'currency');
 ```
 
 In a Filament form, show the decimal of the money in the field, validate it by the currency field and create
-the money when the form is saved, see [validation in Filament](validation.md#filament).
+the money when the form is saved, see [a currency column in Filament](integrations/filament.md#currency-column).
 
 ## Serializing to the decimal
 
@@ -258,7 +258,7 @@ A cast [built by `AsMoney`](#building-the-cast) gets the option by `serializedAs
 
 Filament fills a form by `attributesToArray()`, so a field of such an attribute gets the decimal as a string instead
 of `Money`. Saving the field into a cast with a currency column still needs `Money`, see
-[validation in Filament](validation.md#filament).
+[a currency column in Filament](integrations/filament.md#currency-column).
 
 ## Building the cast
 

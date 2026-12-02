@@ -47,6 +47,9 @@
         "phpstan/phpstan": "^2.1",
         "phpunit/phpunit": "^12.5"
     },
+    "suggest": {
+        "livewire/livewire": "Money as a property of Livewire components and in the state of Filament forms (^3.0 || ^4.0)"
+    },
     "conflict": {
         "illuminate/database": "<12"
     },
@@ -55,7 +58,18 @@
         "cs": "php-cs-fixer check",
         "stan": "phpstan analyse -c phpstan.neon",
         "test": "phpunit",
-        "coverage": "phpunit --coverage-text"
+        "coverage": "phpunit --coverage-text",
+        "test-app": [
+            "Composer\\Config::disableProcessTimeout",
+            "bin/build-test-app",
+            "bin/test-app"
+        ],
+        "stan-app": "phpstan analyse -c phpstan.app.neon",
+        "test-app-upgrade": [
+            "Composer\\Config::disableProcessTimeout",
+            "bin/upgrade-test-app",
+            "bin/test-app --no-coverage"
+        ]
     },
     "extra": {
         "laravel": {

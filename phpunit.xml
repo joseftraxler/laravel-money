@@ -21,5 +21,9 @@
         <include>
             <directory>src</directory>
         </include>
+        <!-- the integrations are tested in the test application, see phpunit.app.xml -->
+        <exclude>
+            <directory>src/Integrations</directory>
+        </exclude>
     </source>
 </phpunit>
