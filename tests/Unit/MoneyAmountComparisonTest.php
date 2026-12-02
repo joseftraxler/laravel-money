@@ -85,6 +85,9 @@ final class MoneyAmountComparisonTest extends TestCase
         yield 'float within range' => [99.99, 'gt:0,max:100', $range, null];
         yield 'integer out of range' => [101, 'gt:0,max:100', $range, 'The price field must not be greater than €100.00.'];
 
+        yield 'money within range' => [Money::EUR('50'), 'gt:0,max:100', $range, null];
+        yield 'money out of range' => [Money::EUR('100.01'), 'gt:0,max:100', $range, 'The price field must not be greater than €100.00.'];
+
         yield 'decimal places before comparison' => ['0.001', 'gt:0', $gt, 'The price field must have at most 2 decimal places in EUR.'];
         yield 'number before comparison' => ['abc', 'gt:0', $gt, 'The price field must be a number.'];
     }

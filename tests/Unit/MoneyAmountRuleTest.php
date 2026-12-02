@@ -13,6 +13,7 @@ use JosefTraxler\LaravelMoney\Rules\MoneyAmount;
 use JosefTraxler\LaravelMoney\Support\FloatConverter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Examples\TestExampleCurrencyEnum;
+use Tests\Examples\TestExampleMoney;
 use Tests\Examples\TestExampleStatusEnum;
 use Tests\TestCase;
 
@@ -75,7 +76,10 @@ final class MoneyAmountRuleTest extends TestCase
         yield 'null' => [null, 'EUR', $notNumber];
         yield 'array' => [['19.99'], 'EUR', $notNumber];
         yield 'object' => [new \stdClass(), 'EUR', $notNumber];
-        yield 'money' => [Money::EUR('19.99'), 'EUR', $notNumber];
+        yield 'money' => [Money::EUR('19.99'), 'EUR', null];
+        yield 'money of a custom class' => [TestExampleMoney::fromDecimal('19.99', 'EUR'), 'EUR', null];
+        yield 'JPY money' => [Money::JPY('1500'), 'JPY', null];
+        yield 'money in another currency' => [Money::USD('19.99'), 'EUR', 'The price field has an invalid currency.'];
     }
 
     public function testTranslatesChoiceOfDecimalPlaces(): void
