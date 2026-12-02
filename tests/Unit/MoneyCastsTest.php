@@ -8,6 +8,7 @@ use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Contracts\Database\Eloquent\SerializesCastableAttributes;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use JosefTraxler\LaravelMoney\Builders\MoneyCastBuilder;
 use JosefTraxler\LaravelMoney\Casts\AsMoney;
 use JosefTraxler\LaravelMoney\Currency;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidCastException;
@@ -17,8 +18,10 @@ use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\Money;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
+use Tests\Examples\TestExampleBuilderModel;
 use Tests\Examples\TestExampleCurrencyEnum;
 use Tests\Examples\TestExampleModel;
+use Tests\Examples\TestExampleMoneyCast;
 use Tests\TestCase;
 
 final class MoneyCastsTest extends TestCase
@@ -532,7 +535,7 @@ final class MoneyCastsTest extends TestCase
     }
 
     /**
-     * Laravel accepts only a string in casts(), so a cast built by AsMoney is used e.g. by castUsing() of a Castable.
+     * A cast built by AsMoney used directly, e.g. returned by castUsing() of a Castable.
      *
      * @param CastsAttributes<\JosefTraxler\LaravelMoney\Contracts\Money, \JosefTraxler\LaravelMoney\Contracts\Money> $cast
      * @param array<string, string> $stored
@@ -622,6 +625,146 @@ final class MoneyCastsTest extends TestCase
         $this->expectExceptionMessage(sprintf('Money cast option after the storage must be "serialize", "%s" given.', $given));
 
         Money::castUsing($arguments);
+    }
+
+    public function testConvertsTheBuilderInCastsOfAModelToTheStringNotation(): void
+    {
+        $casts = (new TestExampleBuilderModel())->getCasts();
+
+        $this->assertSame(Money::class . ':EUR,decimal', $casts['price_eur']);
+        $this->assertSame(Money::class . ':paid_currency,decimal', $casts['paid']);
+        $this->assertSame(Money::class . ':paid_in_cents_currency,cents', $casts['paid_in_cents']);
+        $this->assertSame(Money::class . ':USD,cents,serialize', $casts['fee']);
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, mixed>}>
+     */
+    public static function dataCastsTheSameByTheBuilderInCastsAsByTheStringNotationProvider(): iterable
+    {
+        yield 'fixed currency' => ['price_eur', ['price_eur' => '19.99']];
+        yield 'currency column' => ['paid', ['paid' => '19.99', 'paid_currency' => 'EUR']];
+        yield 'cents with a currency column of an enum' => ['paid_in_cents', ['paid_in_cents' => 1999, 'paid_in_cents_currency' => 'EUR']];
+        yield 'cents with an enum currency serialized to the decimal' => ['fee', ['fee' => 1999]];
+    }
+
+    /**
+     * @param array<string, mixed> $attributes
+     */
+    #[DataProvider('dataCastsTheSameByTheBuilderInCastsAsByTheStringNotationProvider')]
+    public function testCastsTheSameByTheBuilderInCastsAsByTheStringNotation(string $attribute, array $attributes): void
+    {
+        $byString = self::fromDatabase($attributes)->mergeCasts(['fee' => Money::class . ':USD,cents,serialize']);
+        $byBuilder = (new TestExampleBuilderModel())->setRawAttributes($attributes, sync: true);
+        $currency = $byString->getAttribute($attribute)->getCurrency();
+
+        $this->assertTrue($byString->getAttribute($attribute)->equals($byBuilder->getAttribute($attribute)));
+        $this->assertEquals($byString->toArray(), $byBuilder->toArray());
+        $this->assertSame($byString->toJson(), $byBuilder->toJson());
+
+        $byString->setAttribute($attribute, Money::fromDecimal('2.50', $currency));
+        $byBuilder->setAttribute($attribute, Money::fromDecimal('2.50', $currency));
+
+        $this->assertSame($byString->getAttributes(), $byBuilder->getAttributes());
+    }
+
+    public function testRejectsADifferentCurrencyByTheBuilderInCasts(): void
+    {
+        $model = new TestExampleBuilderModel();
+
+        $this->expectException(MoneyMismatchCurrencyException::class);
+
+        $model->fee = Money::EUR('10.00');
+    }
+
+    /**
+     * @return iterable<string, array{CastsAttributes<\JosefTraxler\LaravelMoney\Contracts\Money, \JosefTraxler\LaravelMoney\Contracts\Money>&\Stringable, string}>
+     */
+    public static function dataConvertsTheCastToTheStringNotationProvider(): iterable
+    {
+        yield 'decimal' => [AsMoney::inDecimal('EUR'), ':EUR,decimal'];
+        yield 'cents' => [AsMoney::inCents()->withCurrency('EUR'), ':EUR,cents'];
+        yield 'lowercase code' => [AsMoney::inDecimal('eur'), ':EUR,decimal'];
+        yield 'enum' => [AsMoney::inDecimal(TestExampleCurrencyEnum::JPY), ':JPY,decimal'];
+        yield 'currency' => [AsMoney::inCents(Currency::of('CZK')), ':CZK,cents'];
+        yield 'currency column' => [AsMoney::inDecimal()->withCurrencyColumn('currency'), ':currency,decimal'];
+        yield 'lowercase currency column like a code' => [AsMoney::inDecimal()->withCurrencyColumn('eur'), ':eur,decimal'];
+        yield 'serialized' => [AsMoney::inDecimal()->serializedAsDecimal()->withCurrency('EUR'), ':EUR,decimal,serialize'];
+        yield 'serialized with a currency column' => [AsMoney::inCents()->serializedAsDecimal()->withCurrencyColumn('currency'), ':currency,cents,serialize'];
+    }
+
+    /**
+     * @param CastsAttributes<\JosefTraxler\LaravelMoney\Contracts\Money, \JosefTraxler\LaravelMoney\Contracts\Money>&\Stringable $cast
+     */
+    #[DataProvider('dataConvertsTheCastToTheStringNotationProvider')]
+    public function testConvertsTheCastToTheStringNotation(CastsAttributes $cast, string $expected): void
+    {
+        $this->assertSame(Money::class . $expected, (string) $cast);
+        // the string notation is resolved by castUsing() to the same cast
+        $this->assertSame(Money::class . $expected, (string) Money::castUsing(explode(',', substr($expected, offset: 1))));
+    }
+
+    public function testConvertsTheCastWithTheDefaultCurrencyToTheStringNotation(): void
+    {
+        $this->app->make('config')->set('money.default_currency', 'EUR');
+        try {
+            $cast = Money::castUsing([]);
+        } finally {
+            $this->app->make('config')->set('money.default_currency', null);
+        }
+
+        $this->assertSame(Money::class . ':EUR,decimal', (string) $cast);
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(): \Stringable, string}>
+     */
+    public static function dataRejectsACastThatCannotBeWrittenInTheStringNotationProvider(): iterable
+    {
+        yield 'currency other than a code' => [
+            fn () => AsMoney::inDecimal('EURO'),
+            'Money cast currency in casts() of a model must be a three-letter currency code, "EURO" given.',
+        ];
+        yield 'currency column like a code' => [
+            fn () => AsMoney::inDecimal()->withCurrencyColumn('EUR'),
+            'Money cast currency column in casts() of a model must not be a three-letter uppercase code or contain a comma, "EUR" given, use the cast in castUsing() of a Castable.',
+        ];
+        yield 'currency column with a comma' => [
+            fn () => AsMoney::inCents()->serializedAsDecimal()->withCurrencyColumn('currency,code'),
+            'Money cast currency column in casts() of a model must not be a three-letter uppercase code or contain a comma, "currency,code" given, use the cast in castUsing() of a Castable.',
+        ];
+        yield 'builder without a storage' => [
+            fn () => (new MoneyCastBuilder(
+                getMoney: fn ($value, $currency) => Money::fromDecimal($value, $currency),
+                setMoney: fn ($money) => $money->getDecimal(),
+                normalizeValue: fn ($value) => $value,
+            ))->withCurrency('EUR'),
+            'Money cast built by MoneyCastBuilder without a storage cannot be used in casts() of a model, use it in castUsing() of a Castable or build it by AsMoney.',
+        ];
+    }
+
+    /**
+     * @param \Closure(): \Stringable $cast
+     */
+    #[DataProvider('dataRejectsACastThatCannotBeWrittenInTheStringNotationProvider')]
+    public function testRejectsACastThatCannotBeWrittenInTheStringNotation(\Closure $cast, string $message): void
+    {
+        $this->expectException(InvalidCastException::class);
+        $this->expectExceptionMessage($message);
+
+        (new TestExampleModel())->mergeCasts(['amount' => $cast()]);
+    }
+
+    public function testUsesTheBuilderInCastUsingOfACastable(): void
+    {
+        $model = self::fromDatabase(['amount' => 1999, 'currency' => 'EUR'])->mergeCasts(['amount' => TestExampleMoneyCast::class]);
+
+        $this->assertSame('19.99', $model->getAttribute('amount')->getDecimal());
+        $this->assertSame(['amount' => '19.99', 'currency' => 'EUR'], $model->toArray());
+
+        $model->setAttribute('amount', Money::JPY('1500'));
+
+        $this->assertSame(['amount' => '1500', 'currency' => 'JPY'], $model->getAttributes());
     }
 
     /**
