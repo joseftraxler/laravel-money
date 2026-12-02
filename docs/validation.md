@@ -1,0 +1,263 @@
+# Validation
+
+- [The money rule](#the-money-rule)
+- [Fixed currency](#fixed-currency)
+- [Currency from another field](#currency-from-another-field)
+- [Required, nullable and other rules](#required-nullable-and-other-rules)
+- [Form requests](#form-requests)
+- [Arrays and nested data](#arrays-and-nested-data)
+- [Filament](#filament)
+- [Messages and translations](#messages-and-translations)
+
+`Money::fromDecimal()` and the [money casts](eloquent-casts.md) throw `InvalidNumberException` for an amount with more
+decimal places than the [precision of its currency](getting-started.md#currency-precision) (`"19.999"` for EUR)
+or for an amount that is not a number in decimal notation, so a form without a matching validation ends
+with a server error. The validation rule `money` checks the amount by the precision of its currency from
+the configuration, the user gets a message at the field and an amount that passes is accepted
+by `Money::fromDecimal()` as it is, without rounding.
+
+## The money rule
+
+The rule has a string and an object notation with the same check (they differ only in
+[asterisks in the currency field](#arrays-and-nested-data)). The string notation reads its parameter
+as a [money cast](eloquent-casts.md) does: a three-letter uppercase code is a fixed currency, another value
+is the field with the currency and no parameter is the default currency from the configuration (`default_currency`).
+
+| String                  | Object                                       | Currency                       |
+|-------------------------|----------------------------------------------|--------------------------------|
+| `'money:EUR'`           | `MoneyAmount::currency('EUR')`               | a fixed currency               |
+| `'money:paid_currency'` | `MoneyAmount::currencyField('paid_currency')` | the value of another field     |
+| `'money'`               | `MoneyAmount::defaultCurrency()`             | the default currency           |
+
+The string notation is the shortest in Laravel rules, the object (`JosefTraxler\LaravelMoney\Rules\MoneyAmount`)
+fits a currency known only at runtime, e.g. a `Currencyable` enum or the state of another field in Filament.
+Without a default currency, `'money'` and `MoneyAmount::defaultCurrency()` throw `InvalidConfigurationException`.
+
+The amount passes as
+
+- an integer,
+- a numeric-string in decimal notation (`"19.99"`, `"-5"`, `"19.9900"` – zeros beyond the precision do not change
+  the amount),
+- a finite float, which is used with [15 significant digits](creating-money.md#numeric-strings-are-recommended)
+  like by `Money::fromDecimal()`, e.g. from Filament's `TextInput::numeric()`. Unlike `Money::fromDecimal()`,
+  the rule does not round it, `19.999` fails for EUR as `"19.999"` does.
+
+It fails with a message for a value that is not a number in decimal notation (e.g. `"1e2"`, `"19,99"`, `" 12"`,
+an array), for more decimal places than the precision of the currency and for a currency that is missing
+or not a currency code. The rule does not throw for invalid input.
+
+## Fixed currency
+
+```php
+use Illuminate\Support\Facades\Validator;
+
+$validator = Validator::make(['price' => '19.999'], ['price' => ['required', 'money:EUR']]);
+$validator->fails(); // => true
+$validator->errors()->first('price'); // => 'The price field must have at most 2 decimal places in EUR.'
+
+Validator::make(['price' => '19.99'], ['price' => ['required', 'money:EUR']])->passes(); // => true
+Validator::make(['price' => '1500.5'], ['price' => 'money:JPY'])->errors()->first('price'); // => 'The price field must be a whole number in JPY.'
+```
+
+The object notation accepts a code or a `Currencyable`, e.g. an enum of the supported currencies:
+
+<!-- docs-example: skip -->
+```php
+use JosefTraxler\LaravelMoney\Rules\MoneyAmount;
+
+$request->validate([
+    'price' => ['required', MoneyAmount::currency(SupportedCurrency::EUR)],
+]);
+```
+
+## Currency from another field
+
+For a [currency column](eloquent-casts.md#currency-column), take the currency from the field with it. Validate
+the currency field itself too, e.g. with `required` and the list of supported codes, the amount fails with
+"The paid field has an invalid currency." while the currency is missing or not a currency code:
+
+```php
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+
+$rules = [
+    'paid_currency' => ['required', Rule::in(['EUR', 'JPY', 'BHD'])],
+    'paid' => ['required', 'money:paid_currency'],
+];
+
+Validator::make(['paid' => '12.345', 'paid_currency' => 'BHD'], $rules)->passes(); // => true
+Validator::make(['paid' => '12.345', 'paid_currency' => 'EUR'], $rules)->errors()->first('paid'); // => 'The paid field must have at most 2 decimal places in EUR.'
+```
+
+A lowercase code in the currency field is accepted as by `Currency::of()`. In the string notation, a lowercase
+parameter is a field (`'money:eur'` takes the currency from the field `eur`), as in a cast definition.
+
+## Required, nullable and other rules
+
+The rule checks only the format of the amount, combine it with the rules of Laravel:
+
+- An empty string is left to `required` like other rules do (Laravel converts it to `null` by the middleware
+  `ConvertEmptyStringsToNull`), `null` fails as not a number unless the field is `nullable`.
+- The minimum, maximum and sign are left to `min`, `max`, `gt`, `gte` and others. Add `numeric`, otherwise Laravel
+  compares the length of a string instead of its value.
+
+```php
+use Illuminate\Support\Facades\Validator;
+
+$rules = ['price' => ['nullable', 'money:EUR', 'numeric', 'gt:0', 'max:10000']];
+
+Validator::make(['price' => null], $rules)->passes(); // => true
+Validator::make(['price' => '0'], $rules)->errors()->first('price'); // => 'The price field must be greater than 0.'
+Validator::make(['price' => '0.001'], $rules)->errors()->first('price'); // => 'The price field must have at most 2 decimal places in EUR.'
+```
+
+## Form requests
+
+Create the money from the validated data, the amount is accepted by `Money::fromDecimal()` without an exception:
+
+<!-- docs-example: skip -->
+```php
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use JosefTraxler\LaravelMoney\Money;
+
+class StoreOrderRequest extends FormRequest
+{
+    public function rules(): array
+    {
+        return [
+            'price' => ['required', 'money:EUR', 'numeric', 'gte:0'],
+            'paid_currency' => ['required', Rule::in(['EUR', 'JPY', 'BHD'])],
+            'paid' => ['nullable', 'money:paid_currency'],
+        ];
+    }
+}
+
+// in the controller
+$order->price = Money::fromDecimal($request->validated('price'), 'EUR');
+$order->paid = filled($request->validated('paid'))
+    ? Money::fromDecimal($request->validated('paid'), $request->validated('paid_currency'))
+    : null;
+```
+
+## Arrays and nested data
+
+The field of the currency is in dot notation and may contain asterisks like the validated field. In the string
+notation, Laravel replaces them by the keys of the validated field, as in other rules depending on another field:
+
+```php
+use Illuminate\Support\Facades\Validator;
+
+$data = ['items' => [
+    ['price' => '19.99', 'currency' => 'EUR'],
+    ['price' => '1500.5', 'currency' => 'JPY'],
+]];
+
+Validator::make($data, ['items.*.price' => 'money:items.*.currency'])->errors()->toArray(); // => ['items.1.price' => ['The items.1.price field must be a whole number in JPY.']]
+```
+
+`MoneyAmount::currencyField('items.*.currency')` replaces an asterisk by the key at the same position
+in the name of the validated field, i.e. `items.1.currency` for `items.1.price`, because a rule object gets only
+the name of the field, not the pattern `items.*.price` it was given for. It works for a currency next to the amount,
+where the asterisks are at the same positions. For another structure, e.g. `lines.*.amount` with the currency
+in `meta.currencies.*`, use the string notation `'money:meta.currencies.*'`, which Laravel resolves
+by the keys of the asterisks in order (`meta.currencies.0` for `lines.0.amount`).
+
+## Filament
+
+Filament validates its fields by the rules of Laravel, so a fixed currency works in both notations in `rules()`:
+
+<!-- docs-example: skip -->
+```php
+use Filament\Forms\Components\TextInput;
+
+TextInput::make('price')
+    ->required()
+    ->numeric()
+    ->rules(['money:EUR']);
+```
+
+A reference to another field (`'money:currency'` or `MoneyAmount::currencyField('currency')`) does not work
+in Filament as it is: Filament validates the field as e.g. `data.price` in the state of the whole form and does not
+rewrite the references of rules, so the field would have to be the full path in the state (e.g. `data.currency`,
+which differs in actions or repeaters). For a currency chosen in another field, give its state
+to `MoneyAmount::currency()` by `Get` instead
+(`Filament\Schemas\Components\Utilities\Get` in Filament 4 and 5, `Filament\Forms\Get` in Filament 3). The rules
+are evaluated when the form is validated, so the currency field does not need to be `live()` for the validation,
+only when the form shows something by the currency (e.g. a prefix). A missing currency or a value that is
+not a currency code (e.g. a state modified in the browser) fails the rule instead of throwing, the `required`
+currency field reports a missing one as well:
+
+<!-- docs-example: skip -->
+```php
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Utilities\Get;
+use JosefTraxler\LaravelMoney\Rules\MoneyAmount;
+
+$schema->components([
+    Select::make('currency')
+        ->options(['EUR' => 'Euro', 'JPY' => 'Japanese yen', 'BHD' => 'Bahraini dinar'])
+        ->required(),
+    TextInput::make('price')
+        ->required()
+        ->numeric()
+        ->rules(fn (Get $get): array => [MoneyAmount::currency($get('currency'))]),
+]);
+```
+
+The same works in a repeater, `Get` reads the currency of the same item.
+
+An attribute cast with a [currency column](eloquent-casts.md#currency-column) accepts only `Money`, so show its
+decimal in the field and create the money from the field and the currency when the form is saved. The rule
+validates the amount before, so `Money::fromDecimal()` does not throw:
+
+<!-- docs-example: skip -->
+```php
+use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Utilities\Get;
+use JosefTraxler\LaravelMoney\Money;
+use JosefTraxler\LaravelMoney\Rules\MoneyAmount;
+
+TextInput::make('price')
+    ->rules(fn (Get $get): array => [MoneyAmount::currency($get('currency'))])
+    ->formatStateUsing(fn ($state) => $state instanceof Money ? $state->getDecimal() : $state)
+    ->dehydrateStateUsing(fn (int|float|string|null $state, Get $get): ?Money => filled($state)
+        ? Money::fromDecimal($state, $get('currency'))
+        : null);
+```
+
+## Messages and translations
+
+The messages are translated from the namespace `money`, the package has them in English and Czech:
+
+- `money::validation.amount` – "The :attribute field must be a number."
+- `money::validation.currency` – "The :attribute field has an invalid currency."
+- `money::validation.decimal_places` – "The :attribute field must have at most :precision decimal places in :currency.",
+  a [choice](https://laravel.com/docs/localization#pluralization) by the precision, so for a precision of 0 it is
+  "The :attribute field must be a whole number in :currency."
+
+Publish the translations to change them or to add another language, they are then loaded from `lang/vendor/money`:
+
+```bash
+php artisan vendor:publish --tag=money-lang
+```
+
+A custom message of the string rule (e.g. `'price.money'` in a form request's `messages()`) replaces all three
+messages and may use `:currency` and `:precision` too. A custom message of the object rule
+(`'price.' . MoneyAmount::class`) is used as Laravel uses it for rule objects, without these placeholders.
+
+```php
+use Illuminate\Support\Facades\Validator;
+
+$validator = Validator::make(
+    ['price' => '1.5'],
+    ['price' => 'money:JPY'],
+    ['price.money' => 'Enter the :attribute in whole :currency.'],
+);
+$validator->errors()->first('price'); // => 'Enter the price in whole JPY.'
+```
+
+---
+
+[Documentation](README.md) · Next: [Exceptions](exceptions.md)

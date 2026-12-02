@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Translation\FileLoader;
+use Illuminate\Translation\Translator;
+use Illuminate\Validation\Factory;
 use JosefTraxler\LaravelMoney\Contracts;
 use JosefTraxler\LaravelMoney\Formatters\MoneyFormatter;
 use JosefTraxler\LaravelMoney\Providers\LaravelMoneyServiceProvider;
@@ -33,5 +37,41 @@ final class LaravelMoneyServiceProviderTest extends TestCase
 
         $this->assertCount(1, $paths);
         $this->assertSame(realpath(__DIR__ . '/../../config/money.php'), realpath((string) array_key_first($paths)));
+    }
+
+    public function testPublishesTheTranslations(): void
+    {
+        (new LaravelMoneyServiceProvider(new FakeApplication()))->boot();
+
+        $paths = ServiceProvider::pathsToPublish(LaravelMoneyServiceProvider::class, 'money-lang');
+
+        $this->assertCount(1, $paths);
+        $this->assertSame(realpath(__DIR__ . '/../../lang'), realpath((string) array_key_first($paths)));
+    }
+
+    public function testRegistersTheTranslationsAndTheValidationRuleWhenResolved(): void
+    {
+        $app = new FakeApplication();
+        $translator = new Translator(new FileLoader(new Filesystem(), []), 'en');
+        $validator = new Factory($translator, $app);
+        $app->singleton('translator', static fn () => $translator);
+        $app->singleton('validator', static fn () => $validator);
+
+        (new LaravelMoneyServiceProvider($app))->boot();
+
+        $this->assertSame('The :attribute field must be a number.', $translator->get('money::validation.amount'));
+        $this->assertSame(
+            ['price' => ['The price field must be a number.']],
+            $validator->make(['price' => 'abc'], ['price' => 'money:EUR'])->errors()->toArray(),
+        );
+    }
+
+    public function testTranslationsHaveTheSameKeysInAllLanguages(): void
+    {
+        $keys = array_keys(require __DIR__ . '/../../lang/en/validation.php');
+
+        foreach (glob(__DIR__ . '/../../lang/*/validation.php') ?: [] as $file) {
+            $this->assertSame($keys, array_keys(require $file), $file);
+        }
     }
 }

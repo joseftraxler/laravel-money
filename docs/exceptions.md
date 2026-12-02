@@ -5,7 +5,8 @@ catches any of them. Each of them also extends a standard PHP exception – `Inv
 extends `\UnexpectedValueException`, `UndefinedMethodException` extends `\BadMethodCallException`
 and all others, including `InvalidCastException` for an invalid cast definition, extend `\InvalidArgumentException`.
 
-To validate input from users or other systems, catch the specific exceptions instead, so that an error
+To validate an amount from a form before creating money, use the [`money` rule](validation.md). To validate
+other input from users or other systems, catch the specific exceptions instead, so that an error
 in the configuration or in a cast definition is not reported as invalid input:
 
 <!-- docs-example: skip -->
