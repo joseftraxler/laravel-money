@@ -30,17 +30,12 @@ class LaravelMoneyServiceProvider extends ServiceProvider
     {
         $this->mergeConfigFrom(__DIR__ . '/../../config/money.php', 'money');
 
-        $this->app->singletonIf(Contracts\MoneyFormatter::class, function () {
-            return new MoneyFormatter();
-        });
-
-        $this->app->singletonIf(Contracts\AmountParser::class, function () {
-            return new AmountParser();
-        });
-
-        $this->app->singletonIf(Contracts\MoneyDataProvider::class, function (Application $app) {
-            return new MoneyDataProvider($app->make(Config::class));
-        });
+        $this->app->singletonIf(Contracts\MoneyFormatter::class, fn () => new MoneyFormatter());
+        $this->app->singletonIf(Contracts\AmountParser::class, fn () => new AmountParser());
+        $this->app->singletonIf(
+            Contracts\MoneyDataProvider::class,
+            fn (Application $app) => new MoneyDataProvider($app->make(Config::class)),
+        );
     }
 
     public function boot(): void
