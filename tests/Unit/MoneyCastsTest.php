@@ -766,6 +766,111 @@ final class MoneyCastsTest extends TestCase
     }
 
     /**
+     * @param array{0?: string, 1?: non-empty-string, 2?: non-empty-string} $arguments
+     */
+    #[TestWith([['EUR']])]
+    #[TestWith([['paid_currency', 'cents']])]
+    #[TestWith([['EUR', 'decimal', 'serialize']])]
+    public function testReturnsTheSameCastForTheSameArguments(array $arguments): void
+    {
+        $this->assertSame(Money::castUsing($arguments), Money::castUsing($arguments));
+    }
+
+    /**
+     * @param array{0?: string, 1?: non-empty-string, 2?: non-empty-string} $arguments
+     * @param array{0?: string, 1?: non-empty-string, 2?: non-empty-string} $otherArguments
+     */
+    #[TestWith([['EUR'], ['USD']])]
+    #[TestWith([['EUR', 'decimal'], ['EUR', 'cents']])]
+    #[TestWith([['paid_currency'], ['paid_currency', 'decimal', 'serialize']])]
+    #[TestWith([['EUR'], ['eur']], 'a currency code and a column')]
+    public function testReturnsAnotherCastForOtherArguments(array $arguments, array $otherArguments): void
+    {
+        $cast = Money::castUsing($arguments);
+        $otherCast = Money::castUsing($otherArguments);
+
+        $this->assertNotSame($cast, $otherCast);
+        $this->assertNotSame((string) $cast, (string) $otherCast);
+    }
+
+    public function testSharesTheCastAmongModels(): void
+    {
+        $first = self::fromDatabase(['paid' => '1.00', 'paid_currency' => 'USD']);
+        $second = self::fromDatabase(['paid' => '2.00', 'paid_currency' => 'EUR']);
+
+        $this->assertSame(Currency::of('USD'), $first->paid->getCurrency());
+        $this->assertSame(Currency::of('EUR'), $second->paid->getCurrency());
+        $this->assertSame('1.00', $first->paid->getDecimal());
+        $this->assertSame('2.00', $second->paid->getDecimal());
+        $this->assertSame(Money::castUsing(['paid_currency']), Money::castUsing(['paid_currency']));
+    }
+
+    /**
+     * @param array{0?: string, 1?: non-empty-string} $arguments
+     */
+    #[TestWith([[]])]
+    #[TestWith([['', 'cents']])]
+    public function testUsesTheCurrentDefaultCurrencyForTheCastWithoutCurrency(array $arguments): void
+    {
+        $config = $this->app->make('config');
+        try {
+            $config->set('money.default_currency', 'EUR');
+            $eur = Money::castUsing($arguments);
+            $config->set('money.default_currency', 'USD');
+            $usd = Money::castUsing($arguments);
+            $config->set('money.default_currency', 'EUR');
+            $eurAgain = Money::castUsing($arguments);
+        } finally {
+            $config->set('money.default_currency', null);
+        }
+
+        $this->assertStringStartsWith(Money::class . ':EUR,', (string) $eur);
+        $this->assertStringStartsWith(Money::class . ':USD,', (string) $usd);
+        $this->assertSame($eur, $eurAgain);
+    }
+
+    public function testRejectsTheCastWithoutCurrencyAgainAfterTheDefaultCurrencyIsRemoved(): void
+    {
+        $config = $this->app->make('config');
+        try {
+            $config->set('money.default_currency', 'EUR');
+            Money::castUsing([]);
+        } finally {
+            $config->set('money.default_currency', null);
+        }
+
+        $this->expectException(InvalidCastException::class);
+        $this->expectExceptionMessage('Money cast requires currency argument.');
+
+        Money::castUsing([]);
+    }
+
+    public function testRejectsArgumentsJoinedByACommaAfterTheSameArgumentsSeparately(): void
+    {
+        Money::castUsing(['EUR', 'decimal', 'serialize']);
+
+        $this->expectException(InvalidCastException::class);
+        $this->expectExceptionMessage('Money cast storage must be "decimal" or "cents", "decimal,serialize" given.');
+
+        Money::castUsing(['EUR', 'decimal,serialize']);
+    }
+
+    public function testRejectsAnInvalidCastOnEveryCall(): void
+    {
+        $message = 'Money cast storage must be "decimal" or "cents", "invalid" given.';
+        $messages = [];
+        for ($i = 0; $i < 2; $i++) {
+            try {
+                Money::castUsing(['EUR', 'invalid']);
+            } catch (InvalidCastException $exception) {
+                $messages[] = $exception->getMessage();
+            }
+        }
+
+        $this->assertSame([$message, $message], $messages);
+    }
+
+    /**
      * @return iterable<string, array{\Closure(): \Stringable, string}>
      */
     public static function dataRejectsACastThatCannotBeWrittenInTheStringNotationProvider(): iterable
