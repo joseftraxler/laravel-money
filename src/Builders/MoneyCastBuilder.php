@@ -55,24 +55,7 @@ class MoneyCastBuilder
      */
     public function withCurrency(string|Currencyable $currency): CastsAttributes
     {
-        return $this->cast(
-            getCurrency: fn (Model $model) => $currency,
-            currencyColumn: null,
-            setCurrency: function (Money $money) use ($currency) {
-                Assert::that($money)->hasCurrency($currency);
-                return [];
-            },
-            currencyArgument: function () use ($currency): string {
-                $code = strtoupper($currency instanceof Currencyable ? $currency->getCode() : $currency);
-
-                // castUsing() reads another argument as a currency column
-                if (preg_match('@^[A-Z]{3}\z@', $code) !== 1) {
-                    throw InvalidCastException::becauseCurrencyIsNotWritableAsString($code);
-                }
-
-                return $code;
-            },
-        );
+        return $this->cast($currency, currencyColumn: null);
     }
 
     /**
@@ -84,81 +67,57 @@ class MoneyCastBuilder
      */
     public function withCurrencyColumn(string $column): CastsAttributes
     {
-        return $this->cast(
-            getCurrency: fn (Model $model) => $model->getAttribute($column),
-            currencyColumn: $column,
-            setCurrency: fn (Money $money): array => [
-                $column => $money->getCurrency()->getCode(),
-            ],
-            currencyArgument: function () use ($column): string {
-                // castUsing() reads a three-letter uppercase argument as a currency code, a comma separates the arguments
-                if (preg_match('@^[A-Z]{3}\z@', $column) === 1 || str_contains($column, ',')) {
-                    throw InvalidCastException::becauseCurrencyColumnIsNotWritableAsString($column);
-                }
-
-                return $column;
-            },
-        );
+        return $this->cast(currency: null, currencyColumn: $column);
     }
 
     /**
-     * @param \Closure(Model $model): mixed $getCurrency
+     * Laravel creates the cast in casts() of every model instance only to convert it to the string notation,
+     * so the cast holds only its definition and creates nothing more until it is used.
+     *
+     * @param non-empty-string|Currencyable|null $currency the fixed currency, null for a currency column
      * @param non-empty-string|null $currencyColumn the model column the currency is read from, null for a fixed currency
-     * @param \Closure(Money $money): array<string, mixed> $setCurrency
-     * @param \Closure(): string $currencyArgument the currency argument of the string notation
      *
      * @return CastsAttributes<Money,Money>&\Stringable
      */
-    private function cast(
-        \Closure $getCurrency,
-        ?string $currencyColumn,
-        \Closure $setCurrency,
-        \Closure $currencyArgument,
-    ): CastsAttributes {
-        $storage = $this->storage;
-
+    private function cast(string|Currencyable|null $currency, ?string $currencyColumn): CastsAttributes
+    {
         $cast = new class (
             $this->getMoney,
             $this->setMoney,
             $this->normalizeValue,
-            $getCurrency,
+            $this->storage,
+            $currency,
             $currencyColumn,
-            $setCurrency,
-            // Money::castUsing() resolves the string notation to the same cast built by AsMoney, which creates Money
-            function () use ($storage, $currencyArgument): string {
-                if ($storage === null) {
-                    throw InvalidCastException::becauseCastHasNoStringNotation();
-                }
-
-                return \JosefTraxler\LaravelMoney\Money::class . ':' . $currencyArgument() . ',' . $storage;
-            },
         ) implements CastsAttributes, \Stringable {
             /**
              * @param \Closure(mixed $value, Currencyable $currency): Money $getMoney
              * @param \Closure(Money $money): mixed $setMoney
              * @param \Closure(int|float|string $value): (int|float|string) $normalizeValue
-             * @param \Closure(Model $model): mixed $getCurrency
+             * @param null|'decimal'|'cents' $storage
+             * @param non-empty-string|Currencyable|null $currency
              * @param non-empty-string|null $currencyColumn
-             * @param \Closure(Money $money): array<string, mixed> $setCurrency
-             * @param \Closure(): string $toString
              */
             public function __construct(
                 private readonly \Closure $getMoney,
                 private readonly \Closure $setMoney,
                 private readonly \Closure $normalizeValue,
-                private readonly \Closure $getCurrency,
+                private readonly ?string $storage,
+                private readonly string|Currencyable|null $currency,
                 private readonly ?string $currencyColumn,
-                private readonly \Closure $setCurrency,
-                private readonly \Closure $toString,
             ) {
             }
 
             /**
              * The string notation, to which Laravel converts the cast in casts() of a model.
+             * Money::castUsing() resolves it to the same cast built by AsMoney, which creates Money.
              */
             public function __toString(): string
             {
-                return ($this->toString)();
+                if ($this->storage === null) {
+                    throw InvalidCastException::becauseCastHasNoStringNotation();
+                }
+
+                return \JosefTraxler\LaravelMoney\Money::class . ':' . $this->currencyArgument() . ',' . $this->storage;
             }
 
             public function get($model, string $key, $value, array $attributes)
@@ -197,15 +156,22 @@ class MoneyCastBuilder
                     return ($this->setMoney)(($this->getMoney)($normalized, $currency));
                 }
 
+                if ($this->currencyColumn === null) {
+                    /** @var non-empty-string|Currencyable $currency without a currency column */
+                    $currency = $this->currency;
+                    Assert::that($value)->hasCurrency($currency);
+                    return [$key => ($this->setMoney)($value)];
+                }
+
                 return [
                     $key => ($this->setMoney)($value),
-                    ...($this->setCurrency)($value),
+                    $this->currencyColumn => $value->getCurrency()->getCode(),
                 ];
             }
 
             private function getCurrency(Model $model): ?Currencyable
             {
-                $currency = ($this->getCurrency)($model);
+                $currency = $this->currencyColumn === null ? $this->currency : $model->getAttribute($this->currencyColumn);
 
                 if ($currency === null || $currency === '') {
                     return null;
@@ -216,6 +182,29 @@ class MoneyCastBuilder
                 }
 
                 return Assert::thatCastCurrency($currency)->isCurrencyable()->value();
+            }
+
+            private function currencyArgument(): string
+            {
+                if ($this->currencyColumn !== null) {
+                    // castUsing() reads a three-letter uppercase argument as a currency code, a comma separates the arguments
+                    if (preg_match('@^[A-Z]{3}\z@', $this->currencyColumn) === 1 || str_contains($this->currencyColumn, ',')) {
+                        throw InvalidCastException::becauseCurrencyColumnIsNotWritableAsString($this->currencyColumn);
+                    }
+
+                    return $this->currencyColumn;
+                }
+
+                /** @var non-empty-string|Currencyable $currency without a currency column */
+                $currency = $this->currency;
+                $code = strtoupper($currency instanceof Currencyable ? $currency->getCode() : $currency);
+
+                // castUsing() reads another argument as a currency column
+                if (preg_match('@^[A-Z]{3}\z@', $code) !== 1) {
+                    throw InvalidCastException::becauseCurrencyIsNotWritableAsString($code);
+                }
+
+                return $code;
             }
         };
 
