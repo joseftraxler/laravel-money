@@ -74,7 +74,7 @@ final class InvalidNumberException extends \InvalidArgumentException implements 
     public static function becauseCastValueWithCurrencyColumnIsNotMoney(string $key, string $currencyColumn, mixed $value): self
     {
         return new self(sprintf(
-            'Value of "%s" must be a Money instance, because its currency is stored in "%s", %s given.',
+            'Value of "%s" must be a Money instance, because its currency is stored in "%s", %s given. Assign e.g. Money::fromDecimal($amount, $currency).',
             $key,
             $currencyColumn,
             match (true) {

@@ -321,7 +321,7 @@ final class MoneyCastsTest extends TestCase
         $model = self::fromDatabase(['paid_currency' => 'EUR', 'paid_in_cents_currency' => 'EUR']);
 
         $this->expectException(InvalidNumberException::class);
-        $this->expectExceptionMessage('Value of "' . $attribute . '" must be a Money instance, because its currency is stored in "' . $column . '", ' . $given . ' given.');
+        $this->expectExceptionMessage('Value of "' . $attribute . '" must be a Money instance, because its currency is stored in "' . $column . '", ' . $given . ' given. Assign e.g. Money::fromDecimal($amount, $currency).');
 
         $model->setAttribute($attribute, $value);
     }
@@ -329,7 +329,7 @@ final class MoneyCastsTest extends TestCase
     public function testRejectsAValueOtherThanMoneyWithTheCurrencyColumnWithoutReadingTheModel(): void
     {
         $this->expectException(InvalidNumberException::class);
-        $this->expectExceptionMessage('Value of "amount" must be a Money instance, because its currency is stored in "currency", 12.5 given.');
+        $this->expectExceptionMessage('Value of "amount" must be a Money instance, because its currency is stored in "currency", 12.5 given. Assign e.g. Money::fromDecimal($amount, $currency).');
 
         AsMoney::inDecimal()->withCurrencyColumn('currency')->set(new TestExampleModel(), 'amount', 12.5, []);
     }
