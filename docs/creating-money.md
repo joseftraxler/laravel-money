@@ -63,15 +63,29 @@ Money::fromHumanReadable('-$1,234.56', 'USD'); // => -1234.56 USD
 
 The amount is parsed exactly without converting it through a float. The decimal and grouping separators,
 the sizes of digit groups and the minus sign are taken from the locale (a grouping space may also be a normal or
-a non-breaking space). A locale may write an amount with a currency in another format than a number,
-e.g. `€1,234.50` but `1.234,50` in `en_DE`, so an amount with the currency code or symbol is parsed in the format
-of `toHumanReadable()` first and an amount without it in the format of `toHumanReadableAmount()` first, the other
-format is used only when the amount is not in the first one at all (an amount with non-zero digits beyond
-the currency precision in the first format throws). A dot or a comma is also accepted as the decimal
-separator when the locale does not use it for grouping in either format, e.g. `12.50` in `cs_CZ`, but `12.50`
-in `de_DE` throws, because the dot groups thousands there.
+a non-breaking space). A dot or a comma is also accepted as the decimal separator when the locale does not use it
+for grouping, e.g. `12.50` in `cs_CZ`, but `12.50` in `de_DE` throws, because the dot groups thousands there.
 Such a separator is ambiguous when it could also group thousands (`1.000` in `cs_CZ` may be a thousand) and throws,
 `1234.560` is not ambiguous.
+
+A locale may write an amount with a currency in another format than a number, e.g. `€1,234.50`
+but `1.234,50` in `en_DE`. An amount with the currency code or symbol is parsed in the format of `toHumanReadable()`
+first, an amount without it in the format of `toHumanReadableAmount()` first. The other format is used only when
+the amount is not in the first one at all:
+
+```php
+Money::fromHumanReadable('€1,234.50', 'EUR', 'en_DE'); // => 1234.50 EUR
+Money::fromHumanReadable('1.234,50', 'EUR', 'en_DE'); // => 1234.50 EUR
+```
+
+A separator that the first matching format reads as the decimal one, while the other format groups thousands
+with it, is ambiguous too and throws, e.g. `1.000 €` or `1,000` in `en_DE` may be `1.00 EUR` as well as `1000.00 EUR`.
+When the first matching format reads it as a grouping separator, it groups thousands, e.g. `1.000` in `en_DE`
+is `1000.00 EUR`. It is not ambiguous with as many
+decimal places as the currency precision, because that is how the format writes the amount, so in currencies
+with the precision of 3 decimal places (e.g. `BHD`) `1,000` in `en_DE` is `1.000 BHD`, as written by
+`toHumanReadableAmount()`.
+
 A currency code or symbol of the given currency is optional. Zeros beyond the currency precision are ignored
 (`1,230` is `1.23 CZK`). An amount in another format or with non-zero digits beyond the currency precision,
 which would be lost, throws `InvalidNumberException`, which extends `\InvalidArgumentException`.
