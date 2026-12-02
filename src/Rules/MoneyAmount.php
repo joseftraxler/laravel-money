@@ -7,7 +7,10 @@ namespace JosefTraxler\LaravelMoney\Rules;
 use Closure;
 use Illuminate\Contracts\Validation\DataAwareRule;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Contracts\Validation\Validator as ValidatorContract;
+use Illuminate\Contracts\Validation\ValidatorAwareRule;
 use Illuminate\Support\Arr;
+use Illuminate\Validation\Validator;
 use JosefTraxler\LaravelMoney\Contracts;
 use JosefTraxler\LaravelMoney\Currency;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidConfigurationException;
@@ -33,13 +36,16 @@ use JosefTraxler\LaravelMoney\Support\FloatConverter;
  * An empty amount is left to the rules required and nullable, as in other Laravel rules.
  *
  * The amount can be compared exactly with bounds (gt(), gte(), lt(), lte(), min() and max()) instead of the size rules
- * of Laravel, which compare the length of a string without a numeric rule.
- * The service provider registers the same check as the string rule "money", e.g. "money:EUR,gt:0".
+ * of Laravel, which compare the length of a string without a numeric rule. A bound is a number, money, another field
+ * (MoneyAmount::field()) or a callback.
+ * The service provider registers the same check as the string rule "money", e.g. "money:EUR,gt:0,lte:price".
  *
  * @phpstan-type TBound int|float|numeric-string|Contracts\Money
+ * @phpstan-type TBoundCallback Closure(Money, array<array-key, mixed>): mixed
  * @phpstan-type TComparison 'gt'|'gte'|'lt'|'lte'|'min'|'max'
+ * @phpstan-type TReplace array{currency: string, precision: string, value: string, decimal: string, other: string}
  */
-final class MoneyAmount implements DataAwareRule, ValidationRule
+final class MoneyAmount implements DataAwareRule, ValidationRule, ValidatorAwareRule
 {
     /** @var list<TComparison> */
     private const array COMPARISONS = ['gt', 'gte', 'lt', 'lte', 'min', 'max'];
@@ -47,7 +53,9 @@ final class MoneyAmount implements DataAwareRule, ValidationRule
     /** @var array<array-key, mixed> */
     private array $data = [];
 
-    /** @var list<array{TComparison, numeric-string|Contracts\Money|Closure(Money): TBound}> */
+    private ?ValidatorContract $validator = null;
+
+    /** @var list<array{TComparison, numeric-string|Contracts\Money|FieldReference|TBoundCallback}> */
     private array $comparisons = [];
 
     private function __construct(
@@ -92,16 +100,28 @@ final class MoneyAmount implements DataAwareRule, ValidationRule
     }
 
     /**
+     * Another field of the validated data as a bound, e.g. ->lte(MoneyAmount::field('price')), in dot notation,
+     * where an asterisk is the key at the same position in the name of the validated field as in currencyField().
+     * Its value is an amount in the currency of the validated amount with the same rules (a number in decimal notation
+     * without more decimal places than the currency), an empty field (null or "") skips the comparison, a missing
+     * field or an invalid value fails it.
+     */
+    public static function field(string $field): FieldReference
+    {
+        return new FieldReference($field);
+    }
+
+    /**
      * Creates the rule from the parameters of the string rule "money". The first parameter is read as a money cast
      * reads its argument: a three-letter uppercase code is a fixed currency ("money:EUR"), another value the field
      * of the currency ("money:paid_currency"). The comparisons follow as "name:bound" ("money:EUR,gt:0,max:100"),
-     * without the currency parameter the currency is the default one ("money" or "money:gt:0").
+     * where a bound in decimal notation is a number and another one a field ("money:EUR,lte:price"), without
+     * the currency parameter the currency is the default one ("money" or "money:gt:0").
      *
      * @param array<array-key, string> $parameters
      *
      * @throws InvalidConfigurationException when there is no currency parameter and no default currency
-     * @throws InvalidRuleException when a comparison is unknown
-     * @throws InvalidNumberException when a bound is not a number in decimal notation
+     * @throws InvalidRuleException when a comparison is unknown, has no bound or a number not in decimal notation
      *
      * @internal
      */
@@ -120,12 +140,15 @@ final class MoneyAmount implements DataAwareRule, ValidationRule
         foreach ($parameters as $parameter) {
             $parts = explode(':', $parameter, limit: 2);
             $comparison = array_find(self::COMPARISONS, static fn (string $comparison): bool => $comparison === $parts[0]);
-            if ($comparison === null || ! isset($parts[1])) {
+            $bound = $parts[1] ?? '';
+            if ($comparison === null || $bound === '') {
                 throw InvalidRuleException::becauseComparisonIsUnknown($parameter);
             }
-            /** @var numeric-string $bound checked by addComparison() */
-            $bound = $parts[1];
-            $rule->addComparison($comparison, $bound);
+            // a number with a typo (e.g. "1e4" or ".5") would be read as a field and the comparison would be skipped
+            if (! Calculator::isAmountNotation($bound) && is_numeric($bound)) {
+                throw InvalidRuleException::becauseBoundIsNotInDecimalNotation($parameter);
+            }
+            $rule->addComparison($comparison, Calculator::isAmountNotation($bound) ? $bound : self::field($bound));
         }
 
         return $rule;
@@ -133,14 +156,16 @@ final class MoneyAmount implements DataAwareRule, ValidationRule
 
     /**
      * The amount must be greater than the bound. The bound may have more decimal places than the currency. Money
-     * fits a fixed currency, for another currency of the amount it fails as an invalid currency. A callback gets
-     * the validated money and returns the bound, e.g. by its currency; it should have no side effects.
+     * fits a fixed currency, for another currency of the amount it fails as an invalid currency. Another field
+     * is given by MoneyAmount::field(), a string is always a number. A callback gets the validated money
+     * and the validated data and returns the bound, e.g. by the currency or the state of another field in Filament;
+     * null or an empty string skips the comparison, an invalid bound fails it. It should have no side effects.
      *
-     * @param TBound|Closure(Money): TBound $bound
+     * @param TBound|FieldReference|TBoundCallback $bound
      *
      * @throws InvalidNumberException when the bound is not a number in decimal notation, NAN or INF
      */
-    public function gt(int|float|string|Contracts\Money|Closure $bound): static
+    public function gt(int|float|string|Contracts\Money|FieldReference|Closure $bound): static
     {
         return $this->addComparison('gt', $bound);
     }
@@ -148,11 +173,11 @@ final class MoneyAmount implements DataAwareRule, ValidationRule
     /**
      * The amount must be greater than or equal to the bound, see gt().
      *
-     * @param TBound|Closure(Money): TBound $bound
+     * @param TBound|FieldReference|TBoundCallback $bound
      *
      * @throws InvalidNumberException when the bound is not a number in decimal notation, NAN or INF
      */
-    public function gte(int|float|string|Contracts\Money|Closure $bound): static
+    public function gte(int|float|string|Contracts\Money|FieldReference|Closure $bound): static
     {
         return $this->addComparison('gte', $bound);
     }
@@ -160,11 +185,11 @@ final class MoneyAmount implements DataAwareRule, ValidationRule
     /**
      * The amount must be less than the bound, see gt().
      *
-     * @param TBound|Closure(Money): TBound $bound
+     * @param TBound|FieldReference|TBoundCallback $bound
      *
      * @throws InvalidNumberException when the bound is not a number in decimal notation, NAN or INF
      */
-    public function lt(int|float|string|Contracts\Money|Closure $bound): static
+    public function lt(int|float|string|Contracts\Money|FieldReference|Closure $bound): static
     {
         return $this->addComparison('lt', $bound);
     }
@@ -172,11 +197,11 @@ final class MoneyAmount implements DataAwareRule, ValidationRule
     /**
      * The amount must be less than or equal to the bound, see gt().
      *
-     * @param TBound|Closure(Money): TBound $bound
+     * @param TBound|FieldReference|TBoundCallback $bound
      *
      * @throws InvalidNumberException when the bound is not a number in decimal notation, NAN or INF
      */
-    public function lte(int|float|string|Contracts\Money|Closure $bound): static
+    public function lte(int|float|string|Contracts\Money|FieldReference|Closure $bound): static
     {
         return $this->addComparison('lte', $bound);
     }
@@ -184,11 +209,11 @@ final class MoneyAmount implements DataAwareRule, ValidationRule
     /**
      * The amount must be at least the bound, as gte() with the message of min, see gt().
      *
-     * @param TBound|Closure(Money): TBound $bound
+     * @param TBound|FieldReference|TBoundCallback $bound
      *
      * @throws InvalidNumberException when the bound is not a number in decimal notation, NAN or INF
      */
-    public function min(int|float|string|Contracts\Money|Closure $bound): static
+    public function min(int|float|string|Contracts\Money|FieldReference|Closure $bound): static
     {
         return $this->addComparison('min', $bound);
     }
@@ -196,11 +221,11 @@ final class MoneyAmount implements DataAwareRule, ValidationRule
     /**
      * The amount must be at most the bound, as lte() with the message of max, see gt().
      *
-     * @param TBound|Closure(Money): TBound $bound
+     * @param TBound|FieldReference|TBoundCallback $bound
      *
      * @throws InvalidNumberException when the bound is not a number in decimal notation, NAN or INF
      */
-    public function max(int|float|string|Contracts\Money|Closure $bound): static
+    public function max(int|float|string|Contracts\Money|FieldReference|Closure $bound): static
     {
         return $this->addComparison('max', $bound);
     }
@@ -211,6 +236,15 @@ final class MoneyAmount implements DataAwareRule, ValidationRule
     public function setData(array $data): static
     {
         $this->data = $data;
+        return $this;
+    }
+
+    /**
+     * The validator gives the names of the fields compared with the amount as Laravel shows them (:other).
+     */
+    public function setValidator(ValidatorContract $validator): static
+    {
+        $this->validator = $validator;
         return $this;
     }
 
@@ -226,30 +260,24 @@ final class MoneyAmount implements DataAwareRule, ValidationRule
      * The failure of the amount, null when it passes. The key of the translation is translated as a choice
      * by the number (the precision of the currency for the decimal places, otherwise 0) with the placeholders
      * :currency, :precision, :value (the bound of the failed comparison formatted for the locale of the application)
-     * and :decimal (the bound as a decimal number). The comparisons are checked
+     * :decimal (the bound as a decimal number) and :other (the compared field). The comparisons are checked
      * after the format of the amount, the first one that does not hold fails, a callback of a bound is called
      * once per validation.
      *
-     * @return array{key: string, number: int, replace: array{currency: string, precision: string, value: string, decimal: string}}|null
+     * @return array{key: string, number: int, replace: TReplace}|null
      *
      * @throws InvalidConfigurationException when the precision of the currency in the configuration is invalid
-     * @throws InvalidNumberException when a bound returned by a callback is not a number in decimal notation
      *
      * @internal shared with the string rule "money"
      */
     public function failure(string $attribute, mixed $value): ?array
     {
-        $amount = match (true) {
-            is_int($value) => (string) $value,
-            is_float($value) && is_finite($value) => FloatConverter::toDecimal($value),
-            is_string($value) && Calculator::isAmountNotation($value) => $value,
-            default => null,
-        };
+        $amount = self::amountOf($value);
         $currency = $this->resolveCurrency($attribute);
         // the placeholders are empty when they are unknown, the invalid value of the currency from the input is not shown
         $replace = $currency === null
-            ? ['currency' => '', 'precision' => '', 'value' => '', 'decimal' => '']
-            : ['currency' => $currency->getCode(), 'precision' => (string) $currency->getPrecision(), 'value' => '', 'decimal' => ''];
+            ? ['currency' => '', 'precision' => '', 'value' => '', 'decimal' => '', 'other' => '']
+            : ['currency' => $currency->getCode(), 'precision' => (string) $currency->getPrecision(), 'value' => '', 'decimal' => '', 'other' => ''];
 
         if ($amount === null) {
             return ['key' => 'money::validation.amount', 'number' => 0, 'replace' => $replace];
@@ -269,16 +297,39 @@ final class MoneyAmount implements DataAwareRule, ValidationRule
         }
         $money = Money::fromDecimal($amount, $currency);
         foreach ($this->comparisons as [$comparison, $bound]) {
-            $bound = self::boundOf($bound instanceof Closure ? self::bound($bound($money)) : $bound, $money);
-            // money in another currency is a bound for another currency than the one of the input
+            $other = '';
+            if ($bound instanceof FieldReference) {
+                $field = self::withKeysOf($bound->field, $attribute);
+                $other = $this->validator instanceof Validator ? $this->validator->getDisplayableAttribute($field) : $field;
+                // the value of the field is input in the currency of the amount with the same rules, a missing field
+                // (e.g. a typo in its name) fails instead of turning the comparison off
+                $bound = Arr::has($this->data, $field) ? self::otherAmount(Arr::get($this->data, $field), $precision) : false;
+                if ($bound === false) {
+                    return ['key' => 'money::validation.comparison_invalid', 'number' => 0, 'replace' => [...$replace, 'other' => $other]];
+                }
+            } elseif ($bound instanceof Closure) {
+                $result = $bound($money, $this->data);
+                // the bound may come from the input, e.g. from the state of another field in Filament
+                $bound = $result === null || $result === '' ? null : self::tryBound($result) ?? false;
+                if ($bound === false) {
+                    return ['key' => 'money::validation.bound_invalid', 'number' => 0, 'replace' => $replace];
+                }
+            }
+            // an empty field or callback leaves the comparison to the required rule of the bound
             if ($bound === null) {
+                continue;
+            }
+
+            $decimal = self::boundOf($bound, $money);
+            // money in another currency is a bound for another currency than the one of the input
+            if ($decimal === null) {
                 return ['key' => 'money::validation.currency', 'number' => 0, 'replace' => $replace];
             }
-            if (! self::holds($comparison, Calculator::compareDecimals($money->getDecimal(), $bound))) {
+            if (! self::holds($comparison, Calculator::compareDecimals($money->getDecimal(), $decimal))) {
                 return [
                     'key' => 'money::validation.' . $comparison,
                     'number' => 0,
-                    'replace' => [...$replace, 'value' => self::humanReadable($bound, $currency), 'decimal' => $bound],
+                    'replace' => [...$replace, 'value' => self::humanReadable($decimal, $currency), 'decimal' => $decimal, 'other' => $other],
                 ];
             }
         }
@@ -288,32 +339,60 @@ final class MoneyAmount implements DataAwareRule, ValidationRule
 
     /**
      * @param TComparison $comparison
-     * @param TBound|Closure(Money): TBound $bound
+     * @param TBound|FieldReference|TBoundCallback $bound
      *
      * @throws InvalidNumberException when the bound is not a number in decimal notation, NAN or INF
      */
-    private function addComparison(string $comparison, int|float|string|Contracts\Money|Closure $bound): static
+    private function addComparison(string $comparison, int|float|string|Contracts\Money|FieldReference|Closure $bound): static
     {
-        $this->comparisons[] = [$comparison, $bound instanceof Closure ? $bound : self::bound($bound)];
+        $this->comparisons[] = [$comparison, match (true) {
+            $bound instanceof Closure, $bound instanceof FieldReference, $bound instanceof Contracts\Money => $bound,
+            is_int($bound) => (string) $bound,
+            is_float($bound) => FloatConverter::toDecimal($bound),
+            default => Assert::thatAmount($bound)->isInDecimalNotation()->value(),
+        }];
         return $this;
     }
 
     /**
-     * A float is used with 15 significant digits as by Money::fromDecimal().
+     * An amount as a decimal number, a float with 15 significant digits as by Money::fromDecimal(), null when
+     * it is not an integer, a finite float or a string in decimal notation.
      *
-     * @return numeric-string|Contracts\Money
-     *
-     * @throws InvalidNumberException when the bound is not a number in decimal notation, NAN or INF
+     * @return numeric-string|null
      */
-    private static function bound(mixed $bound): string|Contracts\Money
+    private static function amountOf(mixed $value): ?string
     {
         return match (true) {
-            $bound instanceof Contracts\Money => $bound,
-            is_int($bound) => (string) $bound,
-            is_float($bound) => FloatConverter::toDecimal($bound),
-            is_string($bound) => Assert::thatAmount($bound)->isInDecimalNotation()->value(),
-            default => throw InvalidNumberException::becauseAmountIsNotInDecimalNotation(get_debug_type($bound)),
+            is_int($value) => (string) $value,
+            is_float($value) && is_finite($value) => FloatConverter::toDecimal($value),
+            is_string($value) && Calculator::isAmountNotation($value) => $value,
+            default => null,
         };
+    }
+
+    /**
+     * A bound returned by a callback, null when it is neither money nor an amount.
+     *
+     * @return numeric-string|Contracts\Money|null
+     */
+    private static function tryBound(mixed $bound): string|Contracts\Money|null
+    {
+        return $bound instanceof Contracts\Money ? $bound : self::amountOf($bound);
+    }
+
+    /**
+     * The amount of another field, null for an empty field and false for a value that is not an amount
+     * in the precision of the currency.
+     *
+     * @return numeric-string|false|null
+     */
+    private static function otherAmount(mixed $value, int $precision): string|false|null
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        $amount = self::amountOf($value);
+        return $amount === null || Calculator::hasDigitsBeyond($amount, $precision) ? false : $amount;
     }
 
     /**
@@ -363,7 +442,9 @@ final class MoneyAmount implements DataAwareRule, ValidationRule
      */
     private function resolveCurrency(string $attribute): ?Contracts\Currency
     {
-        $currency = $this->currencyField === null ? $this->currency : Arr::get($this->data, $this->fieldOf($attribute));
+        $currency = $this->currencyField === null
+            ? $this->currency
+            : Arr::get($this->data, self::withKeysOf($this->currencyField, $attribute));
         if (! (is_string($currency) && $currency !== '') && ! $currency instanceof Contracts\Currencyable) {
             return null;
         }
@@ -375,13 +456,13 @@ final class MoneyAmount implements DataAwareRule, ValidationRule
     }
 
     /**
-     * The currency field with its asterisks replaced by the keys at the same positions in the validated attribute,
+     * The field with its asterisks replaced by the keys at the same positions in the validated attribute,
      * e.g. "items.2.currency" for "items.*.currency" and "items.2.price".
      */
-    private function fieldOf(string $attribute): string
+    private static function withKeysOf(string $field, string $attribute): string
     {
         $keys = explode('.', $attribute);
-        $segments = explode('.', (string) $this->currencyField);
+        $segments = explode('.', $field);
         foreach ($segments as $position => $segment) {
             if ($segment === '*' && isset($keys[$position])) {
                 $segments[$position] = $keys[$position];

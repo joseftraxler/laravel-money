@@ -149,24 +149,48 @@ final class MoneyAmountComparisonTest extends TestCase
         );
     }
 
-    #[DataProvider('dataThrowsForInvalidBoundOfCallbackProvider')]
-    public function testThrowsForInvalidBoundOfCallback(mixed $bound): void
+    /**
+     * A callback may return the state of another field in Filament, so its result is input.
+     */
+    #[DataProvider('dataFailsForInvalidBoundOfCallbackProvider')]
+    public function testFailsForInvalidBoundOfCallback(mixed $bound): void
     {
-        $this->expectException(InvalidNumberException::class);
-
-        Validator::make(['price' => '1'], ['price' => [MoneyAmount::currency('EUR')->gt(fn (): mixed => $bound)]])->passes();
+        $this->assertSame(
+            'The price field cannot be compared with an invalid limit.',
+            self::error(['price' => '1'], ['price' => [MoneyAmount::currency('EUR')->gt(fn (): mixed => $bound)]]),
+        );
     }
 
     /**
      * @return iterable<string, array{mixed}>
      */
-    public static function dataThrowsForInvalidBoundOfCallbackProvider(): iterable
+    public static function dataFailsForInvalidBoundOfCallbackProvider(): iterable
     {
         yield 'not a number' => ['abc'];
         yield 'exponent' => ['1e2'];
         yield 'INF' => [INF];
         yield 'array' => [[1]];
-        yield 'null' => [null];
+        yield 'boolean' => [true];
+    }
+
+    #[TestWith([null])]
+    #[TestWith([''])]
+    public function testSkipsComparisonForEmptyBoundOfCallback(?string $bound): void
+    {
+        $this->assertNull(self::error(['price' => '1'], ['price' => [MoneyAmount::currency('EUR')->gt(fn (): ?string => $bound)]]));
+    }
+
+    public function testPassesMoneyAndDataToCallback(): void
+    {
+        $rule = MoneyAmount::currency('EUR')->lte(function (Money $money, array $data): mixed {
+            $this->assertEquals(Money::EUR('101'), $money);
+            return $data['limit'];
+        });
+
+        $this->assertSame(
+            'The price field must be less than or equal to €100.00.',
+            self::error(['price' => '101', 'limit' => '100'], ['price' => [$rule]]),
+        );
     }
 
     #[TestWith(['abc'])]
@@ -180,18 +204,10 @@ final class MoneyAmountComparisonTest extends TestCase
         MoneyAmount::currency('EUR')->gt($bound);
     }
 
-    #[TestWith(['money:EUR,gt:abc'])]
-    #[TestWith(['money:EUR,max:'])]
-    public function testThrowsForInvalidBoundOfStringRule(string $rule): void
-    {
-        $this->expectException(InvalidNumberException::class);
-
-        Validator::make(['price' => '1'], ['price' => $rule])->passes();
-    }
-
     #[TestWith(['money:EUR,foo:1', 'foo:1'])]
     #[TestWith(['money:EUR,100', '100'])]
     #[TestWith(['money:EUR,gt', 'gt'])]
+    #[TestWith(['money:EUR,max:', 'max:'])]
     #[TestWith(['money:EUR,GT:1', 'GT:1'])]
     #[TestWith(['money:EUR,between:1', 'between:1'])]
     public function testThrowsForUnknownComparison(string $rule, string $comparison): void
