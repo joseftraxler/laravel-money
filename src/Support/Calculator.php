@@ -174,6 +174,18 @@ final class Calculator
     }
 
     /**
+     * Compares decimal numbers exactly, i.e. by all their decimal places (e.g. "0.001" is greater than "0").
+     *
+     * @param numeric-string $a
+     * @param numeric-string $b
+     * @return -1|0|1
+     */
+    public static function compareDecimals(string $a, string $b): int
+    {
+        return bccomp($a, $b, max(self::decimalPlaces($a), self::decimalPlaces($b)));
+    }
+
+    /**
      * @param numeric-string $cents
      * @return numeric-string
      */

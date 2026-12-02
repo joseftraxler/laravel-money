@@ -87,21 +87,28 @@ $invoice->save(); // stores "1234.50"
 
 ### Validation
 
-Validate an amount from a form by the precision of its currency, the rule takes the currency as a cast does –
-a code or the field with the currency – and works in Laravel and Filament:
+Validate an amount from a form by the precision of its currency and compare it exactly, the rule takes
+the currency as a cast does – a code or the field with the currency – and works in Laravel and Filament:
 
 ```php
 use Illuminate\Support\Facades\Validator;
 
 $rules = [
-    'price' => ['required', 'money:EUR'],
-    'paid' => ['required', 'money:paid_currency'],
+    'price' => 'required|money:EUR,gt:0',
+    'paid' => 'required|money:paid_currency,max:100000',
 ];
 
 Validator::make(['price' => '19.99', 'paid' => '1500.5', 'paid_currency' => 'JPY'], $rules)->errors()->all(); // => ['The paid field must be a whole number in JPY.']
+Validator::make(['price' => '0', 'paid' => '1500', 'paid_currency' => 'JPY'], $rules)->errors()->all(); // => ['The price field must be greater than 0 EUR.']
 ```
 
-An amount that passes is accepted by `Money::fromDecimal()` as it is, instead of throwing in the cast.
+An amount that passes is accepted by `Money::fromDecimal()` as it is, create the money from the validated request:
+
+<!-- docs-example: skip -->
+```php
+$order->price = $request->money('price', 'EUR');
+$order->paid = $request->money('paid', currencyField: 'paid_currency');
+```
 
 ### Arithmetic and allocation
 
@@ -153,8 +160,8 @@ $items->maxMoney('price'); // => 10.00 EUR
   and average, also as collection macros
 - **[Formatting](docs/formatting.md)** – amounts formatted for the locale with `intl`
 - **[Eloquent casts](docs/eloquent-casts.md)** – decimal and cents columns with a fixed or dynamic currency
-- **[Validation](docs/validation.md)** – a rule for amounts by the precision of their currency, for Laravel and Filament,
-  with translated messages
+- **[Validation](docs/validation.md)** – a rule for amounts by the precision of their currency with exact comparisons,
+  for Laravel and Filament, with translated messages, and money from the request
 - **[Exceptions](docs/exceptions.md)** – a common `MoneyException` interface for all exceptions
 
 ## Compared to moneyphp/money

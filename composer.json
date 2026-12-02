@@ -40,6 +40,7 @@
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.95",
+        "illuminate/http": "^12.0 || ^13.0",
         "illuminate/translation": "^12.0 || ^13.0",
         "illuminate/validation": "^12.0 || ^13.0",
         "moneyphp/money": "^4.8",
