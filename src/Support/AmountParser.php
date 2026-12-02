@@ -13,6 +13,19 @@ use JosefTraxler\LaravelMoney\Facades\MoneyFormatter;
  * without converting it through a float. The separators, the sizes of digit groups and the minus sign are taken
  * from the locale, an optional currency code or symbol must belong to the currency.
  *
+ * A locale has two formats, which may differ: the currency format of toHumanReadable() and the number format
+ * of toHumanReadableAmount(), e.g. "€1,234.50" and "1.234,50" in en_DE. An amount with the currency is parsed
+ * in the currency format first, an amount without it in the number format first, the other format is tried
+ * only when the amount does not have the shape of the first one.
+ *
+ * @phpstan-type Format array{
+ *     decimalSeparator: string,
+ *     groupingSeparators: list<string>,
+ *     groupSizes: array{int, int},
+ *     signs: string,
+ *     trailingSign: bool,
+ * }
+ *
  * @internal
  */
 final class AmountParser
@@ -30,77 +43,156 @@ final class AmountParser
      */
     public static function parse(string $amount, Currency $currency, string $locale): string
     {
-        $formatter = new \NumberFormatter($locale, \NumberFormatter::CURRENCY);
-        $symbols = static fn (int ...$symbols): array => array_map($formatter->getSymbol(...), $symbols);
+        /** @var array<string, array{Format, Format}> $cache */
+        static $cache = [];
+        [$currencyFormat, $numberFormat] = $cache[$locale . ':' . $currency->getCode()] ??= self::formats($currency, $locale);
+        // the symbol is taken from the bound formatter, which may be replaced, so it is not cached with the formats
+        $currencies = self::alternatives(...array_map(
+            self::withoutBidiMarks(...),
+            [$currency->getCode(), MoneyFormatter::humanReadableCurrency($currency, $locale)],
+        ));
 
-        $decimalSeparators = $symbols(\NumberFormatter::DECIMAL_SEPARATOR_SYMBOL, \NumberFormatter::MONETARY_SEPARATOR_SYMBOL);
-        $groupingSeparators = $symbols(\NumberFormatter::GROUPING_SEPARATOR_SYMBOL, \NumberFormatter::MONETARY_GROUPING_SEPARATOR_SYMBOL);
-        $groupingSeparators = array_merge($groupingSeparators, ...array_map(self::similarSeparators(...), $groupingSeparators));
-        // a dot or a comma typed instead of the decimal separator of the locale (e.g. "12.50" in cs_CZ)
-        // when the locale does not use it as a grouping separator
-        $alternativeDecimalSeparators = [];
-        foreach ($decimalSeparators as $separator) {
-            $alternative = match ($separator) {
-                ',' => '.',
-                '.' => ',',
-                default => null,
-            };
-            if ($alternative !== null && ! in_array($alternative, $groupingSeparators, strict: true)) {
-                $alternativeDecimalSeparators[] = $alternative;
+        $trimmed = preg_replace('/^[' . self::SPACES . ']+|[' . self::SPACES . ']+$/u', '', self::withoutBidiMarks($amount)) ?? '';
+        $formats = preg_match('/' . $currencies . '/u', $trimmed) === 1
+            ? [$currencyFormat, $numberFormat]
+            : [$numberFormat, $currencyFormat];
+
+        foreach ($formats as $format) {
+            $number = self::parseInFormat(
+                $trimmed,
+                $format,
+                $currencies,
+                [...$currencyFormat['groupingSeparators'], ...$numberFormat['groupingSeparators']],
+            );
+            if ($number === null) {
+                continue;
             }
+            // zeros beyond the currency precision do not change the amount, other digits would be lost;
+            // the other format is not tried, so that the last digit cannot change the amount a thousand times
+            Assert::thatAmount($number)->hasNoNonZeroDigitsBeyond($currency->getPrecision(), givenAs: $amount);
+
+            return $number;
         }
-        $signs = array_merge(
-            $symbols(\NumberFormatter::MINUS_SIGN_SYMBOL, \NumberFormatter::PLUS_SIGN_SYMBOL),
-            ['-', '+', "\u{2212}"],
+
+        throw InvalidNumberException::becauseAmountIsNotInLocaleFormat($amount, $locale);
+    }
+
+    /**
+     * The currency format and the number format of the locale, which do not change, so they are created once.
+     *
+     * @return array{Format, Format}
+     */
+    private static function formats(Currency $currency, string $locale): array
+    {
+        $currencyFormatter = new \NumberFormatter($locale, \NumberFormatter::CURRENCY);
+        // the separators of the currency format may depend on the currency, e.g. "1.234,50 kr." but "1,234.50 €" in en_DK
+        $currencyFormatter->setTextAttribute(\NumberFormatter::CURRENCY_CODE, $currency->getCode());
+        $currencyFormat = self::format(
+            $currencyFormatter,
+            \NumberFormatter::MONETARY_SEPARATOR_SYMBOL,
+            \NumberFormatter::MONETARY_GROUPING_SEPARATOR_SYMBOL,
+            negativeSample: (string) $currencyFormatter->formatCurrency(amount: -1, currency: $currency->getCode()),
         );
-        $currencies = [$currency->getCode(), MoneyFormatter::humanReadableCurrency($currency, $locale)];
+        $numberFormatter = new \NumberFormatter($locale, \NumberFormatter::DECIMAL);
+        $numberFormat = self::format(
+            $numberFormatter,
+            \NumberFormatter::DECIMAL_SEPARATOR_SYMBOL,
+            \NumberFormatter::GROUPING_SEPARATOR_SYMBOL,
+            negativeSample: (string) $numberFormatter->format(num: -1),
+        );
+
+        return [$currencyFormat, $numberFormat];
+    }
+
+    /**
+     * @param Format $format
+     * @param list<string> $groupingSeparators grouping separators of all formats of the locale
+     * @return numeric-string|null null when the amount is not in the format
+     */
+    private static function parseInFormat(string $amount, array $format, string $currencies, array $groupingSeparators): ?string
+    {
+        // a dot or a comma typed instead of the decimal separator of the locale (e.g. "12.50" in cs_CZ)
+        // when the locale does not use it as a grouping separator in any of its formats
+        $alternativeDecimalSeparator = match ($format['decimalSeparator']) {
+            ',' => '.',
+            '.' => ',',
+            default => null,
+        };
+        if (in_array($alternativeDecimalSeparator, $groupingSeparators, strict: true)) {
+            $alternativeDecimalSeparator = null;
+        }
 
         $pattern = sprintf(
-            '/^(?<sign1>%1$s)?[%2$s]*(?<currency1>%3$s)?[%2$s]*(?<sign2>%1$s)?(?<integer>\p{Nd}+(?:(?:%4$s)\p{Nd}+)*)(?:(?<separator>%5$s)(?<fraction>\p{Nd}+))?[%2$s]*(?<currency2>%3$s)?$/u',
-            self::alternatives(...array_map(self::withoutBidiMarks(...), $signs)),
+            '/^(?<sign1>%1$s)?[%2$s]*(?<currency1>%3$s)?[%2$s]*(?:(?<sign2>%1$s)[%2$s]*)?(?<integer>\p{Nd}+(?:(?:%4$s)\p{Nd}+)*)(?:(?<separator>%5$s)(?<fraction>\p{Nd}+))?(?<sign3>%6$s)?[%2$s]*(?<currency2>%3$s)?\z/u',
+            $format['signs'],
             self::SPACES,
-            self::alternatives(...array_map(self::withoutBidiMarks(...), $currencies)),
-            self::alternatives(...$groupingSeparators),
-            self::alternatives(...$decimalSeparators, ...$alternativeDecimalSeparators),
+            $currencies,
+            self::alternatives(...$format['groupingSeparators']),
+            self::alternatives($format['decimalSeparator'], (string) $alternativeDecimalSeparator),
+            // a sign after the amount only in a format that writes it there, a pattern that never matches otherwise
+            $format['trailingSign'] ? $format['signs'] : '(?!)',
         );
 
         // the checks of the format below are steps of the parser on the results of the pattern and the digit groups
         // of the locale, not properties of a value, so they are not assertions
-        $trimmed = preg_replace('/^[' . self::SPACES . ']+|[' . self::SPACES . ']+$/u', '', self::withoutBidiMarks($amount)) ?? '';
         if (
-            preg_match($pattern, $trimmed, $matches, PREG_UNMATCHED_AS_NULL) !== 1
-            || ($matches['sign1'] !== null && $matches['sign2'] !== null)
+            preg_match($pattern, $amount, $matches, PREG_UNMATCHED_AS_NULL) !== 1
+            || count(array_filter([$matches['sign1'], $matches['sign2'], $matches['sign3']], static fn (?string $sign): bool => $sign !== null)) > 1
             || ($matches['currency1'] !== null && $matches['currency2'] !== null)
         ) {
-            throw InvalidNumberException::becauseAmountIsNotInLocaleFormat($amount, $locale);
+            return null;
         }
 
         $groups = array_map(self::asciiDigits(...), preg_split('/\D+/u', (string) $matches['integer']) ?: []);
-        if (! self::hasValidGroups($groups, $formatter)) {
-            throw InvalidNumberException::becauseAmountIsNotInLocaleFormat($amount, $locale);
+        if (! self::hasValidGroups($groups, $format['groupSizes'])) {
+            return null;
         }
 
         $fraction = self::asciiDigits($matches['fraction'] ?? '');
         // e.g. "1.000" in cs_CZ, where the dot may be typed to group thousands as well as to separate decimals;
         // "1234.560" is not ambiguous, because the dot cannot group thousands there
         if (
-            in_array($matches['separator'], $alternativeDecimalSeparators, strict: true)
+            $alternativeDecimalSeparator !== null
+            && $matches['separator'] === $alternativeDecimalSeparator
             && count($groups) === 1
-            && self::hasValidGroups([$groups[0], $fraction], $formatter)
+            && self::hasValidGroups([$groups[0], $fraction], $format['groupSizes'])
         ) {
-            throw InvalidNumberException::becauseAmountIsNotInLocaleFormat($amount, $locale);
+            return null;
         }
 
-        $negative = preg_match('/[' . self::MINUS_SIGNS . ']/u', $matches['sign1'] ?? $matches['sign2'] ?? '') === 1;
-        $integer = implode('', $groups);
-        /** @var numeric-string $number */
-        $number = ($negative ? '-' : '') . $integer . ($fraction !== '' ? '.' . $fraction : '');
+        $negative = preg_match('/[' . self::MINUS_SIGNS . ']/u', $matches['sign1'] ?? $matches['sign2'] ?? $matches['sign3'] ?? '') === 1;
+        /** @var numeric-string */
+        return ($negative ? '-' : '') . implode('', $groups) . ($fraction !== '' ? '.' . $fraction : '');
+    }
 
-        // zeros beyond the currency precision do not change the amount, other digits would be lost;
-        // checked here to report the amount as given
-        Assert::thatAmount($number)->hasNoNonZeroDigitsBeyond($currency->getPrecision(), givenAs: $amount);
+    /**
+     * The separators, the sizes of digit groups and the signs of a format of the locale.
+     *
+     * @param string $negativeSample a negative number formatted by the formatter
+     * @return Format
+     */
+    private static function format(\NumberFormatter $formatter, int $decimalSeparatorSymbol, int $groupingSeparatorSymbol, string $negativeSample): array
+    {
+        $grouping = $formatter->getSymbol($groupingSeparatorSymbol);
+        $signs = self::alternatives(...array_map(self::withoutBidiMarks(...), [
+            $formatter->getSymbol(\NumberFormatter::MINUS_SIGN_SYMBOL),
+            $formatter->getSymbol(\NumberFormatter::PLUS_SIGN_SYMBOL),
+            '-',
+            '+',
+            "\u{2212}",
+        ]));
 
-        return $number;
+        return [
+            'decimalSeparator' => $formatter->getSymbol($decimalSeparatorSymbol),
+            'groupingSeparators' => [$grouping, ...self::similarSeparators($grouping)],
+            'groupSizes' => [
+                (int) $formatter->getAttribute(\NumberFormatter::GROUPING_SIZE),
+                (int) $formatter->getAttribute(\NumberFormatter::SECONDARY_GROUPING_SIZE),
+            ],
+            'signs' => $signs,
+            // e.g. "€ 1,00-" in fy
+            'trailingSign' => preg_match('/\p{Nd}(?:' . $signs . ')/u', self::withoutBidiMarks($negativeSample)) === 1,
+        ];
     }
 
     /**
@@ -110,14 +202,14 @@ final class AmountParser
      * are always valid.
      *
      * @param list<string> $groups
+     * @param array{int, int} $groupSizes the primary and the secondary size
      */
-    private static function hasValidGroups(array $groups, \NumberFormatter $formatter): bool
+    private static function hasValidGroups(array $groups, array $groupSizes): bool
     {
         if (count($groups) === 1) {
             return true;
         }
-        $primary = (int) $formatter->getAttribute(\NumberFormatter::GROUPING_SIZE);
-        $secondary = (int) $formatter->getAttribute(\NumberFormatter::SECONDARY_GROUPING_SIZE);
+        [$primary, $secondary] = $groupSizes;
         $higherGroups = array_slice($groups, 0, -1);
 
         return strlen($groups[count($groups) - 1]) === $primary

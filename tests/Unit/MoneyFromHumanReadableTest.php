@@ -135,6 +135,81 @@ final class MoneyFromHumanReadableTest extends TestCase
         }
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function dataParsesTheFormattedAmountInEveryLocaleProvider(): iterable
+    {
+        foreach (\ResourceBundle::getLocales('') as $locale) {
+            yield $locale => [$locale];
+        }
+    }
+
+    #[DataProvider('dataParsesTheFormattedAmountInEveryLocaleProvider')]
+    public function testParsesTheFormattedAmountInEveryLocale(string $locale): void
+    {
+        foreach (['EUR', 'BHD', 'JPY', 'INR'] as $currency) {
+            // in cents, e.g. -123.456 BHD and -1,234.56 EUR for -123456
+            foreach (['0', '-5', '-123456', '-1234567890'] as $cents) {
+                $money = Money::fromCents($cents, $currency);
+
+                foreach ([$money->toHumanReadable($locale), $money->toHumanReadableAmount($locale)] as $formatted) {
+                    $this->assertSame(
+                        $money->getDecimal(),
+                        Money::fromHumanReadable($formatted, $currency, $locale)->getDecimal(),
+                        "\"{$formatted}\" in {$locale}",
+                    );
+                }
+            }
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, non-empty-string, string, numeric-string}>
+     */
+    public static function dataParsesTheCurrencyFormatAndTheNumberFormatOfTheLocaleProvider(): iterable
+    {
+        // en_DE writes amounts with a currency as in en_US, but numbers with a decimal comma as in de_DE
+        yield 'number format without a currency' => ['1.234,50', 'EUR', 'en_DE', '1234.50'];
+        yield 'currency format with a currency' => ['€1,234.50', 'EUR', 'en_DE', '1234.50'];
+        yield 'decimal comma of the number format' => ['12,50', 'EUR', 'en_DE', '12.50'];
+        yield 'decimal dot of the currency format' => ['12.50', 'EUR', 'en_DE', '12.50'];
+        yield 'three decimal places with a currency' => ['BHD 1.000', 'BHD', 'en_DE', '1.000'];
+        yield 'three decimal places without a currency' => ['1,000', 'BHD', 'en_DE', '1.000'];
+        yield 'zeros beyond the precision in the number format' => ['1,230', 'EUR', 'en_DE', '1.23'];
+        yield 'grouping dot of the number format' => ['1.234', 'EUR', 'en_DE', '1234.00'];
+        yield 'grouping comma of the currency format' => ['€1,234', 'EUR', 'en_DE', '1234.00'];
+        yield 'number format with a currency' => ['1.234,50 €', 'EUR', 'en_DE', '1234.50'];
+        yield 'separators of the currency' => ['1,234.50 €', 'EUR', 'en_DK', '1234.50'];
+        yield 'separators of another currency' => ['1.234,50 kr.', 'DKK', 'en_DK', '1234.50'];
+        yield 'number format with Indian grouping' => ['-१२,३४,५६७.८९', 'INR', 'mr', '-1234567.89'];
+        yield 'currency format without Indian grouping' => ['-₹१,२३४,५६७.८९', 'INR', 'mr', '-1234567.89'];
+        yield 'minus after the amount' => ['€ 1.234,50-', 'EUR', 'fy', '-1234.50'];
+        yield 'minus between the currency and the amount' => ['€- 1,234.50', 'EUR', 'luy', '-1234.50'];
+    }
+
+    /**
+     * @param non-empty-string $currency
+     */
+    #[DataProvider('dataParsesTheCurrencyFormatAndTheNumberFormatOfTheLocaleProvider')]
+    public function testParsesTheCurrencyFormatAndTheNumberFormatOfTheLocale(string $amount, string $currency, string $locale, string $expected): void
+    {
+        $this->assertSame($expected, Money::fromHumanReadable($amount, $currency, $locale)->getDecimal());
+    }
+
+    /**
+     * The first format the amount fits decides, the other one would read it a thousand times larger.
+     */
+    #[TestWith(['1,234'], 'number format without a currency')]
+    #[TestWith(['€1.234'], 'currency format with a currency')]
+    public function testThrowsExceptionForNonZeroDigitsBeyondThePrecisionInTheFirstFormatOfTheLocale(string $amount): void
+    {
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage("Amount must not have non-zero digits beyond the currency precision of 2 decimal places, \"{$amount}\" given.");
+
+        Money::fromHumanReadable($amount, 'EUR', 'en_DE');
+    }
+
     public function testParsesInTheApplicationLocaleByDefault(): void
     {
         $this->assertSame('1234.56', Money::fromHumanReadable('1,234.56', 'EUR')->getDecimal());
