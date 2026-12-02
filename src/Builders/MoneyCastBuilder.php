@@ -9,14 +9,15 @@ use Illuminate\Database\Eloquent\Model;
 use JosefTraxler\LaravelMoney\Contracts\Currencyable;
 use JosefTraxler\LaravelMoney\Contracts\Money;
 use JosefTraxler\LaravelMoney\Support\Assert;
+use JosefTraxler\LaravelMoney\Support\FloatConverter;
 
 class MoneyCastBuilder
 {
     /**
      * @param \Closure(mixed $value, Currencyable $currency): Money $getMoney
      * @param \Closure(Money $money): mixed $setMoney
-     * @param \Closure(int|string $value): (int|string) $normalizeValue checks a numeric value being set
-     *                                                             and normalizes it independently of the currency
+     * @param \Closure(int|float|string $value): (int|float|string) $normalizeValue checks a numeric value being set
+     *                                                                         and normalizes it independently of the currency
      */
     public function __construct(
         private readonly \Closure $getMoney,
@@ -76,7 +77,7 @@ class MoneyCastBuilder
             /**
              * @param \Closure(mixed $value, Currencyable $currency): Money $getMoney
              * @param \Closure(Money $money): mixed $setMoney
-             * @param \Closure(int|string $value): (int|string) $normalizeValue
+             * @param \Closure(int|float|string $value): (int|float|string) $normalizeValue
              * @param \Closure(Model $model): mixed $getCurrency
              * @param \Closure(Money $money): array<string, mixed> $setCurrency
              */
@@ -115,10 +116,11 @@ class MoneyCastBuilder
                     $normalized = ($this->normalizeValue)(Assert::thatCastValue($value)->isNumber()->value());
 
                     // the currency column may be changed after the amount (e.g. in the same fill()),
-                    // so the amount is normalized by its precision only on reading
+                    // so the amount is normalized by its precision only on reading, a float is stored
+                    // with 15 significant digits like a numeric-string, independently of the ini setting precision
                     $currency = $this->isCurrencyFromColumn ? null : $this->getCurrency($model);
                     if ($currency === null) {
-                        return $normalized;
+                        return is_float($normalized) ? FloatConverter::toDecimal($normalized) : $normalized;
                     }
 
                     // normalized the same way as on reading, so the stored value can always be read

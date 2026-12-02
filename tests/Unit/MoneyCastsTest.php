@@ -276,7 +276,8 @@ final class MoneyCastsTest extends TestCase
     #[TestWith(['1000.00', '1000.00'])]
     #[TestWith(['1000.5', '1000.5'], 'digits beyond the precision are checked on reading')]
     #[TestWith([12, 12])]
-    public function testStoresANumericValueWithTheCurrencyColumnWithoutRoundingToThePrecision(int|string $value, int|string $expected): void
+    #[TestWith([1000.5, '1000.5'], 'float with 15 significant digits')]
+    public function testStoresANumericValueWithTheCurrencyColumnWithoutRoundingToThePrecision(int|float|string $value, int|string $expected): void
     {
         $model = new TestExampleModel(['paid_currency' => 'JPY']);
 
@@ -285,30 +286,105 @@ final class MoneyCastsTest extends TestCase
         $this->assertSame($expected, $model->getRawAttribute('paid'));
     }
 
-    #[TestWith(['price_eur', 0.1 + 0.2], 'fixed currency')]
-    #[TestWith(['price_eur', 12.345], 'fixed currency, digits beyond the precision')]
-    #[TestWith(['price_eur', INF], 'fixed currency, INF')]
-    #[TestWith(['price_eur', NAN], 'fixed currency, NAN')]
-    #[TestWith(['paid', 0.1 + 0.2], 'currency column')]
-    #[TestWith(['paid', 100.0], 'currency column, integer')]
-    #[TestWith(['paid', -INF], 'currency column, -INF')]
-    #[TestWith(['paid_in_cents', 150.0], 'cents')]
-    public function testRejectsAFloat(string $attribute, float $value): void
+    #[TestWith([12.345, '12.35'])]
+    #[TestWith([0.1 + 0.2, '0.30'], 'result of a float calculation')]
+    #[TestWith([1.005, '1.01'], 'half below in binary')]
+    #[TestWith([-2.675, '-2.68'], 'negative half')]
+    #[TestWith([-0.0, '0.00'], 'negative zero')]
+    #[TestWith([100.0, '100.00'], 'integer')]
+    #[TestWith([12345678901234.56, '12345678901234.60'], 'more than 15 significant digits')]
+    public function testRoundsAFloatToTheDecimalOfTheCurrency(float $value, string $expected): void
     {
-        $model = new TestExampleModel(['paid_currency' => 'EUR', 'paid_in_cents_currency' => 'EUR']);
+        $model = new TestExampleModel();
+
+        $model->price_eur = $value;
+
+        $this->assertSame($expected, $model->getRawAttribute('price_eur'));
+        $this->assertSame($expected, $model->price_eur->getDecimal());
+    }
+
+    public function testRoundsAFloatToTheDecimalOfTheCurrencyWithFixedCurrency(): void
+    {
+        $this->assertSame('12.35', AsMoney::inDecimal('EUR')->set(new TestExampleModel(), 'amount', 12.345, []));
+    }
+
+    #[TestWith([12.34, '12.34'])]
+    #[TestWith([0.1 + 0.2, '0.3'], 'result of a float calculation')]
+    #[TestWith([1.00499999999999, '1.00499999999999'], 'not rounded twice')]
+    #[TestWith([1234567890123.45, '1234567890123.45'], '15 significant digits')]
+    #[TestWith([12345678901234.56, '12345678901234.6'], 'more than 15 significant digits')]
+    #[TestWith([1.0E+25, '10000000000000000000000000'], 'exponent')]
+    #[TestWith([-0.0, '0'], 'negative zero')]
+    public function testStoresAFloatWithTheCurrencyColumnAsADecimal(float $value, string $expected): void
+    {
+        $model = new TestExampleModel(['paid_currency' => 'EUR']);
+
+        $model->paid = $value;
+
+        $this->assertSame($expected, $model->getAttributes()['paid']);
+    }
+
+    public function testStoresAFloatWithTheCurrencyColumnIndependentlyOfTheIniSettingPrecision(): void
+    {
+        $precision = ini_set('precision', '17');
+        try {
+            $model = new TestExampleModel(['paid_currency' => 'EUR']);
+
+            $model->paid = 0.1 + 0.2;
+
+            $this->assertSame('0.3', $model->getAttributes()['paid']);
+        } finally {
+            ini_set('precision', (string) $precision);
+        }
+    }
+
+    // a read amount is cached and stored again from Money when the attributes are retrieved, e.g. on save()
+    #[TestWith([12.34, 'EUR', '12.34'])]
+    #[TestWith([1.234, 'BHD', '1.234'])]
+    #[TestWith([1000.0, 'JPY', '1000'])]
+    public function testStoresTheSameDecimalOfAFloatWithTheCurrencyColumnAfterReading(float $value, string $currency, string $expected): void
+    {
+        $model = new TestExampleModel(['paid_currency' => $currency]);
+        $model->paid = $value;
+
+        $this->assertSame($expected, $model->paid->getDecimal());
+        $this->assertSame($expected, $model->getAttributes()['paid']);
+    }
+
+    public function testChecksThePrecisionOfAFloatWithTheCurrencyColumnOnReading(): void
+    {
+        $model = new TestExampleModel(['paid_currency' => 'EUR']);
+        $model->paid = 12.345;
 
         $this->expectException(InvalidNumberException::class);
-        $this->expectExceptionMessage('Float amount cannot be assigned to a money cast, use a numeric-string or Money, e.g. Money::fromDecimal() rounds a float to the currency precision.');
+        $this->expectExceptionMessage('Amount must not have non-zero digits beyond the currency precision of 2 decimal places, "12.345" given.');
+
+        $model->paid;
+    }
+
+    #[TestWith(['price_eur', INF, 'INF'], 'fixed currency')]
+    #[TestWith(['price_eur', NAN, 'NAN'], 'fixed currency, NAN')]
+    #[TestWith(['paid', -INF, '-INF'], 'currency column')]
+    #[TestWith(['paid', NAN, 'NAN'], 'currency column, NAN')]
+    public function testRejectsAFloatThatIsNotFinite(string $attribute, float $value, string $given): void
+    {
+        $model = new TestExampleModel(['paid_currency' => 'EUR']);
+
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage('Float must be a finite number, ' . $given . ' given.');
 
         $model->setAttribute($attribute, $value);
     }
 
-    public function testRejectsAFloatInCentsWithFixedCurrency(): void
+    public function testSetsNullInsteadOfAFloat(): void
     {
-        $this->expectException(InvalidNumberException::class);
-        $this->expectExceptionMessage('Float amount cannot be assigned to a money cast, use a numeric-string or Money, e.g. Money::fromDecimal() rounds a float to the currency precision.');
+        $model = new TestExampleModel(['price_eur' => 12.345, 'paid' => 12.345, 'paid_currency' => 'EUR']);
 
-        AsMoney::inCents('EUR')->set(new TestExampleModel(), 'amount', 150.0, []);
+        $model->price_eur = null;
+        $model->paid = null;
+
+        $this->assertNull($model->price_eur);
+        $this->assertNull($model->paid);
     }
 
     public function testRejectsANumericValueWithNonZeroDigitsBeyondThePrecision(): void
@@ -366,6 +442,12 @@ final class MoneyCastsTest extends TestCase
         foreach (self::fillInBothOrders('1000', 'JPY') as $order => $attributes) {
             yield "to a lower precision, {$order}" => [$attributes, 'JPY', '1000'];
         }
+        foreach (self::fillInBothOrders(1.234, 'BHD') as $order => $attributes) {
+            yield "float to a higher precision, {$order}" => [$attributes, 'BHD', '1.234'];
+        }
+        foreach (self::fillInBothOrders(1000.0, 'JPY') as $order => $attributes) {
+            yield "float to a lower precision, {$order}" => [$attributes, 'JPY', '1000'];
+        }
     }
 
     /**
@@ -381,33 +463,6 @@ final class MoneyCastsTest extends TestCase
 
         $this->assertSame($expectedDecimal, $model->paid->getDecimal());
         $this->assertSame(Currency::of($currency), $model->paid->getCurrency());
-    }
-
-    /**
-     * @return iterable<string, array{array<string, mixed>}>
-     */
-    public static function dataRejectsAFloatWhenChangingTheAmountAndTheCurrencyColumnTogetherProvider(): iterable
-    {
-        foreach (self::fillInBothOrders(1.234, 'BHD') as $order => $attributes) {
-            yield "to a higher precision, {$order}" => [$attributes];
-        }
-        foreach (self::fillInBothOrders(1000.0, 'JPY') as $order => $attributes) {
-            yield "to a lower precision, {$order}" => [$attributes];
-        }
-    }
-
-    /**
-     * @param array<string, mixed> $attributes
-     */
-    #[DataProvider('dataRejectsAFloatWhenChangingTheAmountAndTheCurrencyColumnTogetherProvider')]
-    public function testRejectsAFloatWhenChangingTheAmountAndTheCurrencyColumnTogether(array $attributes): void
-    {
-        $model = (new TestExampleModel())->setRawAttributes(['paid' => '1.00', 'paid_currency' => 'EUR'], sync: true);
-
-        $this->expectException(InvalidNumberException::class);
-        $this->expectExceptionMessage('Float amount cannot be assigned to a money cast, use a numeric-string or Money, e.g. Money::fromDecimal() rounds a float to the currency precision.');
-
-        $model->fill($attributes);
     }
 
     /**
@@ -482,6 +537,28 @@ final class MoneyCastsTest extends TestCase
         $this->expectExceptionMessage('Cents must be an integer or a numeric-string without a decimal point, "' . $value . '" given.');
 
         $model->paid_in_cents = $value;
+    }
+
+    // a number assigned to a cents cast is cents, which Money::fromCents() does not accept as a float either
+    #[TestWith([150.0, '150.0'], 'integer')]
+    #[TestWith([1.5, '1.5'])]
+    #[TestWith([NAN, 'NAN'])]
+    public function testRejectsAFloatInCents(float $value, string $given): void
+    {
+        $model = new TestExampleModel(['paid_in_cents_currency' => 'EUR']);
+
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage('Cents must be an integer or a numeric-string without a decimal point, "' . $given . '" given.');
+
+        $model->paid_in_cents = $value;
+    }
+
+    public function testRejectsAFloatInCentsWithFixedCurrency(): void
+    {
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage('Cents must be an integer or a numeric-string without a decimal point, "150.0" given.');
+
+        AsMoney::inCents('EUR')->set(new TestExampleModel(), 'amount', 150.0, []);
     }
 
     public function testRejectsCentsThatAreNotAnIntegerWhenTheCurrencyIsNotKnownYet(): void

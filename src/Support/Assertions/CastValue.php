@@ -26,20 +26,19 @@ final class CastValue
     }
 
     /**
-     * A float is not accepted, because it would be rounded silently, unlike a numeric-string with the same digits.
+     * An integer, a float or a numeric-string, the notation of a string and the finiteness of a float are checked
+     * by the cast (e.g. a decimal cast with a fixed currency rounds a float like Money::fromDecimal(), a cents cast
+     * rejects it).
      *
-     * @return self<T&(int|numeric-string)>
+     * @return self<T&(int|float|numeric-string)>
      *
-     * @throws InvalidNumberException when the value is not a number or is a float
+     * @throws InvalidNumberException when the value is not a number
      */
     public function isNumber(): self
     {
         $number = $this->value;
         if (! is_numeric($number)) {
             throw InvalidNumberException::becauseCastValueIsNeitherMoneyNorNumber($number);
-        }
-        if (is_float($number)) {
-            throw InvalidNumberException::becauseFloatIsAssignedToCast();
         }
         return new self($number);
     }

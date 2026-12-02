@@ -648,9 +648,10 @@ final class AssertTest extends TestCase
     }
 
     #[TestWith([12])]
+    #[TestWith([12.5])]
     #[TestWith(['12.50'])]
     #[TestWith(['1e2'])]
-    public function testPassesForNumberAssignedToCast(int|string $number): void
+    public function testPassesForNumberAssignedToCast(int|float|string $number): void
     {
         $this->assertSame($number, Assert::thatCastValue($number)->isNumber()->value());
     }
@@ -664,14 +665,6 @@ final class AssertTest extends TestCase
         $this->expectExceptionMessage(sprintf('Value must be a Money instance or a number, %s given.', $given));
 
         Assert::thatCastValue($value)->isNumber();
-    }
-
-    public function testThrowsExceptionForFloatAssignedToCast(): void
-    {
-        $this->expectException(InvalidNumberException::class);
-        $this->expectExceptionMessage('Float amount cannot be assigned to a money cast');
-
-        Assert::thatCastValue(12.5)->isNumber();
     }
 
     public function testPassesForCurrencyableCastCurrency(): void

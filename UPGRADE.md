@@ -94,9 +94,12 @@ Eloquent casts check the values:
 
 - A cents cast reads and accepts only cents without a decimal point, so a column returning `"150.00"`
   (e.g. `DECIMAL`) throws `InvalidNumberException`. Store cents in an integer column.
-- A numeric value assigned to a cast must be an integer or a numeric-string in decimal notation, a float
-  or a string such as `"1e2"` throws `InvalidNumberException`. Assign a float as `Money::fromDecimal($float, $currency)`,
-  which rounds it to the currency precision.
+- A numeric value assigned to a cast must be an integer, a float or a numeric-string in decimal notation, a string
+  such as `"1e2"` or a float `NAN` or `INF` throws `InvalidNumberException`. 1.x stored a float as given.
+  With a fixed currency, a float is rounded to the currency precision like by `Money::fromDecimal()`. With a currency
+  column, which is known only with the whole model, it is stored as its decimal with 15 significant digits
+  and checked like a numeric-string, so non-zero digits beyond the currency precision (`12.345` for EUR) throw
+  on retrieving. A cents cast does not accept a float (e.g. `150.0`), assign cents as an integer.
 - With a fixed currency, an assigned decimal is normalized to the currency precision (`"12.3"` is stored as `"12.30"`
   for EUR) and `"12.345"` throws already when assigned.
 
@@ -161,7 +164,7 @@ precision, instead of by their binary values, so halves are rounded consistently
 is slightly below a half (e.g. `1.005` is `1.00499…`) is rounded up, a large float keeps the digits it was written
 with (`1.0E+25`) and a float with more significant digits loses them (use a numeric-string for such values).
 This applies to `fromDecimal()`, the constructor, `Money::EUR()` and the other currency methods and to floats read
-by a decimal cast (e.g. from SQLite):
+by a decimal cast (e.g. from SQLite) or assigned to it with a fixed currency:
 
 ```php
 // 1.x: 1.00 EUR
