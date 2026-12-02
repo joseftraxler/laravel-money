@@ -99,7 +99,7 @@ $rules = [
 ];
 
 Validator::make(['price' => '19.99', 'paid' => '1500.5', 'paid_currency' => 'JPY'], $rules)->errors()->all(); // => ['The paid field must be a whole number in JPY.']
-Validator::make(['price' => '0', 'paid' => '1500', 'paid_currency' => 'JPY'], $rules)->errors()->all(); // => ['The price field must be greater than 0 EUR.']
+Validator::make(['price' => '0', 'paid' => '1500', 'paid_currency' => 'JPY'], $rules)->errors()->all(); // => ['The price field must be greater than €0.00.']
 ```
 
 An amount that passes is accepted by `Money::fromDecimal()` as it is, create the money from the validated request:
