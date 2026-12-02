@@ -16,7 +16,7 @@ final class AsMoney
     /**
      * @param null|non-empty-string|Contracts\Currencyable $currency
      *
-     * @return ($currency is null ? MoneyCastBuilder : CastsAttributes<Contracts\Money,Contracts\Money>)
+     * @return ($currency is null ? MoneyCastBuilder : CastsAttributes<Contracts\Money,Contracts\Money>&\Stringable)
      */
     public static function inDecimal(
         null|string|Contracts\Currencyable $currency = null,
@@ -36,6 +36,7 @@ final class AsMoney
                 }
                 return Assert::thatAmount($value)->isInDecimalNotation()->value();
             },
+            storage: 'decimal',
         );
         return is_null($currency) ? $builder : $builder->withCurrency($currency);
     }
@@ -43,7 +44,7 @@ final class AsMoney
     /**
      * @param null|non-empty-string|Contracts\Currencyable $currency
      *
-     * @return ($currency is null ? MoneyCastBuilder : CastsAttributes<Contracts\Money,Contracts\Money>)
+     * @return ($currency is null ? MoneyCastBuilder : CastsAttributes<Contracts\Money,Contracts\Money>&\Stringable)
      */
     public static function inCents(
         null|string|Contracts\Currencyable $currency = null,
@@ -57,6 +58,7 @@ final class AsMoney
             },
             // cents do not depend on the currency precision
             normalizeValue: fn (int|float|string $value): string => self::cents($value),
+            storage: 'cents',
         );
         return is_null($currency) ? $builder : $builder->withCurrency($currency);
     }

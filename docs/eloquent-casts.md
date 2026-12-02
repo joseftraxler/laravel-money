@@ -5,6 +5,7 @@
 - [Cents storage](#cents-storage)
 - [Assigning numeric values](#assigning-numeric-values)
 - [Serializing to the decimal](#serializing-to-the-decimal)
+- [Building the cast](#building-the-cast)
 
 Laravel Money provides casts for storing money values as decimal or cents.
 
@@ -17,6 +18,9 @@ Cast definitions are specified by:
   - decimal: amount in major units
   - cents: amount in minor units
 - optionally `serialize`: the money is [serialized to its decimal](#serializing-to-the-decimal) in arrays and JSON
+
+The examples below use the string notation `Money::class . ':EUR,cents,serialize'`, the same cast can be
+[built by `AsMoney`](#building-the-cast), e.g. `AsMoney::inCents()->serializedAsDecimal()->withCurrency('EUR')`.
 
 ## Fixed currency decimal cast
 
@@ -230,12 +234,76 @@ $subscription->toJson(); // => '{"price":"19.99","fee":"2.50","currency":"USD"}'
 
 `null` stays `null`. An API resource returning the model by `parent::toArray()` (the default of `JsonResource`)
 gets the decimal too. Another value than `serialize` after the storage throws `InvalidCastException`.
-A cast built by `AsMoney`, e.g. in `castUsing()` of a custom `Castable`, gets the option
-by `serializedAsDecimal()`, e.g. `AsMoney::inCents()->serializedAsDecimal()->withCurrency('EUR')`.
+A cast [built by `AsMoney`](#building-the-cast) gets the option by `serializedAsDecimal()`.
 
 Filament fills a form by `attributesToArray()`, so a field of such an attribute gets the decimal as a string instead
 of `Money`. Saving the field into a cast with a currency column still needs `Money`, see
 [validation in Filament](validation.md#filament).
+
+## Building the cast
+
+Instead of the string notation, build the cast by `AsMoney`, whose arguments are checked by the IDE and static
+analysis. `AsMoney::inDecimal()` or `AsMoney::inCents()` chooses the storage, `serializedAsDecimal()` adds
+the option `serialize` and `withCurrency()` (a code or a `Currencyable`, e.g. a case of your currency enum)
+or `withCurrencyColumn()` sets the currency:
+
+```php
+use Illuminate\Database\Eloquent\Model;
+use JosefTraxler\LaravelMoney\Casts\AsMoney;
+use JosefTraxler\LaravelMoney\Money;
+
+class Booking extends Model
+{
+    protected function casts(): array
+    {
+        return [
+            'price' => AsMoney::inDecimal()->withCurrency('EUR'),
+            'deposit' => AsMoney::inCents()->serializedAsDecimal()->withCurrency('EUR'),
+            'paid' => AsMoney::inDecimal()->withCurrencyColumn('currency'),
+            'currency' => 'string',
+        ];
+    }
+}
+```
+
+`AsMoney::inDecimal('EUR')` is a shorthand for `AsMoney::inDecimal()->withCurrency('EUR')`. Laravel converts the cast
+in `casts()` to the string notation, so it is resolved and checked the same way as the string, and the attributes
+behave the same:
+
+```php
+use JosefTraxler\LaravelMoney\Casts\AsMoney;
+use JosefTraxler\LaravelMoney\Money;
+
+(string) AsMoney::inCents()->serializedAsDecimal()->withCurrency('EUR'); // => 'JosefTraxler\LaravelMoney\Money:EUR,cents,serialize'
+
+$booking = new Booking();
+$booking->price = Money::EUR('120.00');
+$booking->deposit = Money::EUR('30.00');
+$booking->paid = Money::USD('50.00');
+
+$booking->deposit; // => 30.00 EUR
+$booking->toArray(); // => ['price' => 120.00 EUR, 'deposit' => '30.00', 'paid' => 50.00 USD, 'currency' => 'USD']
+```
+
+The string notation needs the currency as a three-letter code and a currency column that is not three uppercase
+letters (read as a code) and has no comma, otherwise Laravel throws `InvalidCastException` when it converts
+the cast. The cast built by `AsMoney` is also a `CastsAttributes`, so it can be returned by `castUsing()` of your own
+`Castable`, where the currency column has no such restriction:
+
+<!-- docs-example: skip -->
+```php
+use Illuminate\Contracts\Database\Eloquent\Castable;
+use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
+use JosefTraxler\LaravelMoney\Casts\AsMoney;
+
+class PriceCast implements Castable
+{
+    public static function castUsing(array $arguments): CastsAttributes
+    {
+        return AsMoney::inCents()->withCurrencyColumn('ISO');
+    }
+}
+```
 
 ---
 
