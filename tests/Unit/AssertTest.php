@@ -6,6 +6,7 @@ namespace Tests\Unit;
 
 use JosefTraxler\LaravelMoney\Currency;
 use JosefTraxler\LaravelMoney\Exceptions\DivisionByZeroException;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidCastException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidConfigurationException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidCurrencyException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidJsonException;
@@ -710,5 +711,155 @@ final class AssertTest extends TestCase
         $this->expectExceptionMessage(sprintf('Cents must be an integer or a numeric-string without a decimal point, "%s" given.', $given));
 
         Assert::thatCastCents($cents)->isInteger();
+    }
+
+    #[TestWith(['EUR'])]
+    #[TestWith(['currency'])]
+    public function testPassesForGivenCastCurrency(string $currency): void
+    {
+        $this->assertSame($currency, Assert::thatCastCurrency($currency)->isGiven()->value());
+    }
+
+    public function testPassesForGivenCurrencyableCastCurrency(): void
+    {
+        $currency = Currency::of('EUR');
+
+        $this->assertSame($currency, Assert::thatCastCurrency($currency)->isGiven()->isNonEmpty()->value());
+    }
+
+    #[TestWith([null])]
+    #[TestWith([978])]
+    public function testThrowsExceptionForCastCurrencyThatIsNotGiven(mixed $currency): void
+    {
+        $this->expectException(InvalidCastException::class);
+        $this->expectExceptionMessage('Money cast requires currency argument.');
+
+        Assert::thatCastCurrency($currency)->isGiven();
+    }
+
+    #[TestWith(['EUR'])]
+    #[TestWith(['eur'])]
+    #[TestWith([' '])]
+    public function testPassesForNonEmptyCastCurrency(string $currency): void
+    {
+        $this->assertSame($currency, Assert::thatCastCurrency($currency)->isNonEmpty()->value());
+    }
+
+    public function testThrowsExceptionForEmptyCastCurrency(): void
+    {
+        $this->expectException(InvalidCastException::class);
+        $this->expectExceptionMessage('Money cast currency must not be empty.');
+
+        Assert::thatCastCurrency('')->isNonEmpty();
+    }
+
+    #[TestWith(['EUR'])]
+    #[TestWith(['XYZ'])]
+    public function testPassesForCastCurrencyCodeWritableAsString(string $code): void
+    {
+        $this->assertSame($code, Assert::thatCastCurrencyCode($code)->isWritableAsString()->value());
+    }
+
+    #[TestWith(['EURO'])]
+    #[TestWith(['eur'])]
+    #[TestWith(["EUR\n"])]
+    #[TestWith(['EU,R'])]
+    #[TestWith([''])]
+    public function testThrowsExceptionForCastCurrencyCodeNotWritableAsString(string $code): void
+    {
+        $this->expectException(InvalidCastException::class);
+        $this->expectExceptionMessage(sprintf('Money cast currency in casts() of a model must be a three-letter currency code, "%s" given.', $code));
+
+        Assert::thatCastCurrencyCode($code)->isWritableAsString();
+    }
+
+    #[TestWith(['currency'])]
+    #[TestWith(['EUR'])]
+    #[TestWith([' '])]
+    public function testPassesForNonEmptyCastCurrencyColumn(string $column): void
+    {
+        $this->assertSame($column, Assert::thatCastCurrencyColumn($column)->isNonEmpty()->value());
+    }
+
+    public function testThrowsExceptionForEmptyCastCurrencyColumn(): void
+    {
+        $this->expectException(InvalidCastException::class);
+        $this->expectExceptionMessage('Money cast currency column must not be empty.');
+
+        Assert::thatCastCurrencyColumn('')->isNonEmpty();
+    }
+
+    #[TestWith(['currency'])]
+    #[TestWith(['eur'])]
+    #[TestWith(['EURO'])]
+    #[TestWith(["EUR\n"])]
+    public function testPassesForCastCurrencyColumnWritableAsString(string $column): void
+    {
+        $this->assertSame($column, Assert::thatCastCurrencyColumn($column)->isNonEmpty()->isWritableAsString()->value());
+    }
+
+    #[TestWith(['EUR'])]
+    #[TestWith(['XYZ'])]
+    #[TestWith(['paid,currency'])]
+    #[TestWith([','])]
+    public function testThrowsExceptionForCastCurrencyColumnNotWritableAsString(string $column): void
+    {
+        $this->expectException(InvalidCastException::class);
+        $this->expectExceptionMessage(sprintf('Money cast currency column in casts() of a model must not be a three-letter uppercase code or contain a comma, "%s" given, use the cast in castUsing() of a Castable.', $column));
+
+        Assert::thatCastCurrencyColumn($column)->isWritableAsString();
+    }
+
+    #[TestWith(['decimal'])]
+    #[TestWith(['cents'])]
+    public function testPassesForSupportedCastStorage(string $storage): void
+    {
+        $this->assertSame($storage, Assert::thatCastStorage($storage)->isSupported()->isGiven()->value());
+    }
+
+    #[TestWith(['cent'])]
+    #[TestWith(['Decimal'])]
+    #[TestWith(['decimal '])]
+    #[TestWith([''])]
+    public function testThrowsExceptionForUnsupportedCastStorage(string $storage): void
+    {
+        $this->expectException(InvalidCastException::class);
+        $this->expectExceptionMessage(sprintf('Money cast storage must be "decimal" or "cents", "%s" given.', $storage));
+
+        Assert::thatCastStorage($storage)->isSupported();
+    }
+
+    public function testThrowsExceptionForCastStorageThatIsNotGiven(): void
+    {
+        $this->expectException(InvalidCastException::class);
+        $this->expectExceptionMessage('Money cast built by MoneyCastBuilder without a storage cannot be used in casts() of a model, use it in castUsing() of a Castable or build it by AsMoney.');
+
+        Assert::thatCastStorage(null)->isGiven();
+    }
+
+    /**
+     * @param array<string> $options
+     */
+    #[TestWith([[]])]
+    #[TestWith([['serialize']])]
+    public function testPassesForSupportedCastOptions(array $options): void
+    {
+        $this->assertSame($options, Assert::thatCastOptions($options)->areSupported()->value());
+    }
+
+    /**
+     * @param array<string> $options
+     */
+    #[TestWith([['json'], 'json'])]
+    #[TestWith([['Serialize'], 'Serialize'])]
+    #[TestWith([['serialize', 'serialize'], 'serialize,serialize'])]
+    #[TestWith([['serialize', 'json'], 'serialize,json'])]
+    #[TestWith([[''], ''])]
+    public function testThrowsExceptionForUnsupportedCastOptions(array $options, string $given): void
+    {
+        $this->expectException(InvalidCastException::class);
+        $this->expectExceptionMessage(sprintf('Money cast option after the storage must be "serialize", "%s" given.', $given));
+
+        Assert::thatCastOptions($options)->areSupported();
     }
 }

@@ -187,4 +187,44 @@ final class Assert
     {
         return new Assertions\CastCents($cents);
     }
+
+    /**
+     * @template T of string
+     * @param T $code
+     * @return Assertions\CastCurrencyCode<T>
+     */
+    public static function thatCastCurrencyCode(string $code): Assertions\CastCurrencyCode
+    {
+        return new Assertions\CastCurrencyCode($code);
+    }
+
+    /**
+     * @template T of string
+     * @param T $column
+     * @return Assertions\CastCurrencyColumn<T>
+     */
+    public static function thatCastCurrencyColumn(string $column): Assertions\CastCurrencyColumn
+    {
+        return new Assertions\CastCurrencyColumn($column);
+    }
+
+    /**
+     * @template T of ?string
+     * @param T $storage
+     * @return Assertions\CastStorage<T>
+     */
+    public static function thatCastStorage(?string $storage): Assertions\CastStorage
+    {
+        return new Assertions\CastStorage($storage);
+    }
+
+    /**
+     * @template T of array<string>
+     * @param T $options
+     * @return Assertions\CastOptions<T>
+     */
+    public static function thatCastOptions(array $options): Assertions\CastOptions
+    {
+        return new Assertions\CastOptions($options);
+    }
 }

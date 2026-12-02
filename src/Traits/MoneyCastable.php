@@ -7,8 +7,9 @@ namespace JosefTraxler\LaravelMoney\Traits;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use JosefTraxler\LaravelMoney\Casts\AsMoney;
 use JosefTraxler\LaravelMoney\Contracts;
-use JosefTraxler\LaravelMoney\Exceptions\InvalidCastException;
 use JosefTraxler\LaravelMoney\Facades\MoneyDataProvider;
+use JosefTraxler\LaravelMoney\Support\Assert;
+use JosefTraxler\LaravelMoney\Support\Iso4217;
 
 /**
  * @phpstan-require-implements \JosefTraxler\LaravelMoney\Contracts\MoneyCastable
@@ -22,25 +23,20 @@ trait MoneyCastable
     public static function castUsing(array $arguments): CastsAttributes
     {
         // an empty argument (e.g. Money::class . ':,cents') is the default currency as well as a missing one
-        $currency = isset($arguments[0]) && $arguments[0] !== ''
-            ? $arguments[0]
-            : MoneyDataProvider::defaultCurrency()?->getCode() ?? throw InvalidCastException::becauseCurrencyIsMissing();
+        $currency = Assert::thatCastCurrency(
+            isset($arguments[0]) && $arguments[0] !== '' ? $arguments[0] : MoneyDataProvider::defaultCurrency()?->getCode(),
+        )->isGiven()->value();
 
-        $builder = match ($arguments[1] ?? 'decimal') {
+        $builder = match (Assert::thatCastStorage($arguments[1] ?? 'decimal')->isSupported()->value()) {
             'cents' => AsMoney::inCents(),
             'decimal' => AsMoney::inDecimal(),
-            default => throw InvalidCastException::becauseStorageIsUnsupported($arguments[1]),
         };
 
-        $options = array_slice($arguments, 2);
-
-        if ($options === ['serialize']) {
+        if (Assert::thatCastOptions(array_slice($arguments, 2))->areSupported()->value() === ['serialize']) {
             $builder = $builder->serializedAsDecimal();
-        } elseif ($options !== []) {
-            throw InvalidCastException::becauseOptionsAreUnsupported(implode(',', $options));
         }
 
-        if (preg_match('@^[A-Z]{3}\z@', $currency)) {
+        if (Iso4217::isCode($currency)) {
             return $builder->withCurrency($currency);
         }
         return $builder->withCurrencyColumn($currency);
