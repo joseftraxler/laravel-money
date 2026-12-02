@@ -10,6 +10,10 @@ Run the test suite:
 composer test
 ```
 
+`FloatConverterTest::testDoesNotDependOnTheLocale()` needs a locale with a decimal comma (`de_DE.UTF-8`
+or `cs_CZ.UTF-8`) and is skipped without it. CI and the development image below install `de_DE.UTF-8` and set
+`LARAVEL_MONEY_REQUIRE_LOCALE=1`, which makes the test fail instead when the locale is missing.
+
 Show code coverage (requires a coverage driver such as PCOV or Xdebug, the development image below has PCOV).
 CI requires 100 % line coverage:
 
