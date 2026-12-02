@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
+use Illuminate\Contracts\Database\Eloquent\SerializesCastableAttributes;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
 use JosefTraxler\LaravelMoney\Casts\AsMoney;
 use JosefTraxler\LaravelMoney\Currency;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidCastException;
@@ -497,6 +501,127 @@ final class MoneyCastsTest extends TestCase
         $this->expectExceptionMessage('Money cast requires currency argument.');
 
         Money::castUsing([]);
+    }
+
+    #[TestWith([Money::class . ':EUR,decimal,serialize', ['amount' => '19.99']], 'decimal')]
+    #[TestWith([Money::class . ':EUR,cents,serialize', ['amount' => 1999]], 'cents')]
+    #[TestWith([Money::class . ':currency,decimal,serialize', ['amount' => '19.99', 'currency' => 'EUR']], 'decimal with a currency column')]
+    #[TestWith([Money::class . ':currency,cents,serialize', ['amount' => 1999, 'currency' => 'EUR']], 'cents with a currency column')]
+    public function testSerializesMoneyToTheDecimal(string $cast, array $attributes): void
+    {
+        $model = self::fromDatabase($attributes)->mergeCasts(['amount' => $cast]);
+
+        $this->assertInstanceOf(Money::class, $model->getAttribute('amount'));
+        $this->assertSame('19.99', $model->attributesToArray()['amount']);
+        $this->assertSame(['amount' => '19.99', ...array_diff_key($attributes, ['amount' => null])], $model->toArray());
+        $this->assertSame(json_encode($model->toArray()), $model->toJson());
+    }
+
+    /**
+     * @return iterable<string, array{CastsAttributes<\JosefTraxler\LaravelMoney\Contracts\Money, \JosefTraxler\LaravelMoney\Contracts\Money>, int|string, array<string, string>}>
+     */
+    public static function dataSerializesMoneyToTheDecimalByTheBuilderProvider(): iterable
+    {
+        yield 'decimal' => [AsMoney::inDecimal()->serializedAsDecimal()->withCurrency('EUR'), '19.99', ['amount' => '19.99']];
+        yield 'cents' => [AsMoney::inCents()->serializedAsDecimal()->withCurrency('EUR'), 1999, ['amount' => '1999']];
+        yield 'currency column' => [
+            AsMoney::inCents()->serializedAsDecimal()->withCurrencyColumn('currency'),
+            1999,
+            ['amount' => '1999', 'currency' => 'EUR'],
+        ];
+    }
+
+    /**
+     * Laravel accepts only a string in casts(), so a cast built by AsMoney is used e.g. by castUsing() of a Castable.
+     *
+     * @param CastsAttributes<\JosefTraxler\LaravelMoney\Contracts\Money, \JosefTraxler\LaravelMoney\Contracts\Money> $cast
+     * @param array<string, string> $stored
+     */
+    #[DataProvider('dataSerializesMoneyToTheDecimalByTheBuilderProvider')]
+    public function testSerializesMoneyToTheDecimalByTheBuilder(CastsAttributes $cast, int|string $value, array $stored): void
+    {
+        $model = self::fromDatabase(['amount' => $value, 'currency' => 'EUR']);
+        $money = $cast->get($model, 'amount', $value, $model->getAttributes());
+
+        $this->assertInstanceOf(SerializesCastableAttributes::class, $cast);
+        $this->assertInstanceOf(Money::class, $money);
+        $this->assertSame('19.99', $cast->serialize($model, 'amount', $money, $model->getAttributes()));
+        $this->assertNull($cast->serialize($model, 'amount', null, $model->getAttributes()));
+        $this->assertSame($stored, $cast->set($model, 'amount', Money::EUR('19.99'), $model->getAttributes()));
+    }
+
+    public function testSerializesMoneyAssignedToTheModel(): void
+    {
+        $model = (new TestExampleModel())->mergeCasts(['amount' => Money::class . ':currency,cents,serialize']);
+
+        $model->setAttribute('amount', Money::JPY('1500'));
+
+        $this->assertSame('{"amount":"1500","currency":"JPY"}', $model->toJson());
+    }
+
+    public function testSerializesMoneyToTheDecimalInAnApiResource(): void
+    {
+        $model = self::fromDatabase(['amount' => '19.99'])->mergeCasts(['amount' => Money::class . ':EUR,decimal,serialize']);
+
+        $this->assertSame(['amount' => '19.99'], JsonResource::make($model)->resolve(new Request()));
+    }
+
+    #[TestWith([Money::class . ':EUR,decimal,serialize'])]
+    #[TestWith([Money::class . ':currency,cents,serialize'], 'currency column')]
+    public function testSerializesNullMoneyAsNull(string $cast): void
+    {
+        $model = self::fromDatabase(['amount' => null])->mergeCasts(['amount' => $cast]);
+
+        $this->assertSame(['amount' => null], $model->toArray());
+        $this->assertSame('{"amount":null}', $model->toJson());
+    }
+
+    public function testKeepsMoneyInTheArrayWithoutTheSerializeOption(): void
+    {
+        $model = self::fromDatabase(['price_eur' => '19.99', 'paid_in_cents' => 1999, 'paid_in_cents_currency' => 'USD']);
+
+        $this->assertInstanceOf(Money::class, $model->toArray()['price_eur']);
+        $this->assertInstanceOf(Money::class, $model->attributesToArray()['paid_in_cents']);
+        $this->assertSame(
+            '{"price_eur":{"decimal":"19.99","currency":"EUR"},"paid_in_cents":{"decimal":"19.99","currency":"USD"},"paid_in_cents_currency":"USD"}',
+            $model->toJson(),
+        );
+    }
+
+    public function testImplementsSerializationOnlyWithTheOption(): void
+    {
+        $builder = AsMoney::inCents();
+
+        $this->assertInstanceOf(SerializesCastableAttributes::class, $builder->serializedAsDecimal()->withCurrency('EUR'));
+        $this->assertNotInstanceOf(SerializesCastableAttributes::class, $builder->withCurrency('EUR'));
+        $this->assertNotInstanceOf(SerializesCastableAttributes::class, AsMoney::inDecimal('EUR'));
+        $this->assertNotInstanceOf(SerializesCastableAttributes::class, Money::castUsing(['currency', 'cents']));
+        $this->assertInstanceOf(SerializesCastableAttributes::class, Money::castUsing(['currency', 'cents', 'serialize']));
+    }
+
+    public function testStoresMoneyTheSameWayWithTheSerializeOption(): void
+    {
+        $model = (new TestExampleModel())->mergeCasts(['amount' => Money::class . ':currency,cents,serialize']);
+
+        $model->setAttribute('amount', Money::EUR('19.99'));
+
+        $this->assertSame('1999', $model->getRawAttribute('amount'));
+        $this->assertSame('EUR', $model->getRawAttribute('currency'));
+    }
+
+    /**
+     * @param list<non-empty-string> $arguments
+     */
+    #[TestWith([['EUR', 'decimal', 'serialized'], 'serialized'])]
+    #[TestWith([['EUR', 'decimal', 'Serialize'], 'Serialize'], 'case')]
+    #[TestWith([['currency', 'cents', 'serialize', 'serialize'], 'serialize,serialize'], 'repeated')]
+    #[TestWith([['EUR', 'decimal', 'serialize', 'json'], 'serialize,json'], 'more options')]
+    public function testRejectsAnUnsupportedOptionAfterTheStorage(array $arguments, string $given): void
+    {
+        $this->expectException(InvalidCastException::class);
+        $this->expectExceptionMessage(sprintf('Money cast option after the storage must be "serialize", "%s" given.', $given));
+
+        Money::castUsing($arguments);
     }
 
     /**

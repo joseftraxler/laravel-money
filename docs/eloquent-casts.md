@@ -4,6 +4,7 @@
 - [Dynamic currency column](#dynamic-currency-column)
 - [Cents storage](#cents-storage)
 - [Assigning numeric values](#assigning-numeric-values)
+- [Serializing to the decimal](#serializing-to-the-decimal)
 
 Laravel Money provides casts for storing money values as decimal or cents.
 
@@ -15,6 +16,7 @@ Cast definitions are specified by:
 - amount source
   - decimal: amount in major units
   - cents: amount in minor units
+- optionally `serialize`: the money is [serialized to its decimal](#serializing-to-the-decimal) in arrays and JSON
 
 ## Fixed currency decimal cast
 
@@ -182,6 +184,58 @@ $order->price = $request->money('price', currencyField: 'currency');
 
 In a Filament form, show the decimal of the money in the field, validate it by the currency field and create
 the money when the form is saved, see [validation in Filament](validation.md#filament).
+
+## Serializing to the decimal
+
+By default `toArray()`, `attributesToArray()` and `toJson()` of a model contain the `Money` object of a money
+attribute, in JSON as `{"decimal": …, "currency": …}`:
+
+```php
+$product = new Product();
+$product->price = Money::EUR('19.99');
+$product->toJson(); // => '{"price":{"decimal":"19.99","currency":"EUR"}}'
+```
+
+Pass `serialize` as the third cast argument, after the storage, to serialize the money to its decimal instead.
+The attribute itself is still `Money`, only its array and JSON form changes, and it is the decimal in both storages,
+so it does not depend on how the amount is stored. With a currency column only the amount is serialized,
+the currency is its own attribute:
+
+```php
+use Illuminate\Database\Eloquent\Model;
+use JosefTraxler\LaravelMoney\Money;
+
+class Subscription extends Model
+{
+    protected function casts(): array
+    {
+        return [
+            'price' => Money::class . ':EUR,decimal,serialize',
+            'fee' => Money::class . ':currency,cents,serialize',
+            'currency' => 'string',
+        ];
+    }
+}
+```
+
+```php
+$subscription = new Subscription();
+$subscription->price = Money::EUR('19.99');
+$subscription->fee = Money::USD('2.50');
+
+$subscription->price; // => 19.99 EUR
+$subscription->toArray(); // => ['price' => '19.99', 'fee' => '2.50', 'currency' => 'USD']
+$subscription->toJson(); // => '{"price":"19.99","fee":"2.50","currency":"USD"}'
+```
+
+`null` stays `null`. An API resource returning the model by `parent::toArray()` (the default of `JsonResource`)
+gets the decimal too. Another value than `serialize` after the storage throws `InvalidCastException`.
+A cast built by `AsMoney`, e.g. in `castUsing()` of a custom `Castable`, gets the option
+by `serializedAsDecimal()`, e.g. `AsMoney::inCents()->serializedAsDecimal()->withCurrency('EUR')`.
+
+Filament fills a form by `attributesToArray()`, so a field of such an attribute gets the decimal as a string instead
+of `Money`. Saving the field into a cast with a currency column still needs `Money`, see
+[validation in Filament](validation.md#filament).
 
 ---
 
