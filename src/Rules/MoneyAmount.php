@@ -15,6 +15,7 @@ use JosefTraxler\LaravelMoney\Exceptions\InvalidCurrencyException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidRuleException;
 use JosefTraxler\LaravelMoney\Facades\MoneyDataProvider;
+use JosefTraxler\LaravelMoney\Formatters\MoneyFormatter;
 use JosefTraxler\LaravelMoney\Money;
 use JosefTraxler\LaravelMoney\Support\Assert;
 use JosefTraxler\LaravelMoney\Support\Calculator;
@@ -224,11 +225,12 @@ final class MoneyAmount implements DataAwareRule, ValidationRule
     /**
      * The failure of the amount, null when it passes. The key of the translation is translated as a choice
      * by the number (the precision of the currency for the decimal places, otherwise 0) with the placeholders
-     * :currency, :precision and :value (the bound of the failed comparison). The comparisons are checked
+     * :currency, :precision, :value (the bound of the failed comparison formatted for the locale of the application)
+     * and :decimal (the bound as a decimal number). The comparisons are checked
      * after the format of the amount, the first one that does not hold fails, a callback of a bound is called
      * once per validation.
      *
-     * @return array{key: string, number: int, replace: array{currency: string, precision: string, value: string}}|null
+     * @return array{key: string, number: int, replace: array{currency: string, precision: string, value: string, decimal: string}}|null
      *
      * @throws InvalidConfigurationException when the precision of the currency in the configuration is invalid
      * @throws InvalidNumberException when a bound returned by a callback is not a number in decimal notation
@@ -246,8 +248,8 @@ final class MoneyAmount implements DataAwareRule, ValidationRule
         $currency = $this->resolveCurrency($attribute);
         // the placeholders are empty when they are unknown, the invalid value of the currency from the input is not shown
         $replace = $currency === null
-            ? ['currency' => '', 'precision' => '', 'value' => '']
-            : ['currency' => $currency->getCode(), 'precision' => (string) $currency->getPrecision(), 'value' => ''];
+            ? ['currency' => '', 'precision' => '', 'value' => '', 'decimal' => '']
+            : ['currency' => $currency->getCode(), 'precision' => (string) $currency->getPrecision(), 'value' => '', 'decimal' => ''];
 
         if ($amount === null) {
             return ['key' => 'money::validation.amount', 'number' => 0, 'replace' => $replace];
@@ -273,7 +275,11 @@ final class MoneyAmount implements DataAwareRule, ValidationRule
                 return ['key' => 'money::validation.currency', 'number' => 0, 'replace' => $replace];
             }
             if (! self::holds($comparison, Calculator::compareDecimals($money->getDecimal(), $bound))) {
-                return ['key' => 'money::validation.' . $comparison, 'number' => 0, 'replace' => [...$replace, 'value' => $bound]];
+                return [
+                    'key' => 'money::validation.' . $comparison,
+                    'number' => 0,
+                    'replace' => [...$replace, 'value' => self::humanReadable($bound, $currency), 'decimal' => $bound],
+                ];
             }
         }
 
@@ -323,6 +329,19 @@ final class MoneyAmount implements DataAwareRule, ValidationRule
         }
         /** @var numeric-string without the plus sign, e.g. "0" for "+0" in the message */
         return ltrim($bound, '+');
+    }
+
+    /**
+     * The bound formatted as money in the locale of the application, as Money is printed in Blade. A bound with more
+     * decimal places than the currency is formatted with all of them (e.g. "€0.001"), so it is not shown rounded.
+     *
+     * @param numeric-string $bound
+     */
+    private static function humanReadable(string $bound, Contracts\Currency $currency): string
+    {
+        return Calculator::hasDigitsBeyond($bound, $currency->getPrecision())
+            ? MoneyFormatter::humanReadableDecimal($bound, $currency)
+            : Money::fromDecimal($bound, $currency)->toHumanReadable();
     }
 
     /**
