@@ -93,6 +93,45 @@ A currency code or symbol of the given currency is optional. Zeros beyond the cu
 (`1,230` is `1.23 CZK`). An amount in another format or with non-zero digits beyond the currency precision,
 which would be lost, throws `InvalidNumberException`, which extends `\InvalidArgumentException`.
 
+### Custom parser
+
+The amount is parsed by the parser bound to `JosefTraxler\LaravelMoney\Contracts\AmountParser`. An application with
+other needs (stricter or more lenient input, its own formats) binds its own parser in the `register()` method of its
+`AppServiceProvider`, as it may bind its own formatter of [`toHumanReadable()`](formatting.md) to
+`JosefTraxler\LaravelMoney\Contracts\MoneyFormatter`:
+
+<!-- docs-example: skip -->
+```php
+use JosefTraxler\LaravelMoney\Contracts\AmountParser;
+use JosefTraxler\LaravelMoney\Contracts\Currency;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
+
+// accepts e.g. "1 234,56" or "1234.56" in any locale, without a currency
+final class PlainAmountParser implements AmountParser
+{
+    public function parse(string $amount, Currency $currency, string $locale): string
+    {
+        $decimal = str_replace([' ', ','], ['', '.'], trim($amount));
+        if (preg_match('/^-?\d+(?:\.\d+)?\z/', $decimal) !== 1) {
+            throw new InvalidNumberException("Amount must be a plain number, \"{$amount}\" given.");
+        }
+        return $decimal;
+    }
+}
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->singleton(AmountParser::class, PlainAmountParser::class);
+    }
+}
+```
+
+The parser returns the amount in decimal notation, which `fromHumanReadable()` checks as `fromDecimal()` does,
+so a decimal with non-zero digits beyond the currency precision throws `InvalidNumberException` with any parser.
+The default parser reads the currency symbol from the bound formatter, so it accepts the symbol of a custom formatter.
+
 ## From JSON
 
 Money is serialized to JSON by `toJson()` or `json_encode()` with the decimal as a string,

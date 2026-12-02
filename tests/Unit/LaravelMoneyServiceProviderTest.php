@@ -13,6 +13,7 @@ use JosefTraxler\LaravelMoney\Contracts;
 use JosefTraxler\LaravelMoney\Formatters\MoneyFormatter;
 use JosefTraxler\LaravelMoney\Providers\LaravelMoneyServiceProvider;
 use JosefTraxler\LaravelMoney\Providers\MoneyDataProvider;
+use JosefTraxler\LaravelMoney\Support\AmountParser;
 use Tests\Stubs\FakeApplication;
 use Tests\TestCase;
 
@@ -27,6 +28,21 @@ final class LaravelMoneyServiceProviderTest extends TestCase
         $this->assertSame(require __DIR__ . '/../../config/money.php', $app->make('config')->get('money'));
         $this->assertInstanceOf(MoneyFormatter::class, $app->make(Contracts\MoneyFormatter::class));
         $this->assertInstanceOf(MoneyDataProvider::class, $app->make(Contracts\MoneyDataProvider::class));
+        $this->assertInstanceOf(AmountParser::class, $app->make(Contracts\AmountParser::class));
+    }
+
+    public function testKeepsTheServicesBoundByTheApplication(): void
+    {
+        $app = new FakeApplication();
+        $formatter = new MoneyFormatter();
+        $parser = new AmountParser();
+        $app->singleton(Contracts\MoneyFormatter::class, static fn () => $formatter);
+        $app->singleton(Contracts\AmountParser::class, static fn () => $parser);
+
+        (new LaravelMoneyServiceProvider($app))->register();
+
+        $this->assertSame($formatter, $app->make(Contracts\MoneyFormatter::class));
+        $this->assertSame($parser, $app->make(Contracts\AmountParser::class));
     }
 
     public function testPublishesTheConfig(): void

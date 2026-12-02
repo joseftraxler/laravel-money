@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\App;
 use JosefTraxler\LaravelMoney\Contracts;
 use JosefTraxler\LaravelMoney\Currency;
 use JosefTraxler\LaravelMoney\Exceptions\UndefinedMethodException;
-use JosefTraxler\LaravelMoney\Support\AmountParser;
+use JosefTraxler\LaravelMoney\Facades\AmountParser;
 
 /**
  * Provides factory methods for creating Money instances.
@@ -88,6 +88,7 @@ trait MoneyFactory
     public static function fromHumanReadable(string $amount, string|Contracts\Currencyable $currency, ?string $locale = null): static
     {
         $currency = Currency::of($currency);
+        // the decimal of the bound parser is checked by the currency precision as in fromDecimal()
         return new static(AmountParser::parse($amount, $currency, $locale ?? App::getLocale()), $currency);
     }
 
