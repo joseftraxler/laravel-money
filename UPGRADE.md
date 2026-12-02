@@ -74,8 +74,9 @@ A string amount with non-zero digits beyond the currency precision throws `Inval
 in `fromDecimal()`, the constructor, `Money::EUR()` and the other currency methods, `fromJson()` and when a decimal
 cast reads the column. Zeros beyond the precision (e.g. `"19.9900"`) are still accepted and floats are still rounded
 (halves differently, see [changed results](#changed-results)).
-If the input may have more decimal places, round or truncate it explicitly, e.g. by `bcadd()`, which truncates
-as 1.x did:
+If the amount is calculated, calculate it with `Money`, whose operations round the result by a given mode.
+An input from elsewhere with more decimal places can be rounded the same way, e.g. truncated as 1.x did
+by `RoundMode::Down`:
 
 <!-- docs-example: skip -->
 ```php
@@ -83,7 +84,10 @@ Money::fromDecimal('19.995', 'EUR'); // throws InvalidNumberException, 1.x retur
 ```
 
 ```php
-Money::fromDecimal(bcadd('19.995', '0', scale: 2), 'EUR'); // => 19.99 EUR
+use JosefTraxler\LaravelMoney\Enums\RoundMode;
+
+Money::EUR('12.99')->multiply('1.5', RoundMode::Down); // => 19.48 EUR
+Money::EUR('1.00')->multiply('19.995', RoundMode::Down); // => 19.99 EUR
 Money::fromDecimal('19.9900', 'EUR'); // => 19.99 EUR
 ```
 

@@ -113,7 +113,7 @@ Money::fromDecimal('12345678901234.56', 'EUR'); // => 12345678901234.56 EUR
 > ⚠️ Do not calculate with floats before passing the result. `0.1 + 0.2` is used as `0.3`, because its error
 `0.30000000000000004` is beyond 15 significant digits, but the errors of longer calculations can reach them and move
 the result by a whole minor unit, especially with the modes rounding in one direction (`Up`, `Down`, `AwayFromZero`,
-`TowardsZero`). Calculate with `Money` or `bcmath` instead and pass the result as a numeric-string.
+`TowardsZero`). Calculate with `Money` instead, its operations take a rounding mode.
 
 ## Using custom currency class/enum
 
