@@ -276,7 +276,7 @@ Classes and methods marked `@internal` are meant only for the package and may ch
 - the named constructors of the exceptions ([renamed](#renamed-named-constructors) in 2.x) – to create an exception,
   e.g. in a test, use its constructor, e.g. `new InvalidNumberException('Invalid amount.')`,
 - the classes in `JosefTraxler\LaravelMoney\Support` (`Assert` and the classes in `Support\Assertions`,
-  `Calculator`, `AmountParser` and `Allocator`).
+  `Calculator` and `Allocator`).
 
 The exception classes and the interfaces `MoneyException` and `ZeroDivisorException` remain public API.
 
