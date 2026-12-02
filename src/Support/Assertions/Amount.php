@@ -64,6 +64,29 @@ final class Amount
     }
 
     /**
+     * A decimal created by a parser from a localized amount (e.g. "12.345" from "12,345 €") is in decimal notation
+     * without non-zero digits beyond the precision. The exceptions report the amount as given and as parsed,
+     * so that a wrong decimal of a custom parser can be told from a wrong input.
+     *
+     * @param string $parsedFrom the localized amount given to the parser
+     * @return self<T&(int|numeric-string)>
+     *
+     * @throws InvalidNumberException when the decimal is not in decimal notation
+     *                                or has non-zero digits beyond the precision
+     */
+    public function isParsedWithinPrecision(int $precision, string $parsedFrom): self
+    {
+        $amount = $this->amount;
+        if (! is_int($amount) && ! Calculator::isAmountNotation($amount)) {
+            throw InvalidNumberException::becauseParsedAmountIsNotInDecimalNotation($parsedFrom, $amount);
+        }
+        if (Calculator::hasDigitsBeyond((string) $amount, $precision)) {
+            throw InvalidNumberException::becauseParsedAmountHasNonZeroDigitsBeyondPrecision($parsedFrom, (string) $amount, $precision);
+        }
+        return new self($amount);
+    }
+
+    /**
      * @return T&(int|string)
      */
     public function value(): int|string

@@ -11,9 +11,9 @@ use Illuminate\Translation\Translator;
 use Illuminate\Validation\Factory;
 use JosefTraxler\LaravelMoney\Contracts;
 use JosefTraxler\LaravelMoney\Formatters\MoneyFormatter;
+use JosefTraxler\LaravelMoney\Parsers\AmountParser;
 use JosefTraxler\LaravelMoney\Providers\LaravelMoneyServiceProvider;
 use JosefTraxler\LaravelMoney\Providers\MoneyDataProvider;
-use JosefTraxler\LaravelMoney\Support\AmountParser;
 use Tests\Stubs\FakeApplication;
 use Tests\TestCase;
 
