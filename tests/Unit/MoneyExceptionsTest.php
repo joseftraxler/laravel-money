@@ -10,6 +10,7 @@ use JosefTraxler\LaravelMoney\Exceptions\InvalidConfigurationException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidCurrencyException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidJsonException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidRuleException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyAllocationException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
@@ -28,6 +29,7 @@ final class MoneyExceptionsTest extends TestCase
     #[TestWith([InvalidCurrencyException::class, \InvalidArgumentException::class])]
     #[TestWith([InvalidJsonException::class, \InvalidArgumentException::class])]
     #[TestWith([InvalidNumberException::class, \InvalidArgumentException::class])]
+    #[TestWith([InvalidRuleException::class, \InvalidArgumentException::class])]
     #[TestWith([MoneyAllocationException::class, \InvalidArgumentException::class])]
     #[TestWith([MoneyMismatchCurrencyException::class, \InvalidArgumentException::class])]
     #[TestWith([NoRatiosException::class, \InvalidArgumentException::class])]

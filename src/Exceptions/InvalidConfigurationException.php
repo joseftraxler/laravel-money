@@ -6,7 +6,7 @@ namespace JosefTraxler\LaravelMoney\Exceptions;
 
 /**
  * Thrown when the money configuration is invalid, i.e. the default currency is not a string or is missing
- * for a validation rule without a currency, or the default precision or the precision of a currency
+ * for a validation rule or a request without a currency, or the default precision or the precision of a currency
  * is not a non-negative integer.
  */
 final class InvalidConfigurationException extends \UnexpectedValueException implements MoneyException
@@ -20,7 +20,7 @@ final class InvalidConfigurationException extends \UnexpectedValueException impl
     /** @internal */
     public static function becauseDefaultCurrencyIsMissing(): self
     {
-        return new self('Money validation rule requires a currency argument or a default currency.');
+        return new self('Currency must be given, because there is no default currency in the configuration (money.default_currency).');
     }
 
     /** @internal */

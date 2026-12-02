@@ -3,7 +3,8 @@
 All exceptions thrown by the package implement the `MoneyException` interface, so `catch (MoneyException)`
 catches any of them. Each of them also extends a standard PHP exception – `InvalidConfigurationException`
 extends `\UnexpectedValueException`, `UndefinedMethodException` extends `\BadMethodCallException`
-and all others, including `InvalidCastException` for an invalid cast definition, extend `\InvalidArgumentException`.
+and all others, including `InvalidCastException` for an invalid cast definition and `InvalidRuleException`
+for a wrong use of the [validation rule](validation.md), extend `\InvalidArgumentException`.
 
 To validate an amount from a form before creating money, use the [`money` rule](validation.md). To validate
 other input from users or other systems, catch the specific exceptions instead, so that an error

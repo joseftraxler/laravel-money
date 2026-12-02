@@ -1,0 +1,326 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit;
+
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Translation\Translator;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidRuleException;
+use JosefTraxler\LaravelMoney\Money;
+use JosefTraxler\LaravelMoney\Rules\MoneyAmount;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
+use Tests\TestCase;
+
+final class MoneyAmountComparisonTest extends TestCase
+{
+    protected function tearDown(): void
+    {
+        $this->app->make('config')->set('money.default_currency', null);
+        $translator = $this->app->make('translator');
+        $this->assertInstanceOf(Translator::class, $translator);
+        $translator->setLocale('en');
+
+        parent::tearDown();
+    }
+
+    /**
+     * @param \Closure(MoneyAmount): MoneyAmount $comparisons
+     */
+    #[DataProvider('dataComparesAmountWithBoundsProvider')]
+    public function testComparesAmountWithBounds(mixed $amount, string $rule, \Closure $comparisons, ?string $error): void
+    {
+        $this->assertSame($error, self::error(['price' => $amount], ['price' => 'money:EUR,' . $rule]));
+        $this->assertSame($error, self::error(['price' => $amount], ['price' => [$comparisons(MoneyAmount::currency('EUR'))]]));
+    }
+
+    /**
+     * @return iterable<string, array{mixed, string, \Closure(MoneyAmount): MoneyAmount, ?string}>
+     */
+    public static function dataComparesAmountWithBoundsProvider(): iterable
+    {
+        $gt = static fn (MoneyAmount $rule): MoneyAmount => $rule->gt(0);
+        yield 'gt fails' => ['0', 'gt:0', $gt, 'The price field must be greater than 0 EUR.'];
+        yield 'gt fails for negative' => ['-0.01', 'gt:0', $gt, 'The price field must be greater than 0 EUR.'];
+        yield 'gt passes' => ['0.01', 'gt:0', $gt, null];
+
+        $gte = static fn (MoneyAmount $rule): MoneyAmount => $rule->gte('0.01');
+        yield 'gte fails' => ['0', 'gte:0.01', $gte, 'The price field must be greater than or equal to 0.01 EUR.'];
+        yield 'gte passes on bound' => ['0.01', 'gte:0.01', $gte, null];
+
+        $lt = static fn (MoneyAmount $rule): MoneyAmount => $rule->lt(100);
+        yield 'lt fails on bound' => ['100', 'lt:100', $lt, 'The price field must be less than 100 EUR.'];
+        yield 'lt passes' => ['99.99', 'lt:100', $lt, null];
+
+        $lte = static fn (MoneyAmount $rule): MoneyAmount => $rule->lte('100');
+        yield 'lte fails' => ['100.01', 'lte:100', $lte, 'The price field must be less than or equal to 100 EUR.'];
+        yield 'lte passes on bound' => ['100.00', 'lte:100', $lte, null];
+
+        $min = static fn (MoneyAmount $rule): MoneyAmount => $rule->min(1);
+        yield 'min fails' => ['0.99', 'min:1', $min, 'The price field must be at least 1 EUR.'];
+        yield 'min passes on bound' => ['1', 'min:1', $min, null];
+
+        // a size rule of Laravel without numeric would compare the length of "1000" (4 characters)
+        $max = static fn (MoneyAmount $rule): MoneyAmount => $rule->max(100);
+        yield 'max fails' => ['1000', 'max:100', $max, 'The price field must not be greater than 100 EUR.'];
+        yield 'max passes on bound' => ['100', 'max:100', $max, null];
+
+        $negative = static fn (MoneyAmount $rule): MoneyAmount => $rule->gte(-10);
+        yield 'negative bound' => ['-10.01', 'gte:-10', $negative, 'The price field must be greater than or equal to -10 EUR.'];
+
+        $finer = static fn (MoneyAmount $rule): MoneyAmount => $rule->gt('0.001');
+        yield 'bound with more decimal places fails' => ['0', 'gt:0.001', $finer, 'The price field must be greater than 0.001 EUR.'];
+        yield 'bound with more decimal places passes' => ['0.01', 'gt:0.001', $finer, null];
+
+        $plus = static fn (MoneyAmount $rule): MoneyAmount => $rule->gt('+0');
+        yield 'bound with plus sign' => ['0', 'gt:+0', $plus, 'The price field must be greater than 0 EUR.'];
+
+        $range = static fn (MoneyAmount $rule): MoneyAmount => $rule->gt(0)->max(100);
+        yield 'first failed comparison' => ['0', 'gt:0,max:100', $range, 'The price field must be greater than 0 EUR.'];
+        yield 'second failed comparison' => ['100.01', 'gt:0,max:100', $range, 'The price field must not be greater than 100 EUR.'];
+        yield 'within range' => ['50', 'gt:0,max:100', $range, null];
+        yield 'float within range' => [99.99, 'gt:0,max:100', $range, null];
+        yield 'integer out of range' => [101, 'gt:0,max:100', $range, 'The price field must not be greater than 100 EUR.'];
+
+        yield 'decimal places before comparison' => ['0.001', 'gt:0', $gt, 'The price field must have at most 2 decimal places in EUR.'];
+        yield 'number before comparison' => ['abc', 'gt:0', $gt, 'The price field must be a number.'];
+    }
+
+    public function testUsesFloatBoundWithFifteenSignificantDigits(): void
+    {
+        $this->assertNull(self::error(['price' => '0.3'], ['price' => [MoneyAmount::currency('EUR')->lte(0.1 + 0.2)]]));
+        $this->assertSame(
+            'The price field must be less than or equal to 0.3 EUR.',
+            self::error(['price' => '0.31'], ['price' => [MoneyAmount::currency('EUR')->lte(0.1 + 0.2)]]),
+        );
+    }
+
+    public function testComparesWithMoney(): void
+    {
+        $rules = ['price' => [MoneyAmount::currency('EUR')->max(Money::EUR('100'))]];
+
+        $this->assertNull(self::error(['price' => '100'], $rules));
+        $this->assertSame('The price field must not be greater than 100.00 EUR.', self::error(['price' => '100.01'], $rules));
+    }
+
+    public function testFailsForMoneyInAnotherCurrency(): void
+    {
+        $rules = ['price' => [MoneyAmount::currencyField('currency')->max(Money::EUR('100'))]];
+
+        $this->assertNull(self::error(['price' => '100', 'currency' => 'EUR'], $rules));
+        $this->assertSame('The price field has an invalid currency.', self::error(['price' => '1', 'currency' => 'USD'], $rules));
+    }
+
+    public function testCallsCallbackOfBoundOncePerValidation(): void
+    {
+        $calls = 0;
+        $rule = MoneyAmount::currency('EUR')->max(function () use (&$calls): string {
+            $calls++;
+            return '100';
+        });
+
+        $this->assertSame(
+            'The price field must not be greater than 100 EUR.',
+            self::error(['price' => '101'], ['price' => [$rule]]),
+        );
+        $this->assertSame(1, $calls);
+        $this->assertNull(self::error(['price' => '100'], ['price' => [$rule]]));
+        $this->assertSame(2, $calls);
+    }
+
+    public function testComparesWithBoundOfCallback(): void
+    {
+        $rule = MoneyAmount::currencyField('currency')->lte(fn (Money $money): Money|string => match ($money->getCurrency()->getCode()) {
+            'JPY' => '100000',
+            default => Money::fromDecimal('1000', $money->getCurrency()),
+        });
+
+        $this->assertNull(self::error(['price' => '100000', 'currency' => 'JPY'], ['price' => [$rule]]));
+        $this->assertSame(
+            'The price field must be less than or equal to 100000 JPY.',
+            self::error(['price' => '100001', 'currency' => 'JPY'], ['price' => [$rule]]),
+        );
+        $this->assertSame(
+            'The price field must be less than or equal to 1000.00 EUR.',
+            self::error(['price' => '1000.01', 'currency' => 'EUR'], ['price' => [$rule]]),
+        );
+    }
+
+    #[DataProvider('dataThrowsForInvalidBoundOfCallbackProvider')]
+    public function testThrowsForInvalidBoundOfCallback(mixed $bound): void
+    {
+        $this->expectException(InvalidNumberException::class);
+
+        Validator::make(['price' => '1'], ['price' => [MoneyAmount::currency('EUR')->gt(fn (): mixed => $bound)]])->passes();
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function dataThrowsForInvalidBoundOfCallbackProvider(): iterable
+    {
+        yield 'not a number' => ['abc'];
+        yield 'exponent' => ['1e2'];
+        yield 'INF' => [INF];
+        yield 'array' => [[1]];
+        yield 'null' => [null];
+    }
+
+    #[TestWith(['abc'])]
+    #[TestWith(['1e2'])]
+    #[TestWith([''])]
+    #[TestWith([NAN])]
+    public function testThrowsForInvalidBound(string|float $bound): void
+    {
+        $this->expectException(InvalidNumberException::class);
+
+        MoneyAmount::currency('EUR')->gt($bound);
+    }
+
+    #[TestWith(['money:EUR,gt:abc'])]
+    #[TestWith(['money:EUR,max:'])]
+    public function testThrowsForInvalidBoundOfStringRule(string $rule): void
+    {
+        $this->expectException(InvalidNumberException::class);
+
+        Validator::make(['price' => '1'], ['price' => $rule])->passes();
+    }
+
+    #[TestWith(['money:EUR,foo:1', 'foo:1'])]
+    #[TestWith(['money:EUR,100', '100'])]
+    #[TestWith(['money:EUR,gt', 'gt'])]
+    #[TestWith(['money:EUR,GT:1', 'GT:1'])]
+    #[TestWith(['money:EUR,between:1', 'between:1'])]
+    public function testThrowsForUnknownComparison(string $rule, string $comparison): void
+    {
+        $this->expectException(InvalidRuleException::class);
+        $this->expectExceptionMessage(sprintf('"%s" given', $comparison));
+
+        Validator::make(['price' => '1'], ['price' => $rule])->passes();
+    }
+
+    public function testParsesStringRuleInPipeNotation(): void
+    {
+        $this->assertSame('The price field must be greater than 0 EUR.', self::error(['price' => '0'], ['price' => 'required|money:EUR,gt:0']));
+    }
+
+    public function testComparesAmountInCurrencyOfField(): void
+    {
+        $rules = ['price' => 'money:currency,gte:0.01'];
+
+        $this->assertSame(
+            'The price field must be greater than or equal to 0.01 JPY.',
+            self::error(['price' => '0', 'currency' => 'JPY'], $rules),
+        );
+        $this->assertNull(self::error(['price' => '1', 'currency' => 'JPY'], $rules));
+    }
+
+    public function testComparesAmountInDefaultCurrency(): void
+    {
+        $this->app->make('config')->set('money.default_currency', 'JPY');
+
+        $this->assertSame('The price field must be greater than 0 JPY.', self::error(['price' => '0'], ['price' => 'money:gt:0']));
+        $this->assertSame(
+            'The price field must not be greater than 100 JPY.',
+            self::error(['price' => '101'], ['price' => 'money:gt:0,max:100']),
+        );
+        $this->assertSame(
+            'The price field must be greater than 0 JPY.',
+            self::error(['price' => '0'], ['price' => [MoneyAmount::defaultCurrency()->gt(0)]]),
+        );
+    }
+
+    public function testComparesWithWildcards(): void
+    {
+        $data = ['items' => [
+            ['price' => '0', 'currency' => 'EUR'],
+            ['price' => '10', 'currency' => 'JPY'],
+            ['price' => '1.5', 'currency' => 'JPY'],
+        ]];
+        $errors = [
+            'items.0.price' => ['The items.0.price field must be greater than 0 EUR.'],
+            'items.2.price' => ['The items.2.price field must be a whole number in JPY.'],
+        ];
+
+        $this->assertSame($errors, Validator::make($data, ['items.*.price' => 'money:items.*.currency,gt:0'])->errors()->toArray());
+        $this->assertSame(
+            $errors,
+            Validator::make($data, ['items.*.price' => [MoneyAmount::currencyField('items.*.currency')->gt(0)]])->errors()->toArray(),
+        );
+    }
+
+    /**
+     * The trap described in the documentation: a size rule of Laravel without numeric compares the length.
+     */
+    public function testSizeRuleOfLaravelWithoutNumericComparesLength(): void
+    {
+        $this->assertNull(self::error(['price' => '1000'], ['price' => ['money:EUR', 'max:4']]));
+        $this->assertSame(
+            'The price field must not be greater than 3 characters.',
+            self::error(['price' => '1.50'], ['price' => [MoneyAmount::currency('EUR'), 'max:3']]),
+        );
+        $this->assertNull(self::error(['price' => '1000'], ['price' => ['string', 'max:20', 'money:EUR,max:10000']]));
+    }
+
+    /**
+     * @param list<mixed> $rules
+     */
+    #[DataProvider('dataSizeRuleOfLaravelWithNumericComparesValueProvider')]
+    public function testSizeRuleOfLaravelWithNumericComparesValue(array $rules): void
+    {
+        $this->assertSame('The price field must not be greater than 100.', self::error(['price' => '1000'], ['price' => $rules]));
+    }
+
+    /**
+     * @return iterable<string, array{list<mixed>}>
+     */
+    public static function dataSizeRuleOfLaravelWithNumericComparesValueProvider(): iterable
+    {
+        yield 'string rule' => [['money:EUR', 'numeric', 'max:100']];
+        yield 'object' => [[MoneyAmount::currency('EUR'), 'numeric', 'max:100']];
+        yield 'integer' => [['money:EUR', 'integer', 'max:100']];
+    }
+
+    public function testUsesCustomMessageWithBound(): void
+    {
+        $messages = ['price.money' => ':attribute: :value :currency at most (:precision places).'];
+
+        $this->assertSame('price: 100 EUR at most (2 places).', self::error(['price' => '101'], ['price' => 'money:EUR,max:100'], $messages));
+        $this->assertSame('price:  EUR at most (2 places).', self::error(['price' => '1.001'], ['price' => 'money:EUR,max:100'], $messages));
+        // the placeholders of each failed field
+        $data = ['items' => [['price' => '101', 'currency' => 'EUR'], ['price' => '1000001', 'currency' => 'JPY']]];
+        $this->assertSame(
+            ['items.0.price' => ['At most 100 EUR.'], 'items.1.price' => ['At most 1000000 JPY.']],
+            Validator::make(
+                $data,
+                ['items.*.price' => 'money:items.*.currency,max:1000000,lte:100'],
+                ['items.*.price.money' => 'At most :value :currency.'],
+            )->errors()->toArray(),
+        );
+    }
+
+    public function testTranslatesComparisonsToCzech(): void
+    {
+        $translator = $this->app->make('translator');
+        $this->assertInstanceOf(Translator::class, $translator);
+        $translator->setLocale('cs');
+
+        $this->assertSame('Pole price musí být větší než 0 EUR.', self::error(['price' => '0'], ['price' => 'money:EUR,gt:0']));
+        $this->assertSame(
+            'Pole price nesmí být větší než 100 EUR.',
+            self::error(['price' => '101'], ['price' => [MoneyAmount::currency('EUR')->max(100)]]),
+        );
+    }
+
+    /**
+     * @param array<array-key, mixed> $data
+     * @param array<string, mixed> $rules
+     * @param array<string, string> $messages
+     */
+    private static function error(array $data, array $rules, array $messages = []): ?string
+    {
+        return Validator::make($data, $rules, $messages)->errors()->first() ?: null;
+    }
+}
