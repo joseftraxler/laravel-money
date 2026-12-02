@@ -123,24 +123,44 @@ throws `InvalidNumberException`.
 
 ## Assigning numeric values
 
-Besides `Money`, a money attribute accepts an integer or a numeric-string. A float throws `InvalidNumberException`,
-because it would be rounded silently, as well as a value in another notation (e.g. `"1e2"` or `" 12"`) or cents
-with a decimal point (`"150.00"`). Cents are stored as an integer (`"+0150"` as `"150"`).
+Besides `Money`, a money attribute accepts an integer, a float or a numeric-string. A value in another notation
+(e.g. `"1e2"` or `" 12"`) or a float `NAN` or `INF` throws `InvalidNumberException`.
 
-A float, e.g. from a `float` column or a form, can be assigned as `Money` created by `Money::fromDecimal()`, which
-rounds it to the currency precision explicitly (do not calculate with floats before, see
-[Numeric strings are recommended](creating-money.md#numeric-strings-are-recommended)):
+A float comes e.g. from a form (Filament's `TextInput::numeric()` casts its state to a float), JSON or a `float` cast.
+With a fixed currency, it is rounded the same way as by `Money::fromDecimal()`: it is used with
+[15 significant digits](creating-money.md#numeric-strings-are-recommended) and rounded half up to the currency
+precision. Do not calculate with floats before assigning them, calculate with `Money` and assign the result:
 
 ```php
-use JosefTraxler\LaravelMoney\Money;
-
-Money::fromDecimal(19.99, 'EUR'); // => 19.99 EUR
+$product = new Product();
+$product->price = 12.345;
+$product->price->getDecimal(); // => "12.35"
+$product->price = 19.99;
+$product->price->getDecimal(); // => "19.99"
 ```
 
-With a fixed currency, a decimal value is normalized by `Money::fromDecimal()`, so `"12.3"` is stored as `"12.30"`
-for EUR and `"12.345"` throws `InvalidNumberException` already when assigned. With a currency column, the currency
-may change together with the amount (e.g. in `fill()`), so the value is stored without normalizing to the precision,
-which is checked on retrieving.
+With a fixed currency, a decimal value is normalized by `Money::fromDecimal()`, so `"12.3"` and `12.3` are stored
+as `"12.30"` for EUR, `12.345` is stored as `"12.35"` and `"12.345"` throws `InvalidNumberException` already when
+assigned.
+
+With a currency column, the currency is known only with the whole model, it may change together with the amount
+(e.g. in `fill()`), so the value is stored without normalizing to the precision, which is checked on retrieving.
+A float is stored as its decimal with 15 significant digits (`12.34` as `"12.34"`) and the same applies to it
+as to a numeric-string: non-zero digits beyond the precision of the currency (`12.345` for EUR) throw
+`InvalidNumberException` on retrieving. Validate the decimal places of the input, e.g. by the rule `decimal:0,2`
+(`->rules(['decimal:0,2'])` in Filament), or assign `Money`:
+
+```php
+$order = new Order();
+$order->currency = 'EUR';
+$order->price = 12.34;
+$order->price->getDecimal(); // => "12.34"
+```
+
+A cents cast accepts cents as an integer or a numeric-string without a decimal point and stores them as an integer
+(`"+0150"` as `"150"`). Like `Money::fromCents()`, it does not accept a float, even `150.0`, or cents with a decimal
+point (`"150.00"`) and throws `InvalidNumberException`, because a number assigned to a cents cast is cents, not
+an amount in major units.
 
 ---
 

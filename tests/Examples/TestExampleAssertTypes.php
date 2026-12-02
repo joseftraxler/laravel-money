@@ -51,7 +51,7 @@ final class TestExampleAssertTypes
         assertType('string', Assert::thatConfig($mixed)->isStringDefaultCurrency()->value());
         assertType('int<0, max>', Assert::thatConfig($precision)->isNonNegativePrecisionOf('EUR')->value());
         assertType('int<0, max>', Assert::thatConfig($precision)->isNonNegativeDefaultPrecision()->value());
-        assertType('int|numeric-string', Assert::thatCastValue($mixed)->isNumber()->value());
+        assertType('float|int|numeric-string', Assert::thatCastValue($mixed)->isNumber()->value());
         assertType('int|numeric-string', Assert::thatCastCents($mixed)->isInteger()->value());
         assertType(Currencyable::class, Assert::thatCastCurrency($mixed)->isCurrencyable()->value());
     }
