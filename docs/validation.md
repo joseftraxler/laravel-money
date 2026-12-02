@@ -167,7 +167,8 @@ the value itself, so pass it as it is.
 Compare the amount in the rule: `gt` (greater than), `gte` (greater than or equal), `lt` (less than), `lte`
 (less than or equal), `min` (as `gte`) and `max` (as `lte`). The comparison is exact and follows the checks
 of the format, a bound may have more decimal places than the currency (`gt:0.001`) and the first comparison
-that does not hold fails with a message with the bound and the currency:
+that does not hold fails with a message with the bound formatted as money for the locale of the application,
+as `Money` is printed in Blade (`€10,000.00` in `en`, `10 000,00 €` in `cs`):
 
 ```php
 use Illuminate\Support\Facades\Validator;
@@ -175,8 +176,9 @@ use Illuminate\Support\Facades\Validator;
 $rules = ['price' => 'required|money:EUR,gt:0,max:10000'];
 
 Validator::make(['price' => '19.99'], $rules)->passes(); // => true
-Validator::make(['price' => '0'], $rules)->errors()->first('price'); // => 'The price field must be greater than 0 EUR.'
-Validator::make(['price' => '12000'], $rules)->errors()->first('price'); // => 'The price field must not be greater than 10000 EUR.'
+Validator::make(['price' => '0'], $rules)->errors()->first('price'); // => 'The price field must be greater than €0.00.'
+Validator::make(['price' => '12000'], $rules)->errors()->first('price'); // => 'The price field must not be greater than €10,000.00.'
+Validator::make(['price' => '0'], ['price' => 'money:EUR,gt:0.001'])->errors()->first('price'); // => 'The price field must be greater than €0.001.'
 ```
 
 > ⚠️ The size rules of Laravel (`min`, `max`, `gt`, `between`…) next to `money` check the length of the string,
@@ -381,8 +383,11 @@ The messages are translated from the namespace `money`, the package has them in 
   a [choice](https://laravel.com/docs/localization#pluralization) by the precision, so for a precision of 0 it is
   "The :attribute field must be a whole number in :currency."
 - `money::validation.gt`, `gte`, `lt`, `lte`, `min` and `max` – e.g. "The :attribute field must be greater than
-  :value :currency.", where `:value` is the bound as a decimal number (`0.01`, not formatted for the locale,
-  as it may have more decimal places than the currency)
+  :value.", where `:value` is the bound formatted as money for the locale of the application with the symbol
+  of the currency (`€0.01`, `0,01 €` in `cs`). A bound with more decimal places than the currency keeps all of them
+  (`€0.001`), so it is not shown rounded. A custom formatter bound by the application formats the bound too,
+  except a bound with more decimal places than the currency, which the package formats itself.
+  The translations may also use `:decimal` (the bound as a decimal number, `0.01`), `:currency` and `:precision`.
 
 Publish the translations to change them or to add another language, they are then loaded from `lang/vendor/money`:
 
@@ -392,8 +397,8 @@ php artisan vendor:publish --tag=money-lang
 
 A custom message of the string rule (e.g. `'price.money'` in a form request's `messages()`) replaces the messages
 of all failures of the rule – a value that is not a number, an invalid currency, too many decimal places
-and the comparisons. It may use `:currency`, `:precision` and `:value` (the bound of the failed comparison),
-which are empty when they are unknown, e.g. the currency is missing or invalid
+and the comparisons. It may use `:currency`, `:precision`, `:value` (the bound of the failed comparison formatted
+as money) and `:decimal` (the bound as a decimal number), which are empty when they are unknown, e.g. the currency is missing or invalid
 (the invalid value from the input is not shown). So write either a general message, or change the messages
 of the single failures in the published translations in `lang/vendor/money`. A custom message of the object rule
 (`'price.' . MoneyAmount::class`) is used as Laravel uses it for rule objects, without these placeholders.

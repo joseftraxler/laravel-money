@@ -81,13 +81,14 @@ class LaravelMoneyServiceProvider extends ServiceProvider
                 return false;
             });
 
-            // the placeholders :currency, :precision and :value in a custom message
+            // the placeholders :currency, :precision, :value and :decimal in a custom message
             $factory->replacer('money', function (string $message, string $attribute, string $rule, array $parameters, Validator $validator) use ($placeholders): string {
                 $replace = $placeholders[$validator][$attribute] ?? [];
                 return strtr($message, [
                     ':currency' => $replace['currency'] ?? '',
                     ':precision' => $replace['precision'] ?? '',
                     ':value' => $replace['value'] ?? '',
+                    ':decimal' => $replace['decimal'] ?? '',
                 ]);
             });
         });
