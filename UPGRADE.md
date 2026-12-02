@@ -94,12 +94,13 @@ Eloquent casts check the values:
 
 - A cents cast reads and accepts only cents without a decimal point, so a column returning `"150.00"`
   (e.g. `DECIMAL`) throws `InvalidNumberException`. Store cents in an integer column.
-- A numeric value assigned to a cast must be an integer, a float or a numeric-string in decimal notation, a string
-  such as `"1e2"` or a float `NAN` or `INF` throws `InvalidNumberException`. 1.x stored a float as given.
-  With a fixed currency, a float is rounded to the currency precision like by `Money::fromDecimal()`. With a currency
-  column, which is known only with the whole model, it is stored as its decimal with 15 significant digits
-  and checked like a numeric-string, so non-zero digits beyond the currency precision (`12.345` for EUR) throw
-  on retrieving. A cents cast does not accept a float (e.g. `150.0`), assign cents as an integer.
+- A cast with a currency column accepts only `Money` or `null`, an integer, a float or a numeric-string throws
+  `InvalidNumberException` (1.x stored a number as given without its currency), see
+  [casts with a currency column](#casts-with-a-currency-column).
+- A numeric value assigned to a cast with a fixed currency must be an integer, a float or a numeric-string in decimal
+  notation, a string such as `"1e2"` or a float `NAN` or `INF` throws `InvalidNumberException`. A float is rounded
+  to the currency precision like by `Money::fromDecimal()` (1.x stored it as given). A cents cast does not accept
+  a float (e.g. `150.0`), assign cents as an integer.
 - With a fixed currency, an assigned decimal is normalized to the currency precision (`"12.3"` is stored as `"12.30"`
   for EUR) and `"12.345"` throws already when assigned.
 
@@ -122,6 +123,22 @@ Money::fromJson('{"decimal":"12.34","currency":"EUR"}'); // => 12.34 EUR
 A trailing newline is no longer accepted: a currency code such as `"EUR\n"` throws `InvalidCurrencyException`,
 an amount or cents such as `"12.34\n"` throw `InvalidNumberException` (1.x accepted them, `"12\n"` even gave
 a decimal with the newline).
+
+#### Casts with a currency column
+
+An amount assigned to a cast with a currency column must be `Money`, which sets the amount and the currency column
+together. 1.x stored a number as given, so its precision and the meaning of cents depended on the currency set
+before or after it. Create the money from the number and the currency:
+
+<!-- docs-example: skip -->
+```php
+// 1.x
+$order->currency = 'EUR';
+$order->price = '19.99';
+
+// 2.x
+$order->price = Money::fromDecimal('19.99', 'EUR'); // also sets $order->currency
+```
 
 ### Changed results
 

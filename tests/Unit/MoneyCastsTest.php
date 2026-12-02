@@ -30,7 +30,7 @@ final class MoneyCastsTest extends TestCase
 
     public function testCastsMoneyWithCurrencyColumnToModelAttribute(): void
     {
-        $model = new TestExampleModel(['paid' => '1.00', 'paid_currency' => 'USD']);
+        $model = self::fromDatabase(['paid' => '1.00', 'paid_currency' => 'USD']);
 
         $this->assertInstanceOf(Money::class, $model->paid);
         $this->assertSame('1.00', $model->paid->getDecimal());
@@ -48,7 +48,7 @@ final class MoneyCastsTest extends TestCase
 
     public function testSetsCurrencyAttributeWhenMoneyChanges(): void
     {
-        $model = new TestExampleModel(['paid' => '1.00', 'paid_currency' => 'USD']);
+        $model = self::fromDatabase(['paid' => '1.00', 'paid_currency' => 'USD']);
 
         $model->paid = new Money(2, Currency::of('EUR'));
 
@@ -71,10 +71,10 @@ final class MoneyCastsTest extends TestCase
 
     public function testCastsMoneyInCents(): void
     {
-        $money = (new TestExampleModel([
+        $money = self::fromDatabase([
             'paid_in_cents' => 150,
-            'paid_in_cents_currency' => TestExampleCurrencyEnum::USD,
-        ]))->paid_in_cents;
+            'paid_in_cents_currency' => TestExampleCurrencyEnum::USD->value,
+        ])->paid_in_cents;
 
         $this->assertInstanceOf(Money::class, $money);
         $this->assertSame('1.50', $money->getDecimal());
@@ -132,7 +132,7 @@ final class MoneyCastsTest extends TestCase
 
     public function testStoresCentsValueInDatabaseAttribute(): void
     {
-        $model = new TestExampleModel(['paid_in_cents' => 100, 'paid_in_cents_currency' => 'USD']);
+        $model = self::fromDatabase(['paid_in_cents' => 100, 'paid_in_cents_currency' => 'USD']);
 
         $model->paid_in_cents = Money::fromCents('250', Currency::of('EUR'));
 
@@ -160,7 +160,7 @@ final class MoneyCastsTest extends TestCase
 
     public function testStoresCurrencyCodeInSeparateColumn(): void
     {
-        $model = new TestExampleModel(['paid' => '1.00', 'paid_currency' => 'USD']);
+        $model = self::fromDatabase(['paid' => '1.00', 'paid_currency' => 'USD']);
 
         $model->paid = new Money(3, Currency::of('GBP'));
 
@@ -169,14 +169,14 @@ final class MoneyCastsTest extends TestCase
 
     public function testReturnsNullWhenCurrencyColumnIsNull(): void
     {
-        $model = new TestExampleModel(['paid' => '1.00', 'paid_currency' => null]);
+        $model = self::fromDatabase(['paid' => '1.00', 'paid_currency' => null]);
 
         $this->assertNull($model->paid);
     }
 
     public function testStoresCentsCastAsCentsNotDecimal(): void
     {
-        $model = new TestExampleModel(['paid_in_cents' => 100, 'paid_in_cents_currency' => 'USD']);
+        $model = self::fromDatabase(['paid_in_cents' => 100, 'paid_in_cents_currency' => 'USD']);
 
         $model->paid_in_cents = Money::fromCents('299', Currency::of('EUR'));
 
@@ -187,7 +187,7 @@ final class MoneyCastsTest extends TestCase
 
     public function testRejectsInvalidCurrencyCodes(): void
     {
-        $model = new TestExampleModel(['price_eur' => '10.00', 'paid' => '5.00', 'paid_currency' => 'INVALID']);
+        $model = self::fromDatabase(['price_eur' => '10.00', 'paid' => '5.00', 'paid_currency' => 'INVALID']);
 
         $this->expectException(InvalidCurrencyException::class);
         $this->expectExceptionMessage('Currency code must be a valid ISO 4217 code, "INVALID" given.');
@@ -197,7 +197,7 @@ final class MoneyCastsTest extends TestCase
 
     public function testFormatsDifferentCurrencyPrecisionsWithoutLeakingFormatterState(): void
     {
-        $modelJpy = new TestExampleModel(['paid' => '1000', 'paid_currency' => TestExampleCurrencyEnum::JPY->value]);
+        $modelJpy = self::fromDatabase(['paid' => '1000', 'paid_currency' => TestExampleCurrencyEnum::JPY->value]);
         $modelEur = new TestExampleModel(['price_eur' => '10.50']);
 
         $this->assertSame(0, $modelJpy->paid->getCurrency()->getPrecision());
@@ -213,7 +213,7 @@ final class MoneyCastsTest extends TestCase
     public function testUsesTheSameCurrencyInstanceForFixedAndDynamicCurrency(): void
     {
         $model1 = new TestExampleModel(['price_eur' => '10.00']);
-        $model2 = new TestExampleModel(['paid' => '20.00', 'paid_currency' => 'EUR']);
+        $model2 = self::fromDatabase(['paid' => '20.00', 'paid_currency' => 'EUR']);
 
         $this->assertSame($model2->paid->getCurrency(), $model1->price_eur->getCurrency());
         $this->assertSame('EUR', $model1->price_eur->getCurrency()->getCode());
@@ -273,19 +273,6 @@ final class MoneyCastsTest extends TestCase
         $this->assertSame($expected, $model->price_eur->getDecimal());
     }
 
-    #[TestWith(['1000.00', '1000.00'])]
-    #[TestWith(['1000.5', '1000.5'], 'digits beyond the precision are checked on reading')]
-    #[TestWith([12, 12])]
-    #[TestWith([1000.5, '1000.5'], 'float with 15 significant digits')]
-    public function testStoresANumericValueWithTheCurrencyColumnWithoutRoundingToThePrecision(int|float|string $value, int|string $expected): void
-    {
-        $model = new TestExampleModel(['paid_currency' => 'JPY']);
-
-        $model->paid = $value;
-
-        $this->assertSame($expected, $model->getRawAttribute('paid'));
-    }
-
     #[TestWith([12.345, '12.35'])]
     #[TestWith([0.1 + 0.2, '0.30'], 'result of a float calculation')]
     #[TestWith([1.005, '1.01'], 'half below in binary')]
@@ -308,83 +295,92 @@ final class MoneyCastsTest extends TestCase
         $this->assertSame('12.35', AsMoney::inDecimal('EUR')->set(new TestExampleModel(), 'amount', 12.345, []));
     }
 
-    #[TestWith([12.34, '12.34'])]
-    #[TestWith([0.1 + 0.2, '0.3'], 'result of a float calculation')]
-    #[TestWith([1.00499999999999, '1.00499999999999'], 'not rounded twice')]
-    #[TestWith([1234567890123.45, '1234567890123.45'], '15 significant digits')]
-    #[TestWith([12345678901234.56, '12345678901234.6'], 'more than 15 significant digits')]
-    #[TestWith([1.0E+25, '10000000000000000000000000'], 'exponent')]
-    #[TestWith([-0.0, '0'], 'negative zero')]
-    public function testStoresAFloatWithTheCurrencyColumnAsADecimal(float $value, string $expected): void
+    #[TestWith([INF, 'INF'])]
+    #[TestWith([-INF, '-INF'])]
+    #[TestWith([NAN, 'NAN'])]
+    public function testRejectsAFloatThatIsNotFinite(float $value, string $given): void
     {
-        $model = new TestExampleModel(['paid_currency' => 'EUR']);
-
-        $model->paid = $value;
-
-        $this->assertSame($expected, $model->getAttributes()['paid']);
-    }
-
-    public function testStoresAFloatWithTheCurrencyColumnIndependentlyOfTheIniSettingPrecision(): void
-    {
-        $precision = ini_set('precision', '17');
-        try {
-            $model = new TestExampleModel(['paid_currency' => 'EUR']);
-
-            $model->paid = 0.1 + 0.2;
-
-            $this->assertSame('0.3', $model->getAttributes()['paid']);
-        } finally {
-            ini_set('precision', (string) $precision);
-        }
-    }
-
-    // a read amount is cached and stored again from Money when the attributes are retrieved, e.g. on save()
-    #[TestWith([12.34, 'EUR', '12.34'])]
-    #[TestWith([1.234, 'BHD', '1.234'])]
-    #[TestWith([1000.0, 'JPY', '1000'])]
-    public function testStoresTheSameDecimalOfAFloatWithTheCurrencyColumnAfterReading(float $value, string $currency, string $expected): void
-    {
-        $model = new TestExampleModel(['paid_currency' => $currency]);
-        $model->paid = $value;
-
-        $this->assertSame($expected, $model->paid->getDecimal());
-        $this->assertSame($expected, $model->getAttributes()['paid']);
-    }
-
-    public function testChecksThePrecisionOfAFloatWithTheCurrencyColumnOnReading(): void
-    {
-        $model = new TestExampleModel(['paid_currency' => 'EUR']);
-        $model->paid = 12.345;
-
-        $this->expectException(InvalidNumberException::class);
-        $this->expectExceptionMessage('Amount must not have non-zero digits beyond the currency precision of 2 decimal places, "12.345" given.');
-
-        $model->paid;
-    }
-
-    #[TestWith(['price_eur', INF, 'INF'], 'fixed currency')]
-    #[TestWith(['price_eur', NAN, 'NAN'], 'fixed currency, NAN')]
-    #[TestWith(['paid', -INF, '-INF'], 'currency column')]
-    #[TestWith(['paid', NAN, 'NAN'], 'currency column, NAN')]
-    public function testRejectsAFloatThatIsNotFinite(string $attribute, float $value, string $given): void
-    {
-        $model = new TestExampleModel(['paid_currency' => 'EUR']);
+        $model = new TestExampleModel();
 
         $this->expectException(InvalidNumberException::class);
         $this->expectExceptionMessage('Float must be a finite number, ' . $given . ' given.');
 
+        $model->price_eur = $value;
+    }
+
+    #[TestWith(['paid', 'paid_currency', 12.5, '12.5'], 'float')]
+    #[TestWith(['paid', 'paid_currency', 12, '12'], 'integer')]
+    #[TestWith(['paid', 'paid_currency', '12.50', '"12.50"'], 'numeric-string')]
+    #[TestWith(['paid', 'paid_currency', 'abc', '"abc"'], 'non-numeric string')]
+    #[TestWith(['paid', 'paid_currency', true, 'bool'], 'boolean')]
+    #[TestWith(['paid_in_cents', 'paid_in_cents_currency', 150, '150'], 'cents')]
+    #[TestWith(['paid_in_cents', 'paid_in_cents_currency', '150', '"150"'], 'cents as a numeric-string')]
+    public function testRejectsAValueOtherThanMoneyWithTheCurrencyColumn(string $attribute, string $column, mixed $value, string $given): void
+    {
+        // the currency is not read from the model, even when it is already set
+        $model = self::fromDatabase(['paid_currency' => 'EUR', 'paid_in_cents_currency' => 'EUR']);
+
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage('Value of "' . $attribute . '" must be a Money instance, because its currency is stored in "' . $column . '", ' . $given . ' given.');
+
         $model->setAttribute($attribute, $value);
     }
 
-    public function testSetsNullInsteadOfAFloat(): void
+    public function testRejectsAValueOtherThanMoneyWithTheCurrencyColumnWithoutReadingTheModel(): void
     {
-        $model = new TestExampleModel(['price_eur' => 12.345, 'paid' => 12.345, 'paid_currency' => 'EUR']);
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage('Value of "amount" must be a Money instance, because its currency is stored in "currency", 12.5 given.');
 
-        $model->price_eur = null;
+        AsMoney::inDecimal()->withCurrencyColumn('currency')->set(new TestExampleModel(), 'amount', 12.5, []);
+    }
+
+    public function testSetsNullWithTheCurrencyColumnAndKeepsTheCurrency(): void
+    {
+        $model = self::fromDatabase(['paid' => '1.00', 'paid_currency' => 'EUR']);
+
         $model->paid = null;
 
-        $this->assertNull($model->price_eur);
         $this->assertNull($model->paid);
+        $this->assertNull($model->getRawAttribute('paid'));
+        $this->assertSame('EUR', $model->paid_currency);
+    }
+
+    /**
+     * @return iterable<string, array{string, numeric-string, non-empty-string, string, string, mixed}>
+     */
+    public static function dataFillsTheAmountAndTheCurrencyColumnWithMoneyProvider(): iterable
+    {
+        yield 'to a higher precision' => ['paid', '1.234', 'BHD', '1.234', 'paid_currency', 'BHD'];
+        yield 'to a lower precision' => ['paid', '1000', 'JPY', '1000', 'paid_currency', 'JPY'];
+        yield 'cents' => ['paid_in_cents', '1000', 'JPY', '1000', 'paid_in_cents_currency', TestExampleCurrencyEnum::JPY];
+    }
+
+    /**
+     * @param numeric-string $decimal
+     * @param non-empty-string $code
+     */
+    #[DataProvider('dataFillsTheAmountAndTheCurrencyColumnWithMoneyProvider')]
+    public function testFillsTheAmountAndTheCurrencyColumnWithMoney(string $attribute, string $decimal, string $code, string $stored, string $column, mixed $currency): void
+    {
+        // an existing record with a currency of another precision
+        $model = self::fromDatabase(['paid' => '1.00', 'paid_currency' => 'EUR', 'paid_in_cents' => '100', 'paid_in_cents_currency' => 'EUR']);
+        $money = Money::fromDecimal($decimal, $code);
+
+        $model->fill([$attribute => $money]);
+
+        $this->assertSame($stored, $model->getRawAttribute($attribute));
+        $this->assertSame($currency, $model->getAttribute($column));
+        $this->assertTrue($money->equals($model->getAttribute($attribute)));
+    }
+
+    public function testFillsMoneyWhenTheCurrencyColumnIsInvalid(): void
+    {
+        $model = self::fromDatabase(['paid' => '1.00', 'paid_currency' => 'INVALID']);
+
+        $model->fill(['paid' => Money::EUR('2')]);
+
+        $this->assertSame('2.00', $model->paid->getDecimal());
+        $this->assertSame('EUR', $model->paid_currency);
     }
 
     public function testRejectsANumericValueWithNonZeroDigitsBeyondThePrecision(): void
@@ -412,82 +408,9 @@ final class MoneyCastsTest extends TestCase
         $model->price_eur = $value;
     }
 
-    public function testRejectsANumericValueThatIsNotAnAmountWithTheCurrencyColumn(): void
-    {
-        $model = new TestExampleModel(['paid_currency' => 'EUR']);
-
-        $this->expectException(InvalidNumberException::class);
-        $this->expectExceptionMessage('Amount must be an integer or a number in decimal notation, "1e2" given.');
-
-        $model->paid = '1e2';
-    }
-
-    public function testStoresANumericValueWhenTheCurrencyIsNotKnownYet(): void
-    {
-        // the attributes are filled in the given order, so the currency is set after the amount
-        $model = new TestExampleModel(['paid' => '12.3', 'paid_currency' => 'EUR']);
-
-        $this->assertSame('12.3', $model->getRawAttribute('paid'));
-        $this->assertSame('12.30', $model->paid->getDecimal());
-    }
-
-    /**
-     * @return iterable<string, array{array<string, mixed>, string, string}>
-     */
-    public static function dataChangesTheAmountAndTheCurrencyColumnTogetherProvider(): iterable
-    {
-        foreach (self::fillInBothOrders('1.234', 'BHD') as $order => $attributes) {
-            yield "to a higher precision, {$order}" => [$attributes, 'BHD', '1.234'];
-        }
-        foreach (self::fillInBothOrders('1000', 'JPY') as $order => $attributes) {
-            yield "to a lower precision, {$order}" => [$attributes, 'JPY', '1000'];
-        }
-        foreach (self::fillInBothOrders(1.234, 'BHD') as $order => $attributes) {
-            yield "float to a higher precision, {$order}" => [$attributes, 'BHD', '1.234'];
-        }
-        foreach (self::fillInBothOrders(1000.0, 'JPY') as $order => $attributes) {
-            yield "float to a lower precision, {$order}" => [$attributes, 'JPY', '1000'];
-        }
-    }
-
-    /**
-     * @param array<string, mixed> $attributes
-     */
-    #[DataProvider('dataChangesTheAmountAndTheCurrencyColumnTogetherProvider')]
-    public function testChangesTheAmountAndTheCurrencyColumnTogether(array $attributes, string $currency, string $expectedDecimal): void
-    {
-        // an existing record with a currency of another precision
-        $model = (new TestExampleModel())->setRawAttributes(['paid' => '1.00', 'paid_currency' => 'EUR'], sync: true);
-
-        $model->fill($attributes);
-
-        $this->assertSame($expectedDecimal, $model->paid->getDecimal());
-        $this->assertSame(Currency::of($currency), $model->paid->getCurrency());
-    }
-
-    /**
-     * @return array<string, array<string, mixed>>
-     */
-    private static function fillInBothOrders(float|string $amount, string $currency): array
-    {
-        return [
-            'amount first' => ['paid' => $amount, 'paid_currency' => $currency],
-            'currency first' => ['paid_currency' => $currency, 'paid' => $amount],
-        ];
-    }
-
-    public function testChangesTheAmountAndTheCurrencyColumnOfAnInvalidCurrencyTogether(): void
-    {
-        $model = (new TestExampleModel())->setRawAttributes(['paid' => '1.00', 'paid_currency' => 'INVALID'], sync: true);
-
-        $model->fill(['paid' => '2', 'paid_currency' => 'EUR']);
-
-        $this->assertSame('2.00', $model->paid->getDecimal());
-    }
-
     public function testChecksThePrecisionOfTheCurrencyColumnOnReading(): void
     {
-        $model = new TestExampleModel(['paid_currency' => 'JPY', 'paid' => '1000.5']);
+        $model = self::fromDatabase(['paid_currency' => 'JPY', 'paid' => '1000.5']);
 
         $this->expectException(InvalidNumberException::class);
         $this->expectExceptionMessage('Amount must not have non-zero digits beyond the currency precision of 0 decimal places, "1000.5" given.');
@@ -503,25 +426,7 @@ final class MoneyCastsTest extends TestCase
     #[TestWith([PHP_INT_MIN, '-9223372036854775808'], 'PHP_INT_MIN')]
     public function testNormalizesANumericValueToCents(int|string $value, string $expected): void
     {
-        $model = new TestExampleModel(['paid_in_cents_currency' => 'EUR']);
-
-        $model->paid_in_cents = $value;
-
-        $this->assertSame($expected, $model->getRawAttribute('paid_in_cents'));
-        $this->assertSame($expected, $model->paid_in_cents->getCents());
-    }
-
-    public function testNormalizesANumericValueToCentsWhenTheCurrencyIsNotKnownYet(): void
-    {
-        $model = new TestExampleModel(['paid_in_cents' => '+0150', 'paid_in_cents_currency' => 'EUR']);
-
-        $this->assertSame('150', $model->getRawAttribute('paid_in_cents'));
-        $this->assertSame('1.50', $model->paid_in_cents->getDecimal());
-    }
-
-    public function testNormalizesANumericValueToCentsWithFixedCurrency(): void
-    {
-        $this->assertSame('150', AsMoney::inCents('EUR')->set(new TestExampleModel(), 'amount', '+0150', []));
+        $this->assertSame($expected, AsMoney::inCents('EUR')->set(new TestExampleModel(), 'amount', $value, []));
     }
 
     #[TestWith(['150.00'], 'zero fractional part')]
@@ -531,12 +436,10 @@ final class MoneyCastsTest extends TestCase
     #[TestWith([' 150'])]
     public function testRejectsCentsThatAreNotAnInteger(string $value): void
     {
-        $model = new TestExampleModel(['paid_in_cents_currency' => 'EUR']);
-
         $this->expectException(InvalidNumberException::class);
         $this->expectExceptionMessage('Cents must be an integer or a numeric-string without a decimal point, "' . $value . '" given.');
 
-        $model->paid_in_cents = $value;
+        AsMoney::inCents('EUR')->set(new TestExampleModel(), 'amount', $value, []);
     }
 
     // a number assigned to a cents cast is cents, which Money::fromCents() does not accept as a float either
@@ -545,28 +448,10 @@ final class MoneyCastsTest extends TestCase
     #[TestWith([NAN, 'NAN'])]
     public function testRejectsAFloatInCents(float $value, string $given): void
     {
-        $model = new TestExampleModel(['paid_in_cents_currency' => 'EUR']);
-
         $this->expectException(InvalidNumberException::class);
         $this->expectExceptionMessage('Cents must be an integer or a numeric-string without a decimal point, "' . $given . '" given.');
 
-        $model->paid_in_cents = $value;
-    }
-
-    public function testRejectsAFloatInCentsWithFixedCurrency(): void
-    {
-        $this->expectException(InvalidNumberException::class);
-        $this->expectExceptionMessage('Cents must be an integer or a numeric-string without a decimal point, "150.0" given.');
-
-        AsMoney::inCents('EUR')->set(new TestExampleModel(), 'amount', 150.0, []);
-    }
-
-    public function testRejectsCentsThatAreNotAnIntegerWhenTheCurrencyIsNotKnownYet(): void
-    {
-        $this->expectException(InvalidNumberException::class);
-        $this->expectExceptionMessage('Cents must be an integer or a numeric-string without a decimal point, "150.00" given.');
-
-        new TestExampleModel(['paid_in_cents' => '150.00', 'paid_in_cents_currency' => 'EUR']);
+        AsMoney::inCents('EUR')->set(new TestExampleModel(), 'amount', $value, []);
     }
 
     #[TestWith(['abc', '"abc"'], 'non-numeric string')]
@@ -584,7 +469,7 @@ final class MoneyCastsTest extends TestCase
 
     public function testRejectsACurrencyColumnOfAnInvalidType(): void
     {
-        $model = new TestExampleModel(['paid' => '1.00', 'paid_currency' => 978]);
+        $model = self::fromDatabase(['paid' => '1.00', 'paid_currency' => 978]);
         $model->mergeCasts(['paid_currency' => 'integer']);
 
         $this->expectException(InvalidCurrencyException::class);
@@ -612,5 +497,15 @@ final class MoneyCastsTest extends TestCase
         $this->expectExceptionMessage('Money cast requires currency argument.');
 
         Money::castUsing([]);
+    }
+
+    /**
+     * A model read from the database, whose attributes are not assigned through the casts.
+     *
+     * @param array<string, mixed> $attributes
+     */
+    private static function fromDatabase(array $attributes): TestExampleModel
+    {
+        return (new TestExampleModel())->setRawAttributes($attributes, sync: true);
     }
 }
