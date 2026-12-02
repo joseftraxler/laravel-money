@@ -10,7 +10,7 @@ namespace JosefTraxler\LaravelMoney\Exceptions;
  * - a float amount, multiplier, divisor, ratio or its numerator or denominator is NAN or INF,
  * - a localized amount cannot be parsed,
  * - an amount has non-zero digits beyond the currency precision or cents have a non-zero fractional part,
- * - a value assigned to a money cast is neither money nor a number,
+ * - a value assigned to a money cast is neither money nor a number, or is not money with a currency column,
  * - cents of a money cast are not an integer without a decimal point.
  */
 final class InvalidNumberException extends \InvalidArgumentException implements MoneyException
@@ -63,6 +63,25 @@ final class InvalidNumberException extends \InvalidArgumentException implements 
         return new self(sprintf(
             'Value must be a Money instance or a number, %s given.',
             is_string($value) ? '"' . $value . '"' : get_debug_type($value),
+        ));
+    }
+
+    /**
+     * An amount assigned to a money cast with a currency column has no currency, so its precision is unknown.
+     *
+     * @internal
+     */
+    public static function becauseCastValueWithCurrencyColumnIsNotMoney(string $key, string $currencyColumn, mixed $value): self
+    {
+        return new self(sprintf(
+            'Value of "%s" must be a Money instance, because its currency is stored in "%s", %s given.',
+            $key,
+            $currencyColumn,
+            match (true) {
+                is_string($value) => '"' . $value . '"',
+                is_int($value), is_float($value) => var_export($value, return: true),
+                default => get_debug_type($value),
+            },
         ));
     }
 
