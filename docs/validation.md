@@ -3,6 +3,7 @@
 - [The money rule](#the-money-rule)
 - [Fixed currency](#fixed-currency)
 - [Currency from another field](#currency-from-another-field)
+- [Validating the currency](#validating-the-currency)
 - [Required, nullable and other rules](#required-nullable-and-other-rules)
 - [Form requests](#form-requests)
 - [Arrays and nested data](#arrays-and-nested-data)
@@ -44,7 +45,8 @@ The amount passes as
 
 It fails with a message for a value that is not a number in decimal notation (e.g. `"1e2"`, `"19,99"`, `" 12"`,
 an array), for more decimal places than the precision of the currency and for a currency that is missing
-or not a currency code. The rule does not throw for invalid input.
+or not a currency code (whether the currency is supported is checked by the
+[rules of the currency field](#validating-the-currency)). The rule does not throw for invalid input.
 
 ## Fixed currency
 
@@ -73,7 +75,7 @@ $request->validate([
 ## Currency from another field
 
 For a [currency column](eloquent-casts.md#currency-column), take the currency from the field with it. Validate
-the currency field itself too, e.g. with `required` and the list of supported codes, the amount fails with
+the currency field itself too (see [validating the currency](#validating-the-currency)), the amount fails with
 "The paid field has an invalid currency." while the currency is missing or not a currency code:
 
 ```php
@@ -91,6 +93,69 @@ Validator::make(['paid' => '12.345', 'paid_currency' => 'EUR'], $rules)->errors(
 
 A lowercase code in the currency field is accepted as by `Currency::of()`. In the string notation, a lowercase
 parameter is a field (`'money:eur'` takes the currency from the field `eur`), as in a cast definition.
+
+## Validating the currency
+
+The rule `money` checks the amount, not whether the currency is one your application supports. Validate
+the currency field together with the amount, e.g. by an enum of the supported currencies and the rule `enum`
+of Laravel. Implement `Currencyable` in the enum, so that its cases can be given to `Money` and to the rule
+(see [Filament](#filament) below):
+
+```php
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use JosefTraxler\LaravelMoney\Contracts\Currencyable;
+
+enum SupportedCurrency: string implements Currencyable
+{
+    case EUR = 'EUR';
+    case JPY = 'JPY';
+
+    public function getCode(): string
+    {
+        return $this->value;
+    }
+}
+
+$rules = [
+    'currency' => ['required', Rule::enum(SupportedCurrency::class)],
+    'price' => ['required', 'money:currency'],
+];
+
+Validator::make(['price' => '1500', 'currency' => 'JPY'], $rules)->passes(); // => true
+Validator::make(['price' => '19.99', 'currency' => 'EURO'], $rules)->errors()->toArray(); // => ['currency' => ['The selected currency is invalid.'], 'price' => ['The price field has an invalid currency.']]
+Validator::make(['price' => '19.99', 'currency' => 'GBP'], $rules)->errors()->toArray(); // => ['currency' => ['The selected currency is invalid.']]
+```
+
+A value that is not a currency code (`EURO`) fails both fields, the currency by `enum` and the amount by `money`.
+A currency code that is not in the enum (`GBP`) fails only the currency field, the amount is still checked
+by the precision of that code, so its message does not repeat the error of the currency.
+
+In Filament, give the enum to `options()` of a select. Filament then validates the selected value against
+the cases of the enum and casts the state to the case, so `$get('currency')` returns a case
+(or `null` for a value that is not a case), which the rule accepts as a `Currencyable`:
+
+<!-- docs-example: skip -->
+```php
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Utilities\Get;
+use JosefTraxler\LaravelMoney\Rules\MoneyAmount;
+
+$schema->components([
+    Select::make('currency')
+        ->options(SupportedCurrency::class)
+        ->required(),
+    TextInput::make('price')
+        ->required()
+        ->numeric()
+        ->rules(fn (Get $get): array => [MoneyAmount::currency($get('currency'))]),
+]);
+```
+
+In Filament 4 and 5 `$get()` returns the case of the enum, so an enum without `Currencyable` fails the rule
+as an invalid currency, give its value instead (`MoneyAmount::currency($get('currency')?->value)`). Filament 3 returns
+the value itself, so pass it as it is.
 
 ## Required, nullable and other rules
 
@@ -186,7 +251,8 @@ to `MoneyAmount::currency()` by `Get` instead
 are evaluated when the form is validated, so the currency field does not need to be `live()` for the validation,
 only when the form shows something by the currency (e.g. a prefix). A missing currency or a value that is
 not a currency code (e.g. a state modified in the browser) fails the rule instead of throwing, the `required`
-currency field reports a missing one as well:
+currency field reports a missing one as well (for an enum of currencies see
+[validating the currency](#validating-the-currency)):
 
 <!-- docs-example: skip -->
 ```php
@@ -243,8 +309,11 @@ Publish the translations to change them or to add another language, they are the
 php artisan vendor:publish --tag=money-lang
 ```
 
-A custom message of the string rule (e.g. `'price.money'` in a form request's `messages()`) replaces all three
-messages and may use `:currency` and `:precision` too. A custom message of the object rule
+A custom message of the string rule (e.g. `'price.money'` in a form request's `messages()`) replaces the messages
+of all failures of the rule – a value that is not a number, an invalid currency and too many decimal places.
+It may use `:currency` and `:precision`, which are empty when the currency is missing or invalid
+(the invalid value from the input is not shown). So write either a general message, or change the messages
+of the single failures in the published translations in `lang/vendor/money`. A custom message of the object rule
 (`'price.' . MoneyAmount::class`) is used as Laravel uses it for rule objects, without these placeholders.
 
 ```php
