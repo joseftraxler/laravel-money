@@ -16,7 +16,8 @@ use JosefTraxler\LaravelMoney\Facades\MoneyFormatter;
  * A locale has two formats, which may differ: the currency format of toHumanReadable() and the number format
  * of toHumanReadableAmount(), e.g. "€1,234.50" and "1.234,50" in en_DE. An amount with the currency is parsed
  * in the currency format first, an amount without it in the number format first, the other format is tried
- * only when the amount does not have the shape of the first one.
+ * only when the amount does not have the shape of the first one. A separator that the first format reads
+ * as the decimal one, but that may also group thousands in it or in the other format, is ambiguous and throws.
  *
  * @phpstan-type Format array{
  *     decimalSeparator: string,
@@ -24,6 +25,12 @@ use JosefTraxler\LaravelMoney\Facades\MoneyFormatter;
  *     groupSizes: array{int, int},
  *     signs: string,
  *     trailingSign: bool,
+ * }
+ * @phpstan-type Parsed array{
+ *     groups: list<string>,
+ *     separator: string|null,
+ *     fraction: string,
+ *     negative: bool,
  * }
  *
  * @internal
@@ -57,16 +64,24 @@ final class AmountParser
             ? [$currencyFormat, $numberFormat]
             : [$numberFormat, $currencyFormat];
 
-        foreach ($formats as $format) {
-            $number = self::parseInFormat(
+        foreach ([$formats, array_reverse($formats)] as [$format, $otherFormat]) {
+            $parsed = self::parseInFormat(
                 $trimmed,
                 $format,
                 $currencies,
                 [...$currencyFormat['groupingSeparators'], ...$numberFormat['groupingSeparators']],
             );
-            if ($number === null) {
+            if ($parsed === null) {
                 continue;
             }
+            // the other format is not tried, so that it cannot read an ambiguous separator the other way
+            if (self::isAmbiguous($parsed, $format, $otherFormat, $currency->getPrecision())) {
+                throw InvalidNumberException::becauseAmountIsNotInLocaleFormat($amount, $locale);
+            }
+
+            /** @var numeric-string $number */
+            $number = ($parsed['negative'] ? '-' : '') . implode('', $parsed['groups'])
+                . ($parsed['fraction'] !== '' ? '.' . $parsed['fraction'] : '');
             // zeros beyond the currency precision do not change the amount, other digits would be lost;
             // the other format is not tried, so that the last digit cannot change the amount a thousand times
             Assert::thatAmount($number)->hasNoNonZeroDigitsBeyond($currency->getPrecision(), givenAs: $amount);
@@ -107,9 +122,9 @@ final class AmountParser
     /**
      * @param Format $format
      * @param list<string> $groupingSeparators grouping separators of all formats of the locale
-     * @return numeric-string|null null when the amount is not in the format
+     * @return Parsed|null null when the amount is not in the format
      */
-    private static function parseInFormat(string $amount, array $format, string $currencies, array $groupingSeparators): ?string
+    private static function parseInFormat(string $amount, array $format, string $currencies, array $groupingSeparators): ?array
     {
         // a dot or a comma typed instead of the decimal separator of the locale (e.g. "12.50" in cs_CZ)
         // when the locale does not use it as a grouping separator in any of its formats
@@ -148,21 +163,41 @@ final class AmountParser
             return null;
         }
 
-        $fraction = self::asciiDigits($matches['fraction'] ?? '');
-        // e.g. "1.000" in cs_CZ, where the dot may be typed to group thousands as well as to separate decimals;
-        // "1234.560" is not ambiguous, because the dot cannot group thousands there
-        if (
-            $alternativeDecimalSeparator !== null
-            && $matches['separator'] === $alternativeDecimalSeparator
-            && count($groups) === 1
-            && self::hasValidGroups([$groups[0], $fraction], $format['groupSizes'])
-        ) {
-            return null;
+        return [
+            'groups' => $groups,
+            'separator' => $matches['separator'],
+            'fraction' => self::asciiDigits($matches['fraction'] ?? ''),
+            'negative' => preg_match('/[' . self::MINUS_SIGNS . ']/u', $matches['sign1'] ?? $matches['sign2'] ?? $matches['sign3'] ?? '') === 1,
+        ];
+    }
+
+    /**
+     * Whether the separator read as the decimal one could also group thousands, so the amount may be a thousand times
+     * larger, e.g. "1.000" in cs_CZ, where the dot may be typed instead of the decimal comma as well as to group
+     * thousands, or "€1.000" in en_DE, whose currency format separates decimals with the dot, but whose number format
+     * groups thousands with it. "1234.560" is not ambiguous, because the dot cannot group thousands there.
+     * An amount with exactly as many decimal places as the currency precision is not ambiguous in the other format
+     * of the locale, because it is what the format writes, e.g. "1,000" for 1 BHD in the number format of en_DE.
+     *
+     * @param Parsed $parsed
+     * @param Format $format the format the amount was parsed in
+     * @param Format $otherFormat the other format of the locale
+     */
+    private static function isAmbiguous(array $parsed, array $format, array $otherFormat, int $precision): bool
+    {
+        if ($parsed['separator'] === null || count($parsed['groups']) !== 1) {
+            return false;
+        }
+        $groups = [$parsed['groups'][0], $parsed['fraction']];
+
+        // a dot or a comma typed instead of the decimal separator of the locale
+        if ($parsed['separator'] !== $format['decimalSeparator']) {
+            return self::hasValidGroups($groups, $format['groupSizes']);
         }
 
-        $negative = preg_match('/[' . self::MINUS_SIGNS . ']/u', $matches['sign1'] ?? $matches['sign2'] ?? $matches['sign3'] ?? '') === 1;
-        /** @var numeric-string */
-        return ($negative ? '-' : '') . implode('', $groups) . ($fraction !== '' ? '.' . $fraction : '');
+        return in_array($parsed['separator'], $otherFormat['groupingSeparators'], strict: true)
+            && strlen($parsed['fraction']) !== $precision
+            && self::hasValidGroups($groups, $otherFormat['groupSizes']);
     }
 
     /**
