@@ -31,6 +31,9 @@ use JosefTraxler\LaravelMoney\Support\Iso4217;
  * an integer, a numeric-string in decimal notation (not e.g. "1e2" or " 2") or a finite float, which is used
  * with 15 significant digits like by Money::fromDecimal() (19.999 fails for EUR instead of being rounded to 20.00).
  *
+ * Money (e.g. the state of a Livewire component or a Filament form) passes in the currency of the rule and is compared
+ * by its decimal, money in another currency fails as an invalid currency.
+ *
  * The currency is given, the default currency or taken from another field of the validated data. The rule fails
  * with a translated message for an amount that is not a number, has more decimal places than the precision
  * of the currency or whose currency is missing or not a currency code; it does not throw for invalid input.
@@ -104,8 +107,8 @@ final class MoneyAmount implements DataAwareRule, ValidationRule, ValidatorAware
      * Another field of the validated data as a bound, e.g. ->lte(MoneyAmount::field('price')), in dot notation,
      * where an asterisk is the key at the same position in the name of the validated field as in currencyField().
      * Its value is an amount in the currency of the validated amount with the same rules (a number in decimal notation
-     * without more decimal places than the currency), an empty field (null or "") skips the comparison, a missing
-     * field or an invalid value fails it.
+     * without more decimal places than the currency) or money in that currency, an empty field (null or "") skips
+     * the comparison, a missing field or an invalid value fails it.
      */
     public static function field(string $field): FieldReference
     {
@@ -273,7 +276,8 @@ final class MoneyAmount implements DataAwareRule, ValidationRule, ValidatorAware
      */
     public function failure(string $attribute, mixed $value): ?array
     {
-        $amount = self::amountOf($value);
+        // money (e.g. the state of a Livewire component or a Filament form) is validated by its decimal
+        $amount = $value instanceof Contracts\Money ? $value->getDecimal() : self::amountOf($value);
         $currency = $this->resolveCurrency($attribute);
         // the placeholders are empty when they are unknown, the invalid value of the currency from the input is not shown
         $replace = $currency === null
@@ -283,7 +287,8 @@ final class MoneyAmount implements DataAwareRule, ValidationRule, ValidatorAware
         if ($amount === null) {
             return ['key' => 'money::validation.amount', 'number' => 0, 'replace' => $replace];
         }
-        if ($currency === null) {
+        // money in another currency than the rule fails as an invalid currency, as money of a bound does
+        if ($currency === null || ($value instanceof Contracts\Money && ! $value->getCurrency()->equals($currency))) {
             return ['key' => 'money::validation.currency', 'number' => 0, 'replace' => $replace];
         }
 
@@ -304,7 +309,7 @@ final class MoneyAmount implements DataAwareRule, ValidationRule, ValidatorAware
                 $other = $this->validator instanceof Validator ? $this->validator->getDisplayableAttribute($field) : $field;
                 // the value of the field is input in the currency of the amount with the same rules, a missing field
                 // (e.g. a typo in its name) fails instead of turning the comparison off
-                $bound = Arr::has($this->data, $field) ? self::otherAmount(Arr::get($this->data, $field), $precision) : false;
+                $bound = Arr::has($this->data, $field) ? self::otherAmount(Arr::get($this->data, $field), $currency) : false;
                 if ($bound === false) {
                     return ['key' => 'money::validation.comparison_invalid', 'number' => 0, 'replace' => [...$replace, 'other' => $other]];
                 }
@@ -382,18 +387,21 @@ final class MoneyAmount implements DataAwareRule, ValidationRule, ValidatorAware
     }
 
     /**
-     * The amount of another field, null for an empty field and false for a value that is not an amount
-     * in the precision of the currency.
+     * The amount of another field, null for an empty field and false for a value that is neither an amount
+     * in the precision of the currency nor money in the currency.
      *
      * @return numeric-string|false|null
      */
-    private static function otherAmount(mixed $value, int $precision): string|false|null
+    private static function otherAmount(mixed $value, Contracts\Currency $currency): string|false|null
     {
         if ($value === null || $value === '') {
             return null;
         }
+        if ($value instanceof Contracts\Money) {
+            return $value->getCurrency()->equals($currency) ? $value->getDecimal() : false;
+        }
         $amount = self::amountOf($value);
-        return $amount === null || Calculator::hasDigitsBeyond($amount, $precision) ? false : $amount;
+        return $amount === null || Calculator::hasDigitsBeyond($amount, $currency->getPrecision()) ? false : $amount;
     }
 
     /**

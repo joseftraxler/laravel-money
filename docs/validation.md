@@ -48,7 +48,9 @@ The amount passes as
   the amount),
 - a finite float, which is used with [15 significant digits](creating-money.md#numeric-strings-are-recommended)
   like by `Money::fromDecimal()`, e.g. from Filament's `TextInput::numeric()`. Unlike `Money::fromDecimal()`,
-  the rule does not round it, `19.999` fails for EUR as `"19.999"` does.
+  the rule does not round it, `19.999` fails for EUR as `"19.999"` does,
+- money in the currency of the rule (e.g. the state of a Livewire component or a Filament form), which is compared
+  by its decimal, money in another currency fails as an invalid currency.
 
 It fails with a message for a value that is not a number in decimal notation (e.g. `"1e2"`, `"19,99"`, `" 12"`,
 an array), for more decimal places than the precision of the currency and for a currency that is missing
@@ -66,6 +68,8 @@ $validator->errors()->first('price'); // => 'The price field must have at most 2
 
 Validator::make(['price' => '19.99'], ['price' => ['required', 'money:EUR']])->passes(); // => true
 Validator::make(['price' => '1500.5'], ['price' => 'money:JPY'])->errors()->first('price'); // => 'The price field must be a whole number in JPY.'
+Validator::make(['price' => Money::EUR('19.99')], ['price' => 'money:EUR,max:100'])->passes(); // => true
+Validator::make(['price' => Money::USD('19.99')], ['price' => 'money:EUR'])->errors()->first('price'); // => 'The price field has an invalid currency.'
 ```
 
 The object notation accepts a code or a `Currencyable`, e.g. an enum of the supported currencies:
@@ -228,7 +232,8 @@ A bound of the string notation that is not a number is a field (`max:limit`, `lt
 not in decimal notation (e.g. `max:1e4` or `gt:.5`) throws `InvalidRuleException`, as it is a typo rather than
 the name of a field. The object notation refers to a field by `MoneyAmount::field()`. The value of the field
 is an amount in the currency of the validated amount, so it must pass the same checks: a number in decimal notation,
-an integer or a float, without more decimal places than the currency. The message shows it as money:
+an integer or a float, without more decimal places than the currency, or money in that currency. The message shows
+it as money:
 
 ```php
 use Illuminate\Support\Facades\Validator;
