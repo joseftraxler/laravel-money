@@ -150,7 +150,7 @@ final class MoneyFromHumanReadableTest extends TestCase
     {
         foreach (['EUR', 'BHD', 'JPY', 'INR'] as $currency) {
             // in cents, e.g. -123.456 BHD and -1,234.56 EUR for -123456
-            foreach (['0', '-5', '-123456', '-1234567890'] as $cents) {
+            foreach (['0', '5', '-5', '123456', '-123456', '1234567890', '-1234567890'] as $cents) {
                 $money = Money::fromCents($cents, $currency);
 
                 foreach ([$money->toHumanReadable($locale), $money->toHumanReadableAmount($locale)] as $formatted) {
@@ -176,7 +176,7 @@ final class MoneyFromHumanReadableTest extends TestCase
         yield 'decimal dot of the currency format' => ['12.50', 'EUR', 'en_DE', '12.50'];
         yield 'three decimal places with a currency' => ['BHD 1.000', 'BHD', 'en_DE', '1.000'];
         yield 'three decimal places without a currency' => ['1,000', 'BHD', 'en_DE', '1.000'];
-        yield 'zeros beyond the precision in the number format' => ['1,230', 'EUR', 'en_DE', '1.23'];
+        yield 'zeros beyond the precision in the number format' => ['1.234,500', 'EUR', 'en_DE', '1234.50'];
         yield 'grouping dot of the number format' => ['1.234', 'EUR', 'en_DE', '1234.00'];
         yield 'grouping comma of the currency format' => ['€1,234', 'EUR', 'en_DE', '1234.00'];
         yield 'number format with a currency' => ['1.234,50 €', 'EUR', 'en_DE', '1234.50'];
@@ -195,19 +195,6 @@ final class MoneyFromHumanReadableTest extends TestCase
     public function testParsesTheCurrencyFormatAndTheNumberFormatOfTheLocale(string $amount, string $currency, string $locale, string $expected): void
     {
         $this->assertSame($expected, Money::fromHumanReadable($amount, $currency, $locale)->getDecimal());
-    }
-
-    /**
-     * The first format the amount fits decides, the other one would read it a thousand times larger.
-     */
-    #[TestWith(['1,234'], 'number format without a currency')]
-    #[TestWith(['€1.234'], 'currency format with a currency')]
-    public function testThrowsExceptionForNonZeroDigitsBeyondThePrecisionInTheFirstFormatOfTheLocale(string $amount): void
-    {
-        $this->expectException(InvalidNumberException::class);
-        $this->expectExceptionMessage("Amount must not have non-zero digits beyond the currency precision of 2 decimal places, \"{$amount}\" given.");
-
-        Money::fromHumanReadable($amount, 'EUR', 'en_DE');
     }
 
     public function testParsesInTheApplicationLocaleByDefault(): void
@@ -248,6 +235,18 @@ final class MoneyFromHumanReadableTest extends TestCase
         yield 'dot that may group thousands with zero precision' => ['1.000', 'JPY', 'cs_CZ'];
         yield 'dot that may group thousands after two digits' => ['12.500', 'CZK', 'cs_CZ'];
         yield 'comma that may group thousands in de_CH' => ['1,000 CHF', 'CHF', 'de_CH'];
+        // the decimal separator of one format of en_DE groups thousands in the other one
+        yield 'dot of the currency format that groups thousands in the number format' => ['1.000 €', 'EUR', 'en_DE'];
+        yield 'dot of the currency format before the amount' => ['€1.500', 'EUR', 'en_DE'];
+        yield 'dot of the currency format with non-zero digits' => ['€1.234', 'EUR', 'en_DE'];
+        yield 'comma of the number format that groups thousands in the currency format' => ['1,000', 'EUR', 'en_DE'];
+        yield 'comma of the number format with non-zero digits' => ['1,234', 'EUR', 'en_DE'];
+        yield 'dot of the currency format with zero precision' => ['JPY 1.000', 'JPY', 'en_DE'];
+        yield 'dot of the currency format of the currency' => ['1.000 €', 'EUR', 'en_DK'];
+        // fr_CH separates decimals with a dot in the currency format and with a comma in the number format,
+        // either of them may be typed to group thousands as in cs_CZ
+        yield 'dot that may group thousands in the number format' => ['1.000', 'EUR', 'fr_CH'];
+        yield 'comma that may group thousands in the currency format' => ['€1,000', 'EUR', 'fr_CH'];
         yield 'missing integer part' => ['.5', 'EUR', 'en_US'];
         yield 'missing fraction' => ['1.', 'EUR', 'en_US'];
         yield 'another currency' => ['1 234,56 €', 'CZK', 'cs_CZ'];
