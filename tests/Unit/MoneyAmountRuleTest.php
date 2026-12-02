@@ -267,11 +267,31 @@ final class MoneyAmountRuleTest extends TestCase
                 'price.' . MoneyAmount::class => 'Too many places for :attribute.',
             ]),
         );
-        // without a currency, the placeholders are kept
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    #[DataProvider('dataReplacesPlaceholdersOfCustomMessageForEveryFailureProvider')]
+    public function testReplacesPlaceholdersOfCustomMessageForEveryFailure(array $data, string $rule, string $expected): void
+    {
+        // the value of an invalid currency from the input is not shown, the placeholders are empty
         $this->assertSame(
-            'Invalid :currency.',
-            self::error(['price' => '1.5'], ['price' => 'money:currency'], ['price.money' => 'Invalid :currency.']),
+            $expected,
+            self::error($data, ['price' => $rule], ['price.money' => 'In :currency max :precision for :attribute.']),
         );
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, string, string}>
+     */
+    public static function dataReplacesPlaceholdersOfCustomMessageForEveryFailureProvider(): iterable
+    {
+        yield 'not a number, fixed currency' => [['price' => 'abc'], 'money:EUR', 'In EUR max 2 for price.'];
+        yield 'not a number, currency field' => [['price' => 'abc', 'currency' => 'JPY'], 'money:currency', 'In JPY max 0 for price.'];
+        yield 'missing currency' => [['price' => '1.5'], 'money:currency', 'In  max  for price.'];
+        yield 'invalid currency' => [['price' => '1.5', 'currency' => 'EURO'], 'money:currency', 'In  max  for price.'];
+        yield 'not a number, currency not a string' => [['price' => 'abc', 'currency' => ['EUR']], 'money:currency', 'In  max  for price.'];
     }
 
     public function testTranslatesMessagesToCzech(): void

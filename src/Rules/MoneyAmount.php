@@ -150,9 +150,10 @@ final class MoneyAmount implements DataAwareRule, ValidationRule
     }
 
     /**
-     * The placeholders :currency and :precision of a message, none when the currency cannot be resolved.
+     * The placeholders :currency and :precision of a message, both empty when the currency cannot be resolved,
+     * so that a custom message does not show them literally and the invalid value from the input is not shown.
      *
-     * @return array<string, string>
+     * @return array{currency: string, precision: string}
      *
      * @throws InvalidConfigurationException when the precision of the currency in the configuration is invalid
      *
@@ -161,7 +162,7 @@ final class MoneyAmount implements DataAwareRule, ValidationRule
     public function replacements(string $attribute): array
     {
         $currency = $this->resolveCurrency($attribute);
-        return $currency === null ? [] : self::placeholders($currency);
+        return $currency === null ? ['currency' => '', 'precision' => ''] : self::placeholders($currency);
     }
 
     /**
