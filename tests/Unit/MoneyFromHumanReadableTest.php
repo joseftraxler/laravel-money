@@ -12,7 +12,7 @@ use JosefTraxler\LaravelMoney\Facades\AmountParser as AmountParserFacade;
 use JosefTraxler\LaravelMoney\Facades\MoneyFormatter as MoneyFormatterFacade;
 use JosefTraxler\LaravelMoney\Formatters\MoneyFormatter;
 use JosefTraxler\LaravelMoney\Money;
-use JosefTraxler\LaravelMoney\Support\AmountParser;
+use JosefTraxler\LaravelMoney\Parsers\AmountParser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Examples\TestExampleMoney;
@@ -328,38 +328,65 @@ final class MoneyFromHumanReadableTest extends TestCase
         $this->assertSame([['twelve euros thirty', Currency::of('EUR'), 'cs_CZ']], $parser->calls);
     }
 
+    public function testParsesByASubclassOfTheDefaultParserBoundByTheApplication(): void
+    {
+        $this->bindParser(new class () extends AmountParser {
+            // "~" for an approximate amount
+            public function parse(string $amount, Contracts\Currency $currency, string $locale): string
+            {
+                return parent::parse(ltrim($amount, '~'), $currency, $locale);
+            }
+
+            protected function currencies(string $locale, Contracts\Currency $currency): array
+            {
+                return [...parent::currencies($locale, $currency), 'euros'];
+            }
+
+            protected function decimalFormatter(string $locale, Contracts\Currency $currency): \NumberFormatter
+            {
+                $formatter = parent::decimalFormatter($locale, $currency);
+                $formatter->setSymbol(\NumberFormatter::GROUPING_SEPARATOR_SYMBOL, '_');
+                return $formatter;
+            }
+        });
+
+        $this->assertSame('1234.56', Money::fromHumanReadable('~1,234.56 euros', 'EUR', 'en_US')->getDecimal());
+        $this->assertSame('1234.56', Money::fromHumanReadable('€1,234.56', 'EUR', 'en_US')->getDecimal());
+        $this->assertSame('1234.56', Money::fromHumanReadable('1_234.56', 'EUR', 'en_US')->getDecimal());
+    }
+
     #[TestWith(['12.3000', 'EUR', '12.30'], 'zeros beyond the precision')]
     #[TestWith(['-12', 'JPY', '-12'], 'integer')]
     public function testNormalizesTheDecimalOfTheBoundParser(string $decimal, string $currency, string $expected): void
     {
         $this->bindParser(new FakeAmountParser($decimal));
 
-        $this->assertSame($expected, Money::fromHumanReadable('', $currency, 'en_US')->getDecimal());
+        $this->assertSame($expected, Money::fromHumanReadable('twelve', $currency, 'en_US')->getDecimal());
     }
 
-    #[TestWith(['12.301', 'EUR', 2], 'more decimal places')]
-    #[TestWith(['12.5', 'JPY', 0], 'zero precision')]
-    public function testThrowsExceptionForADecimalOfTheBoundParserWithNonZeroDigitsBeyondTheCurrencyPrecision(string $decimal, string $currency, int $precision): void
+    #[TestWith(['12,345 €', '12.345', 'EUR', 2], 'more decimal places')]
+    #[TestWith(['12,5 ¥', '12.5', 'JPY', 0], 'zero precision')]
+    public function testThrowsExceptionWithTheGivenAmountForADecimalOfTheBoundParserWithNonZeroDigitsBeyondTheCurrencyPrecision(string $amount, string $decimal, string $currency, int $precision): void
     {
         $this->bindParser(new FakeAmountParser($decimal));
 
         $this->expectException(InvalidNumberException::class);
-        $this->expectExceptionMessage("Amount must not have non-zero digits beyond the currency precision of {$precision} decimal places, \"{$decimal}\" given.");
+        $this->expectExceptionMessage("Amount must not have non-zero digits beyond the currency precision of {$precision} decimal places, \"{$decimal}\" parsed from \"{$amount}\" given.");
 
-        Money::fromHumanReadable('', $currency, 'en_US');
+        Money::fromHumanReadable($amount, $currency, 'en_US');
     }
 
-    #[TestWith(['1,234.56'], 'localized number')]
-    #[TestWith(['1e3'], 'exponent')]
-    #[TestWith([''], 'empty string')]
-    public function testThrowsExceptionForADecimalOfTheBoundParserNotInDecimalNotation(string $decimal): void
+    #[TestWith(['1,234.56 €', '1,234.56'], 'localized number')]
+    #[TestWith(['1 000 €', '1e3'], 'exponent')]
+    #[TestWith(['abc', ''], 'empty string')]
+    public function testThrowsExceptionWithTheGivenAmountForADecimalOfTheBoundParserNotInDecimalNotation(string $amount, string $decimal): void
     {
         $this->bindParser(new FakeAmountParser($decimal));
 
         $this->expectException(InvalidNumberException::class);
-        $this->expectExceptionMessage("Amount must be an integer or a number in decimal notation, \"{$decimal}\" given.");
+        $this->expectExceptionMessage("Amount must be an integer or a number in decimal notation, \"{$decimal}\" parsed from \"{$amount}\" given.");
 
-        Money::fromHumanReadable('', 'EUR', 'en_US');
+        Money::fromHumanReadable($amount, 'EUR', 'en_US');
     }
 
     public function testParsesTheCurrencySymbolOfTheBoundFormatter(): void

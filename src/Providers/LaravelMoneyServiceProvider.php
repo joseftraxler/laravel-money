@@ -20,8 +20,8 @@ use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Facades\MoneyDataProvider as MoneyDataProviderFacade;
 use JosefTraxler\LaravelMoney\Formatters\MoneyFormatter;
 use JosefTraxler\LaravelMoney\Money;
+use JosefTraxler\LaravelMoney\Parsers\AmountParser;
 use JosefTraxler\LaravelMoney\Rules\MoneyAmount;
-use JosefTraxler\LaravelMoney\Support\AmountParser;
 use JosefTraxler\LaravelMoney\Support\Assert;
 
 class LaravelMoneyServiceProvider extends ServiceProvider

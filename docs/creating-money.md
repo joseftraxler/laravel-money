@@ -128,8 +128,37 @@ class AppServiceProvider extends ServiceProvider
 }
 ```
 
+A parser that differs from the default one only in some details may extend
+`JosefTraxler\LaravelMoney\Parsers\AmountParser` instead and be bound the same way. Besides changing the input
+or the result around `parse()`, it may override `currencies()` with the accepted currency codes and symbols
+(by default the code and the symbol of the bound formatter), and `currencyFormatter()` and `decimalFormatter()`
+with the `NumberFormatter` the formats of the locale are read from:
+
+```php
+use JosefTraxler\LaravelMoney\Contracts\Currency as CurrencyContract;
+use JosefTraxler\LaravelMoney\Currency;
+use JosefTraxler\LaravelMoney\Parsers\AmountParser as DefaultAmountParser;
+
+// also accepts "~" before an approximate amount and the currency code in lowercase
+class LenientAmountParser extends DefaultAmountParser
+{
+    public function parse(string $amount, CurrencyContract $currency, string $locale): string
+    {
+        return parent::parse(ltrim($amount, '~'), $currency, $locale);
+    }
+
+    protected function currencies(string $locale, CurrencyContract $currency): array
+    {
+        return [...parent::currencies($locale, $currency), strtolower($currency->getCode())];
+    }
+}
+
+(new LenientAmountParser())->parse('~1 234,56 eur', Currency::of('EUR'), 'cs_CZ'); // => "1234.56"
+```
+
 The parser returns the amount in decimal notation, which `fromHumanReadable()` checks as `fromDecimal()` does,
 so a decimal with non-zero digits beyond the currency precision throws `InvalidNumberException` with any parser.
+The message shows the decimal of the parser as well as the amount as given, e.g. `"12.345" parsed from "12,345 €" given`.
 The default parser reads the currency symbol from the bound formatter, so it accepts the symbol of a custom formatter.
 
 ## From JSON

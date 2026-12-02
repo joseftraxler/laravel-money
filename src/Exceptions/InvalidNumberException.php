@@ -115,6 +115,18 @@ final class InvalidNumberException extends \InvalidArgumentException implements 
     }
 
     /** @internal */
+    public static function becauseParsedAmountIsNotInDecimalNotation(string $amount, string $parsed): self
+    {
+        return new self(sprintf('Amount must be an integer or a number in decimal notation, "%s" parsed from "%s" given.', $parsed, $amount));
+    }
+
+    /** @internal */
+    public static function becauseParsedAmountHasNonZeroDigitsBeyondPrecision(string $amount, string $parsed, int $precision): self
+    {
+        return new self(sprintf('Amount must not have non-zero digits beyond the currency precision of %d decimal places, "%s" parsed from "%s" given.', $precision, $parsed, $amount));
+    }
+
+    /** @internal */
     public static function becauseCentsHaveNonZeroFraction(string $cents): self
     {
         return new self(sprintf('Cents must not have a non-zero fractional part, "%s" given.', $cents));

@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
-namespace JosefTraxler\LaravelMoney\Support;
+namespace JosefTraxler\LaravelMoney\Parsers;
 
 use JosefTraxler\LaravelMoney\Contracts\Currency;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Facades\MoneyFormatter;
+use JosefTraxler\LaravelMoney\Support\Assert;
 
 /**
  * The default parser of Money::fromHumanReadable(). It parses a localized amount (e.g. "1 234,56 Kč" in cs_CZ
@@ -19,6 +20,9 @@ use JosefTraxler\LaravelMoney\Facades\MoneyFormatter;
  * in the currency format first, an amount without it in the number format first, the other format is tried
  * only when the amount does not have the shape of the first one. A separator that the first format reads
  * as the decimal one, but that may also group thousands in it or in the other format, is ambiguous and throws.
+ *
+ * A subclass may change the input or the result around parse(), the accepted currencies by currencies()
+ * and the formats of the locale by currencyFormatter() and decimalFormatter(), e.g. by other separators.
  *
  * @phpstan-type Format array{
  *     decimalSeparator: string,
@@ -33,10 +37,8 @@ use JosefTraxler\LaravelMoney\Facades\MoneyFormatter;
  *     fraction: string,
  *     negative: bool,
  * }
- *
- * @internal
  */
-final class AmountParser implements \JosefTraxler\LaravelMoney\Contracts\AmountParser
+class AmountParser implements \JosefTraxler\LaravelMoney\Contracts\AmountParser
 {
     private const string SPACES = '\s\x{00A0}\x{202F}';
     private const string MINUS_SIGNS = '-\x{2212}';
@@ -59,12 +61,9 @@ final class AmountParser implements \JosefTraxler\LaravelMoney\Contracts\AmountP
      */
     public function parse(string $amount, Currency $currency, string $locale): string
     {
-        [$currencyFormat, $numberFormat] = $this->formats[$locale . ':' . $currency->getCode()] ??= self::formats($currency, $locale);
-        // the symbol is taken from the bound formatter, which may be replaced, so it is not cached with the formats
-        $currencies = self::alternatives(...array_map(
-            self::withoutBidiMarks(...),
-            [$currency->getCode(), MoneyFormatter::humanReadableCurrency($currency, $locale)],
-        ));
+        [$currencyFormat, $numberFormat] = $this->formats[$locale . ':' . $currency->getCode()] ??= $this->formats($currency, $locale);
+        // the currencies are not cached with the formats, the symbol of the bound formatter may change
+        $currencies = self::alternatives(...array_map(self::withoutBidiMarks(...), $this->currencies($locale, $currency)));
 
         $trimmed = preg_replace('/^[' . self::SPACES . ']+|[' . self::SPACES . ']+$/u', '', self::withoutBidiMarks($amount)) ?? '';
         $formats = preg_match('/' . $currencies . '/u', $trimmed) === 1
@@ -100,22 +99,52 @@ final class AmountParser implements \JosefTraxler\LaravelMoney\Contracts\AmountP
     }
 
     /**
+     * The currency code and symbols accepted before or after the amount, by default the code and the symbol
+     * of the bound MoneyFormatter.
+     *
+     * @return list<string>
+     */
+    protected function currencies(string $locale, Currency $currency): array
+    {
+        return [$currency->getCode(), MoneyFormatter::humanReadableCurrency($currency, $locale)];
+    }
+
+    /**
+     * The formatter of toHumanReadable(), whose separators, digit groups and signs are read for amounts
+     * with the currency. It is created once per locale and currency, the parser caches the formats read from it.
+     */
+    protected function currencyFormatter(string $locale, Currency $currency): \NumberFormatter
+    {
+        $formatter = new \NumberFormatter($locale, \NumberFormatter::CURRENCY);
+        // the separators of the currency format may depend on the currency, e.g. "1.234,50 kr." but "1,234.50 €" in en_DK
+        $formatter->setTextAttribute(\NumberFormatter::CURRENCY_CODE, $currency->getCode());
+        return $formatter;
+    }
+
+    /**
+     * The formatter of toHumanReadableAmount(), whose separators, digit groups and signs are read for amounts
+     * without the currency. It is created once per locale and currency, the parser caches the formats read from it.
+     */
+    protected function decimalFormatter(string $locale, Currency $currency): \NumberFormatter
+    {
+        return new \NumberFormatter($locale, \NumberFormatter::DECIMAL);
+    }
+
+    /**
      * The currency format and the number format of the locale, which do not change, so they are cached.
      *
      * @return array{Format, Format}
      */
-    private static function formats(Currency $currency, string $locale): array
+    private function formats(Currency $currency, string $locale): array
     {
-        $currencyFormatter = new \NumberFormatter($locale, \NumberFormatter::CURRENCY);
-        // the separators of the currency format may depend on the currency, e.g. "1.234,50 kr." but "1,234.50 €" in en_DK
-        $currencyFormatter->setTextAttribute(\NumberFormatter::CURRENCY_CODE, $currency->getCode());
+        $currencyFormatter = $this->currencyFormatter($locale, $currency);
         $currencyFormat = self::format(
             $currencyFormatter,
             \NumberFormatter::MONETARY_SEPARATOR_SYMBOL,
             \NumberFormatter::MONETARY_GROUPING_SEPARATOR_SYMBOL,
             negativeSample: (string) $currencyFormatter->formatCurrency(amount: -1, currency: $currency->getCode()),
         );
-        $numberFormatter = new \NumberFormatter($locale, \NumberFormatter::DECIMAL);
+        $numberFormatter = $this->decimalFormatter($locale, $currency);
         $numberFormat = self::format(
             $numberFormatter,
             \NumberFormatter::DECIMAL_SEPARATOR_SYMBOL,
