@@ -6,6 +6,7 @@ namespace JosefTraxler\LaravelMoney\Support\Assertions;
 
 use JosefTraxler\LaravelMoney\Exceptions\InvalidCurrencyException;
 use JosefTraxler\LaravelMoney\Support\Assert;
+use JosefTraxler\LaravelMoney\Support\Iso4217;
 
 /**
  * Assertions on a currency code, created by Assert::thatCurrencyCode(). Methods is… check the code and return
@@ -34,7 +35,7 @@ final class CurrencyCode
      */
     public function isIso4217(): self
     {
-        if (preg_match('/^[A-Z]{3}\z/', $this->code) !== 1) {
+        if (! Iso4217::isCode($this->code)) {
             throw InvalidCurrencyException::becauseCodeIsNotIso4217($this->code);
         }
         return $this;

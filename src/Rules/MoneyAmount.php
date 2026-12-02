@@ -23,6 +23,7 @@ use JosefTraxler\LaravelMoney\Money;
 use JosefTraxler\LaravelMoney\Support\Assert;
 use JosefTraxler\LaravelMoney\Support\Calculator;
 use JosefTraxler\LaravelMoney\Support\FloatConverter;
+use JosefTraxler\LaravelMoney\Support\Iso4217;
 
 /**
  * Validates an amount of money by the precision of its currency, so that an amount accepted by the rule is accepted
@@ -133,7 +134,7 @@ final class MoneyAmount implements DataAwareRule, ValidationRule, ValidatorAware
 
         $rule = match (true) {
             $currency === null => self::defaultCurrency(),
-            preg_match('/^[A-Z]{3}\z/', $currency) === 1 => self::currency($currency),
+            Iso4217::isCode($currency) => self::currency($currency),
             default => self::currencyField($currency),
         };
 

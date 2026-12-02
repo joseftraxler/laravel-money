@@ -57,12 +57,8 @@ class MoneyCastBuilder
      */
     public function withCurrency(string|Currencyable $currency): CastsAttributes
     {
-        // the cast reads an empty currency as no currency, which makes sense only for a currency column,
         // the currency is checked at runtime too, as the type is only in PHPDoc
-        /** @phpstan-ignore identical.alwaysFalse */
-        if ($currency === '') {
-            throw InvalidCastException::becauseCurrencyIsEmpty();
-        }
+        Assert::thatCastCurrency($currency)->isNonEmpty();
 
         return $this->cast($currency, currencyColumn: null);
     }
@@ -78,12 +74,8 @@ class MoneyCastBuilder
      */
     public function withCurrencyColumn(string $column): CastsAttributes
     {
-        // the string notation reads an empty currency argument as the default currency,
         // the column is checked at runtime too, as the type is only in PHPDoc
-        /** @phpstan-ignore identical.alwaysFalse */
-        if ($column === '') {
-            throw InvalidCastException::becauseCurrencyColumnIsEmpty();
-        }
+        Assert::thatCastCurrencyColumn($column)->isNonEmpty();
 
         return $this->cast(currency: null, currencyColumn: $column);
     }
@@ -131,11 +123,9 @@ class MoneyCastBuilder
              */
             public function __toString(): string
             {
-                if ($this->storage === null) {
-                    throw InvalidCastException::becauseCastHasNoStringNotation();
-                }
+                $storage = Assert::thatCastStorage($this->storage)->isGiven()->value();
 
-                return \JosefTraxler\LaravelMoney\Money::class . ':' . $this->currencyArgument() . ',' . $this->storage;
+                return \JosefTraxler\LaravelMoney\Money::class . ':' . $this->currencyArgument() . ',' . $storage;
             }
 
             public function get($model, string $key, $value, array $attributes)
@@ -205,24 +195,14 @@ class MoneyCastBuilder
             private function currencyArgument(): string
             {
                 if ($this->currencyColumn !== null) {
-                    // castUsing() reads a three-letter uppercase argument as a currency code, a comma separates the arguments
-                    if (preg_match('@^[A-Z]{3}\z@', $this->currencyColumn) === 1 || str_contains($this->currencyColumn, ',')) {
-                        throw InvalidCastException::becauseCurrencyColumnIsNotWritableAsString($this->currencyColumn);
-                    }
-
-                    return $this->currencyColumn;
+                    return Assert::thatCastCurrencyColumn($this->currencyColumn)->isWritableAsString()->value();
                 }
 
                 /** @var non-empty-string|Currencyable $currency without a currency column */
                 $currency = $this->currency;
                 $code = strtoupper($currency instanceof Currencyable ? $currency->getCode() : $currency);
 
-                // castUsing() reads another argument as a currency column
-                if (preg_match('@^[A-Z]{3}\z@', $code) !== 1) {
-                    throw InvalidCastException::becauseCurrencyIsNotWritableAsString($code);
-                }
-
-                return $code;
+                return Assert::thatCastCurrencyCode($code)->isWritableAsString()->value();
             }
         };
 
