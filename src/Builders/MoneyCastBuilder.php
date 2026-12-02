@@ -64,9 +64,18 @@ class MoneyCastBuilder
      *
      * @param non-empty-string $column
      * @return CastsAttributes<Money, Money>&\Stringable
+     *
+     * @throws InvalidCastException when the column is empty
      */
     public function withCurrencyColumn(string $column): CastsAttributes
     {
+        // the string notation reads an empty currency argument as the default currency,
+        // the column is checked at runtime too, as the type is only in PHPDoc
+        /** @phpstan-ignore identical.alwaysFalse */
+        if ($column === '') {
+            throw InvalidCastException::becauseCurrencyColumnIsEmpty();
+        }
+
         return $this->cast(currency: null, currencyColumn: $column);
     }
 

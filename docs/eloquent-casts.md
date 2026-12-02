@@ -14,6 +14,8 @@ Cast definitions are specified by:
 - currency code source
   - fixed: defined by a three-letter uppercase currency code
   - dynamic: defined by a currency column name
+  - default: the currency is empty or missing, the `default_currency` from the [configuration](getting-started.md#configuration)
+    is used (without it the cast throws `InvalidCastException`)
 - amount source
   - decimal: amount in major units
   - cents: amount in minor units
@@ -127,6 +129,24 @@ $payment->save();
 When retrieving the value, the package automatically converts cents to `Money` using `Money::fromCents()`.
 Store cents in an integer column, a value with a decimal point (e.g. `"150.00"` from a `DECIMAL` column)
 throws `InvalidNumberException`.
+
+For cents in the default currency, leave the currency empty. The default currency is available only
+in the string notation, the cast [built by `AsMoney`](#building-the-cast) cannot use it:
+
+```php
+use Illuminate\Database\Eloquent\Model;
+use JosefTraxler\LaravelMoney\Money;
+
+class Donation extends Model
+{
+    protected function casts(): array
+    {
+        return [
+            'amount' => Money::class . ':,cents',
+        ];
+    }
+}
+```
 
 ## Assigning numeric values
 
