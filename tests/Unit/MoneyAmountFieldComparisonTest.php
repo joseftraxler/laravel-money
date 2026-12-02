@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Translation\Translator;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidRuleException;
+use JosefTraxler\LaravelMoney\Money;
 use JosefTraxler\LaravelMoney\Rules\FieldReference;
 use JosefTraxler\LaravelMoney\Rules\MoneyAmount;
 use PHPUnit\Framework\Assert;
@@ -61,6 +62,9 @@ final class MoneyAmountFieldComparisonTest extends TestCase
         yield 'other field with exponent' => ['max', '1', '1e2', 'The price field cannot be compared with limit.'];
         yield 'other field with more decimal places' => ['max', '1', '100.001', 'The price field cannot be compared with limit.'];
         yield 'other field as array' => ['max', '1', ['100'], 'The price field cannot be compared with limit.'];
+        yield 'money' => ['max', Money::EUR('100.01'), Money::EUR('100'), 'The price field must not be greater than €100.00.'];
+        yield 'money other field' => ['max', '100', Money::EUR('100'), null];
+        yield 'money other field in another currency' => ['max', '1', Money::USD('100'), 'The price field cannot be compared with limit.'];
         yield 'invalid amount first' => ['max', 'abc', 'abc', 'The price field must be a number.'];
     }
 
