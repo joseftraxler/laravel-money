@@ -21,6 +21,7 @@ use JosefTraxler\LaravelMoney\Facades\MoneyDataProvider as MoneyDataProviderFaca
 use JosefTraxler\LaravelMoney\Formatters\MoneyFormatter;
 use JosefTraxler\LaravelMoney\Money;
 use JosefTraxler\LaravelMoney\Rules\MoneyAmount;
+use JosefTraxler\LaravelMoney\Support\AmountParser;
 use JosefTraxler\LaravelMoney\Support\Assert;
 
 class LaravelMoneyServiceProvider extends ServiceProvider
@@ -31,6 +32,10 @@ class LaravelMoneyServiceProvider extends ServiceProvider
 
         $this->app->singletonIf(Contracts\MoneyFormatter::class, function () {
             return new MoneyFormatter();
+        });
+
+        $this->app->singletonIf(Contracts\AmountParser::class, function () {
+            return new AmountParser();
         });
 
         $this->app->singletonIf(Contracts\MoneyDataProvider::class, function (Application $app) {

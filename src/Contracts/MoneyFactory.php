@@ -37,7 +37,8 @@ interface MoneyFactory
 
     /**
      * Creates money from a localized amount, e.g. "1 234,56" or "1 234,56 Kč" in cs_CZ, exactly without converting
-     * it through a float. It is the counterpart of toHumanReadable() and toHumanReadableAmount().
+     * it through a float. It is the counterpart of toHumanReadable() and toHumanReadableAmount(). The amount is parsed
+     * by the bound AmountParser, the decimal it returns is checked as in fromDecimal().
      *
      * @param non-empty-string|Currencyable $currency
      * @param string|null $locale the application locale by default
