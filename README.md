@@ -5,7 +5,7 @@
   <img src="logos/logo-light.svg" alt="Laravel Money" width="400">
 </picture>
 
-**Exact money values for Laravel – Eloquent casts, arithmetic, allocation and formatting in Blade.**
+**Exact money values for Laravel – Eloquent casts, validation, arithmetic, allocation and formatting in Blade.**
 
 [![CI](https://img.shields.io/github/actions/workflow/status/joseftraxler/laravel-money/CI.yml?branch=main&style=flat-square&label=CI)](https://github.com/joseftraxler/laravel-money/actions/workflows/CI.yml)
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/joseftraxler/laravel-money?style=flat-square)](https://packagist.org/packages/joseftraxler/laravel-money)
@@ -34,6 +34,8 @@ Optionally publish the configuration to set the default currency or the precisio
 ```bash
 php artisan vendor:publish --tag=money-config
 ```
+
+The messages of the [validation rule](docs/validation.md) can be published by `--tag=money-lang`.
 
 ## Why
 
@@ -82,6 +84,24 @@ $invoice->total; // => 1229.60 EUR
 $invoice->total = $invoice->total->add(Money::EUR('4.90')); // shipping
 $invoice->save(); // stores "1234.50"
 ```
+
+### Validation
+
+Validate an amount from a form by the precision of its currency, the rule takes the currency as a cast does –
+a code or the field with the currency – and works in Laravel and Filament:
+
+```php
+use Illuminate\Support\Facades\Validator;
+
+$rules = [
+    'price' => ['required', 'money:EUR'],
+    'paid' => ['required', 'money:paid_currency'],
+];
+
+Validator::make(['price' => '19.99', 'paid' => '1500.5', 'paid_currency' => 'JPY'], $rules)->errors()->all(); // => ['The paid field must be a whole number in JPY.']
+```
+
+An amount that passes is accepted by `Money::fromDecimal()` as it is, instead of throwing in the cast.
 
 ### Arithmetic and allocation
 
@@ -133,6 +153,8 @@ $items->maxMoney('price'); // => 10.00 EUR
   and average, also as collection macros
 - **[Formatting](docs/formatting.md)** – amounts formatted for the locale with `intl`
 - **[Eloquent casts](docs/eloquent-casts.md)** – decimal and cents columns with a fixed or dynamic currency
+- **[Validation](docs/validation.md)** – a rule for amounts by the precision of their currency, for Laravel and Filament,
+  with translated messages
 - **[Exceptions](docs/exceptions.md)** – a common `MoneyException` interface for all exceptions
 
 ## Compared to moneyphp/money
@@ -146,6 +168,7 @@ and is designed for Laravel:
 | Formatting for the locale          |        ✓         |       ✓       |
 | Eloquent casts                     |        –         |       ✓       |
 | Currency precision from the config |        –         |       ✓       |
+| Validation rule                    |        –         |       ✓       |
 | Collection macros                  |        –         |       ✓       |
 | Printing in Blade                  |        –         |       ✓       |
 
@@ -156,7 +179,7 @@ and allocation differ in some cases, see [arithmetic](docs/arithmetic.md).
 
 ## Documentation
 
-- [Documentation](docs/README.md) – the configuration, all operations, casts and design decisions
+- [Documentation](docs/README.md) – the configuration, all operations, casts, validation and design decisions
 - [Upgrade guide](UPGRADE.md) – upgrading from 1.x
 - [Contributing](CONTRIBUTING.md) – testing, the development image and the coding conventions
 - [Issues](https://github.com/joseftraxler/laravel-money/issues) – bug reports and feature requests

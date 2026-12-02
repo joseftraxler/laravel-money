@@ -10,9 +10,12 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Factory as ValidationFactory;
+use Illuminate\Validation\Validator;
 use JosefTraxler\LaravelMoney\Contracts;
 use JosefTraxler\LaravelMoney\Formatters\MoneyFormatter;
 use JosefTraxler\LaravelMoney\Money;
+use JosefTraxler\LaravelMoney\Rules\MoneyAmount;
 
 class LaravelMoneyServiceProvider extends ServiceProvider
 {
@@ -35,7 +38,45 @@ class LaravelMoneyServiceProvider extends ServiceProvider
             __DIR__ . '/../../config/money.php' => App::configPath('money.php'),
         ], 'money-config');
 
+        $this->loadTranslationsFrom(__DIR__ . '/../../lang', 'money');
+        $this->publishes([
+            __DIR__ . '/../../lang' => App::langPath('vendor/money'),
+        ], 'money-lang');
+
+        $this->registerValidationRule();
         $this->registerCollectionMacros();
+    }
+
+    /**
+     * Registers the string rule "money" (e.g. "money:EUR" or "money:items.*.currency") with the check of MoneyAmount.
+     * It is registered once the validator is resolved, as a dependent rule, so that the validator replaces
+     * the asterisks of the currency field by the keys of the validated field.
+     */
+    private function registerValidationRule(): void
+    {
+        $this->callAfterResolving('validator', function (ValidationFactory $factory): void {
+            $factory->extendDependent('money', function (string $attribute, mixed $value, array $parameters, Validator $validator): bool {
+                /** @var array<array-key, string> $parameters */
+                $failure = MoneyAmount::fromParameters($parameters)->setData($validator->getData())->failure($attribute, $value);
+                if ($failure !== null) {
+                    // the message of the failure is the fallback message of the rule, so a custom message
+                    // of the application (e.g. "price.money") still takes precedence
+                    $validator->fallbackMessages['money'] = $validator->getTranslator()
+                        ->choice($failure['key'], $failure['number'], $failure['replace']);
+                }
+                return $failure === null;
+            });
+
+            // the placeholders :currency and :precision in a custom message
+            $factory->replacer('money', function (string $message, string $attribute, string $rule, array $parameters, Validator $validator): string {
+                /** @var array<array-key, string> $parameters */
+                $replacements = MoneyAmount::fromParameters($parameters)->setData($validator->getData())->replacements($attribute);
+                return strtr($message, array_combine(
+                    array_map(static fn (string $placeholder): string => ':' . $placeholder, array_keys($replacements)),
+                    $replacements,
+                ));
+            });
+        });
     }
 
     private function registerCollectionMacros(): void
