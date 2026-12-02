@@ -71,10 +71,7 @@ class LaravelMoneyServiceProvider extends ServiceProvider
             $factory->replacer('money', function (string $message, string $attribute, string $rule, array $parameters, Validator $validator): string {
                 /** @var array<array-key, string> $parameters */
                 $replacements = MoneyAmount::fromParameters($parameters)->setData($validator->getData())->replacements($attribute);
-                return strtr($message, array_combine(
-                    array_map(static fn (string $placeholder): string => ':' . $placeholder, array_keys($replacements)),
-                    $replacements,
-                ));
+                return strtr($message, [':currency' => $replacements['currency'], ':precision' => $replacements['precision']]);
             });
         });
     }
