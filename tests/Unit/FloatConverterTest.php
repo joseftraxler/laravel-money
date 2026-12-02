@@ -108,6 +108,10 @@ final class FloatConverterTest extends TestCase
         $original = setlocale(LC_NUMERIC, '0');
         // a locale with a decimal comma, which sprintf() uses for %f, but not for %e
         if (setlocale(LC_NUMERIC, 'de_DE.UTF-8', 'de_DE.utf8', 'de_DE', 'cs_CZ.UTF-8', 'cs_CZ.utf8', 'cs_CZ') === false) {
+            // CI and the development image install the locale and set the variable, so the test cannot be skipped silently
+            if (! in_array(getenv('LARAVEL_MONEY_REQUIRE_LOCALE'), [false, '', '0'], strict: true)) {
+                $this->fail('No locale with a decimal comma (de_DE.UTF-8 or cs_CZ.UTF-8) is installed, but LARAVEL_MONEY_REQUIRE_LOCALE requires it.');
+            }
             $this->markTestSkipped('No locale with a decimal comma is installed.');
         }
         try {
