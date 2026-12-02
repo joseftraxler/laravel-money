@@ -16,7 +16,7 @@ use JosefTraxler\LaravelMoney\Facades\MoneyDataProvider;
 trait MoneyCastable
 {
     /**
-     * @param array{0?: non-empty-string, 1?: non-empty-string} $arguments
+     * @param array{0?: non-empty-string, 1?: non-empty-string, 2?: non-empty-string} $arguments
      * @return CastsAttributes<Contracts\Money, Contracts\Money>
      */
     public static function castUsing(array $arguments): CastsAttributes
@@ -32,6 +32,14 @@ trait MoneyCastable
             'decimal' => AsMoney::inDecimal(),
             default => throw InvalidCastException::becauseStorageIsUnsupported($arguments[1]),
         };
+
+        $options = array_slice($arguments, 2);
+
+        if ($options === ['serialize']) {
+            $builder = $builder->serializedAsDecimal();
+        } elseif ($options !== []) {
+            throw InvalidCastException::becauseOptionsAreUnsupported(implode(',', $options));
+        }
 
         if (preg_match('@^[A-Z]{3}\z@', $currency)) {
             return $builder->withCurrency($currency);
