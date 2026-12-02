@@ -34,6 +34,37 @@ jobs:
             # coverage is the same on all versions, it is measured once
             min-coverage: ${{ matrix.php == '8.5' && 100 || 0 }}
 
+    # the shared workflow of the tests has no locale with a decimal comma, so the test of the independence
+    # of the locale runs separately with de_DE.UTF-8 and fails instead of being skipped when the locale is missing
+    locale:
+        if: "!contains(github.event.head_commit.message, '[skip ci]')"
+        runs-on: ubuntu-latest
+        env:
+            LARAVEL_MONEY_REQUIRE_LOCALE: 1
+        steps:
+            -   name: Checkout repository
+                uses: actions/checkout@v6
+                with:
+                    # the tested code does not need the token, so it is not left in the repository
+                    persist-credentials: false
+
+            -   name: Generate locale de_DE.UTF-8
+                run: sudo locale-gen de_DE.UTF-8
+
+            -   name: Setup PHP 8.5
+                uses: shivammathur/setup-php@v2
+                with:
+                    php-version: '8.5'
+                    extensions: bcmath, intl
+                    coverage: none
+
+            -   name: Install composer
+                run: composer install --prefer-dist --no-interaction --no-progress
+
+            -   name: Run the locale test
+                # the job must not pass when the filter matches no test or the test is skipped
+                run: vendor/bin/phpunit --fail-on-empty-test-suite --fail-on-skipped --filter 'FloatConverterTest::testDoesNotDependOnTheLocale$'
+
     # the integrations are tested in a Laravel application built from laravel/laravel, which installs the package
     # from the checkout, first with Laravel 12 and Livewire 3, then upgraded to Laravel 13 and Livewire 4
     integrations:
@@ -85,7 +116,7 @@ jobs:
 
     release:
         if: github.event_name == 'push'
-        needs: [check-code, tests, integrations]
+        needs: [check-code, tests, locale, integrations]
         permissions:
             contents: write
             issues: write

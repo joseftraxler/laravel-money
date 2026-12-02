@@ -4,12 +4,18 @@ ARG PHP_VERSION=8.5
 
 FROM php:${PHP_VERSION}-cli
 
-# mbstring needed by PHPUnit is not built into the PHP 8.6+ images
+# mbstring needed by PHPUnit is not built into the PHP 8.6+ images,
+# the locale with a decimal comma is needed by FloatConverterTest::testDoesNotDependOnTheLocale()
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git libgmp-dev libicu-dev libonig-dev unzip \
+    && apt-get install -y --no-install-recommends git libgmp-dev libicu-dev libonig-dev locales unzip \
     && docker-php-ext-install bcmath gmp intl \
     && if ! php -m | grep -qx mbstring; then docker-php-ext-install mbstring; fi \
+    && sed -i 's/^# *de_DE.UTF-8 UTF-8/de_DE.UTF-8 UTF-8/' /etc/locale.gen \
+    && locale-gen \
     && rm -rf /var/lib/apt/lists/*
+
+# the locale test fails instead of being skipped when the locale is missing
+ENV LARAVEL_MONEY_REQUIRE_LOCALE=1
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
