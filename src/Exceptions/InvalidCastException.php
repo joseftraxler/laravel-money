@@ -6,8 +6,8 @@ namespace JosefTraxler\LaravelMoney\Exceptions;
 
 /**
  * Thrown when a money cast definition is invalid, i.e. it has no currency and there is no default currency,
- * its currency column is empty or its storage is neither "decimal" nor "cents" or it has another option after
- * the storage than "serialize", or when a cast built by MoneyCastBuilder cannot be converted to the string notation for casts() of a model.
+ * its currency or currency column is empty or its storage is neither "decimal" nor "cents" or it has another
+ * option after the storage than "serialize", or when a cast built by MoneyCastBuilder cannot be converted to the string notation for casts() of a model.
  */
 final class InvalidCastException extends \InvalidArgumentException implements MoneyException
 {
@@ -27,6 +27,12 @@ final class InvalidCastException extends \InvalidArgumentException implements Mo
     public static function becauseOptionsAreUnsupported(string $options): self
     {
         return new self(sprintf('Money cast option after the storage must be "serialize", "%s" given.', $options));
+    }
+
+    /** @internal */
+    public static function becauseCurrencyIsEmpty(): self
+    {
+        return new self('Money cast currency must not be empty.');
     }
 
     /** @internal */
