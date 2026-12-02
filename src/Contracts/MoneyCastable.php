@@ -11,9 +11,9 @@ use JosefTraxler\LaravelMoney\Exceptions\InvalidCastException;
 interface MoneyCastable extends Castable
 {
     /**
-     * @param array{0?: non-empty-string, 1?: "decimal"|"cents", 2?: "serialize"} $arguments the currency
-     *        (a code or a currency column), the storage and the option "serialize" to serialize the money
-     *        to its decimal in toArray() and JSON
+     * @param array{0?: string, 1?: "decimal"|"cents", 2?: "serialize"} $arguments the currency
+     *        (a code or a currency column, empty or missing for the default currency), the storage and the option
+     *        "serialize" to serialize the money to its decimal in toArray() and JSON
      * @return CastsAttributes<Money, Money>
      *
      * @throws InvalidCastException when the cast has no currency and there is no default currency

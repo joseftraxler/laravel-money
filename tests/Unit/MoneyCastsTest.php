@@ -506,6 +506,47 @@ final class MoneyCastsTest extends TestCase
         Money::castUsing([]);
     }
 
+    #[TestWith([':', '19.99', ':EUR,decimal'], 'only an empty currency')]
+    #[TestWith([':,decimal', '19.99', ':EUR,decimal'], 'decimal')]
+    #[TestWith([':,cents', 1999, ':EUR,cents'], 'cents')]
+    #[TestWith([':,decimal,serialize', '19.99', ':EUR,decimal,serialize'], 'decimal serialized')]
+    #[TestWith([':,cents,serialize', 1999, ':EUR,cents,serialize'], 'cents serialized')]
+    public function testUsesTheDefaultCurrencyWhenTheCurrencyArgumentIsEmpty(string $arguments, int|string $value, string $expected): void
+    {
+        $this->app->make('config')->set('money.default_currency', 'EUR');
+        try {
+            $model = self::fromDatabase(['amount' => $value])->mergeCasts(['amount' => Money::class . $arguments]);
+            $money = $model->getAttribute('amount');
+            $cast = Money::castUsing(explode(',', substr($arguments, offset: 1)));
+        } finally {
+            $this->app->make('config')->set('money.default_currency', null);
+        }
+
+        $this->assertInstanceOf(Money::class, $money);
+        $this->assertSame('19.99', $money->getDecimal());
+        $this->assertSame(Currency::of('EUR'), $money->getCurrency());
+        $this->assertSame(Money::class . $expected, (string) $cast);
+    }
+
+    #[TestWith([['']], 'only an empty currency')]
+    #[TestWith([['', 'cents']], 'cents')]
+    #[TestWith([['', 'decimal', 'serialize']], 'decimal serialized')]
+    public function testRejectsAnEmptyCurrencyArgumentWhenThereIsNoDefaultCurrency(array $arguments): void
+    {
+        $this->expectException(InvalidCastException::class);
+        $this->expectExceptionMessage('Money cast requires currency argument.');
+
+        Money::castUsing($arguments);
+    }
+
+    public function testRejectsAnEmptyCurrencyColumnOfTheBuilder(): void
+    {
+        $this->expectException(InvalidCastException::class);
+        $this->expectExceptionMessage('Money cast currency column must not be empty.');
+
+        AsMoney::inCents()->withCurrencyColumn('');
+    }
+
     #[TestWith([Money::class . ':EUR,decimal,serialize', ['amount' => '19.99']], 'decimal')]
     #[TestWith([Money::class . ':EUR,cents,serialize', ['amount' => 1999]], 'cents')]
     #[TestWith([Money::class . ':currency,decimal,serialize', ['amount' => '19.99', 'currency' => 'EUR']], 'decimal with a currency column')]

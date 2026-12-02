@@ -16,16 +16,15 @@ use JosefTraxler\LaravelMoney\Facades\MoneyDataProvider;
 trait MoneyCastable
 {
     /**
-     * @param array{0?: non-empty-string, 1?: non-empty-string, 2?: non-empty-string} $arguments
+     * @param array{0?: string, 1?: non-empty-string, 2?: non-empty-string} $arguments
      * @return CastsAttributes<Contracts\Money, Contracts\Money>
      */
     public static function castUsing(array $arguments): CastsAttributes
     {
-        $currency = (string) (
-            $arguments[0]
-            ?? MoneyDataProvider::defaultCurrency()?->getCode()
-            ?? throw InvalidCastException::becauseCurrencyIsMissing()
-        );
+        // an empty argument (e.g. Money::class . ':,cents') is the default currency as well as a missing one
+        $currency = isset($arguments[0]) && $arguments[0] !== ''
+            ? $arguments[0]
+            : MoneyDataProvider::defaultCurrency()?->getCode() ?? throw InvalidCastException::becauseCurrencyIsMissing();
 
         $builder = match ($arguments[1] ?? 'decimal') {
             'cents' => AsMoney::inCents(),
