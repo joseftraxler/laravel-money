@@ -9,9 +9,10 @@ use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Facades\MoneyFormatter;
 
 /**
- * Parses a localized amount (e.g. "1 234,56 Kč" in cs_CZ or "-€1,234.56" in en_US) to a numeric-string
- * without converting it through a float. The separators, the sizes of digit groups and the minus sign are taken
- * from the locale, an optional currency code or symbol must belong to the currency.
+ * The default parser of Money::fromHumanReadable(). It parses a localized amount (e.g. "1 234,56 Kč" in cs_CZ
+ * or "-€1,234.56" in en_US) to a numeric-string without converting it through a float. The separators, the sizes
+ * of digit groups and the minus sign are taken from the locale, an optional currency code or symbol (the one
+ * of the bound MoneyFormatter) must belong to the currency.
  *
  * A locale has two formats, which may differ: the currency format of toHumanReadable() and the number format
  * of toHumanReadableAmount(), e.g. "€1,234.50" and "1.234,50" in en_DE. An amount with the currency is parsed
@@ -35,7 +36,7 @@ use JosefTraxler\LaravelMoney\Facades\MoneyFormatter;
  *
  * @internal
  */
-final class AmountParser
+final class AmountParser implements \JosefTraxler\LaravelMoney\Contracts\AmountParser
 {
     private const string SPACES = '\s\x{00A0}\x{202F}';
     private const string MINUS_SIGNS = '-\x{2212}';
@@ -43,16 +44,22 @@ final class AmountParser
     private const string BIDI_MARKS = '/[\x{061C}\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u';
 
     /**
+     * The currency format and the number format by the locale and the currency code; the parser is bound
+     * as a singleton, so they are created once per process.
+     *
+     * @var array<string, array{Format, Format}>
+     */
+    private array $formats = [];
+
+    /**
      * @return numeric-string
      *
      * @throws InvalidNumberException when the amount is not in the format of the locale
      *                                or has non-zero digits beyond the currency precision
      */
-    public static function parse(string $amount, Currency $currency, string $locale): string
+    public function parse(string $amount, Currency $currency, string $locale): string
     {
-        /** @var array<string, array{Format, Format}> $cache */
-        static $cache = [];
-        [$currencyFormat, $numberFormat] = $cache[$locale . ':' . $currency->getCode()] ??= self::formats($currency, $locale);
+        [$currencyFormat, $numberFormat] = $this->formats[$locale . ':' . $currency->getCode()] ??= self::formats($currency, $locale);
         // the symbol is taken from the bound formatter, which may be replaced, so it is not cached with the formats
         $currencies = self::alternatives(...array_map(
             self::withoutBidiMarks(...),
@@ -93,7 +100,7 @@ final class AmountParser
     }
 
     /**
-     * The currency format and the number format of the locale, which do not change, so they are created once.
+     * The currency format and the number format of the locale, which do not change, so they are cached.
      *
      * @return array{Format, Format}
      */
