@@ -69,7 +69,10 @@ class LaravelMoneyServiceProvider extends ServiceProvider
 
             $factory->extendDependent('money', function (string $attribute, mixed $value, array $parameters, Validator $validator) use ($placeholders): bool {
                 /** @var array<array-key, string> $parameters */
-                $failure = MoneyAmount::fromParameters($parameters)->setData($validator->getData())->failure($attribute, $value);
+                $failure = MoneyAmount::fromParameters($parameters)
+                    ->setData($validator->getData())
+                    ->setValidator($validator)
+                    ->failure($attribute, $value);
                 if ($failure === null) {
                     return true;
                 }
@@ -81,7 +84,7 @@ class LaravelMoneyServiceProvider extends ServiceProvider
                 return false;
             });
 
-            // the placeholders :currency, :precision, :value and :decimal in a custom message
+            // the placeholders :currency, :precision, :value, :decimal and :other in a custom message
             $factory->replacer('money', function (string $message, string $attribute, string $rule, array $parameters, Validator $validator) use ($placeholders): string {
                 $replace = $placeholders[$validator][$attribute] ?? [];
                 return strtr($message, [
@@ -89,6 +92,7 @@ class LaravelMoneyServiceProvider extends ServiceProvider
                     ':precision' => $replace['precision'] ?? '',
                     ':value' => $replace['value'] ?? '',
                     ':decimal' => $replace['decimal'] ?? '',
+                    ':other' => $replace['other'] ?? '',
                 ]);
             });
         });

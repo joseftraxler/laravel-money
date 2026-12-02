@@ -5,6 +5,7 @@
 - [Currency from another field](#currency-from-another-field)
 - [Validating the currency](#validating-the-currency)
 - [Comparing the amount](#comparing-the-amount)
+- [Comparing with another field](#comparing-with-another-field)
 - [Required and nullable](#required-and-nullable)
 - [Creating money from the request](#creating-money-from-the-request)
 - [Arrays and nested data](#arrays-and-nested-data)
@@ -34,6 +35,7 @@ is the field with the currency and without it the currency is the default one fr
 | `'money'`                     | `MoneyAmount::defaultCurrency()`                      | the default currency       |
 | `'money:EUR,gt:0,max:10000'`  | `MoneyAmount::currency('EUR')->gt(0)->max(10000)`     | a fixed currency           |
 | `'money:gt:0'`                | `MoneyAmount::defaultCurrency()->gt(0)`               | the default currency       |
+| `'money:EUR,lte:total'`       | `MoneyAmount::currency('EUR')->lte(MoneyAmount::field('total'))` | a fixed currency, compared with another field |
 
 The string notation is the shortest in Laravel rules, the object (`JosefTraxler\LaravelMoney\Rules\MoneyAmount`)
 fits a currency known only at runtime, e.g. a `Currencyable` enum or the state of another field in Filament.
@@ -190,8 +192,8 @@ Validator::make(['price' => '0'], ['price' => 'money:EUR,gt:0.001'])->errors()->
 
 The object notation also takes the bound as `Money` or as a callback. `Money` fits a fixed currency, an amount
 in another currency (e.g. chosen in another field) fails as an invalid currency. For a currency from another field,
-return the bound from a callback, which gets the validated money, e.g. a limit by the currency. The callback
-is called once per validation and should have no side effects:
+return the bound from a callback, which gets the validated money and the validated data, e.g. a limit
+by the currency. The callback is called once per validation and should have no side effects:
 
 <!-- docs-example: skip -->
 ```php
@@ -213,10 +215,76 @@ $request->validate([
 ]);
 ```
 
-A bound that is not a number in decimal notation (e.g. `gt:abc` or `->gt('1e2')`, also returned by a callback)
-throws `InvalidNumberException`,
-an unknown comparison (e.g. `money:EUR,between:1`) throws `InvalidRuleException`. A float bound is used
+A bound given to the object that is not a number in decimal notation (e.g. `->gt('1e2')`) throws
+`InvalidNumberException`, a string is always a number there, so a typo does not refer to a field. A callback
+may return input (e.g. the state of another field in Filament), so `null` or an empty string skips the comparison
+and an invalid bound fails it with "The price field cannot be compared with an invalid limit." An unknown comparison
+(e.g. `money:EUR,between:1`) throws `InvalidRuleException`. A float bound is used
 with [15 significant digits](creating-money.md#numeric-strings-are-recommended) as by `Money::fromDecimal()`.
+
+## Comparing with another field
+
+A bound of the string notation that is not a number is a field (`max:limit`, `lte:items.*.price`), a number
+not in decimal notation (e.g. `max:1e4` or `gt:.5`) throws `InvalidRuleException`, as it is a typo rather than
+the name of a field. The object notation refers to a field by `MoneyAmount::field()`. The value of the field
+is an amount in the currency of the validated amount, so it must pass the same checks: a number in decimal notation,
+an integer or a float, without more decimal places than the currency. The message shows it as money:
+
+```php
+use Illuminate\Support\Facades\Validator;
+
+$rules = [
+    'total' => ['required', 'money:EUR'],
+    'paid' => ['required', 'money:EUR,gt:0,lte:total'],
+];
+
+Validator::make(['total' => '100', 'paid' => '100'], $rules)->passes(); // => true
+Validator::make(['total' => '100', 'paid' => '120'], $rules)->errors()->first('paid'); // => 'The paid field must be less than or equal to €100.00.'
+```
+
+An empty field (`null` or `""`) skips the comparison, its own `required` reports it. A field that is missing
+in the data (e.g. a typo in its name) or a value that is not an amount fails the comparison with "The paid field
+cannot be compared with total." (the name of the field as Laravel shows it, including custom attribute names),
+so a typo does not turn the comparison off; its own `money` rule reports the details of an invalid value. To skip
+the comparison also for a missing field, return its value from a [callback](#comparing-the-amount)
+(`fn (Money $money, array $data): mixed => $data['total'] ?? null`). Asterisks are replaced as
+in the [currency field](#arrays-and-nested-data): by Laravel in the string notation and by the keys at the same
+positions in the object notation:
+
+<!-- docs-example: skip -->
+```php
+use JosefTraxler\LaravelMoney\Rules\MoneyAmount;
+
+$request->validate([
+    'items.*.price' => ['required', 'money:items.*.currency'],
+    'items.*.paid' => ['required', 'money:items.*.currency,lte:items.*.price'],
+    // the same in the object notation
+    'items.*.refund' => [
+        'nullable',
+        MoneyAmount::currencyField('items.*.currency')->lte(MoneyAmount::field('items.*.paid')),
+    ],
+]);
+```
+
+In Filament, a reference to another field does not work, as with the [currency field](#filament), because the fields
+are validated with the prefix of their state (e.g. `data.`). Return the state of the other field from a callback
+instead, a callback without parameters is accepted. Always give the state by a callback, not directly
+(`->lte($get('total'))`): a bound given directly is checked when the rule is created and throws
+`InvalidNumberException` for an invalid state, a callback is evaluated during the validation and an invalid
+state fails it with a message:
+
+<!-- docs-example: skip -->
+```php
+use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Utilities\Get;
+use JosefTraxler\LaravelMoney\Rules\MoneyAmount;
+
+TextInput::make('paid')
+    ->numeric()
+    ->rules(fn (Get $get): array => [
+        MoneyAmount::currency($get('currency'))->gt(0)->lte(fn (): mixed => $get('total')),
+    ]);
+```
 
 ## Required and nullable
 
@@ -387,7 +455,12 @@ The messages are translated from the namespace `money`, the package has them in 
   of the currency (`€0.01`, `0,01 €` in `cs`). A bound with more decimal places than the currency keeps all of them
   (`€0.001`), so it is not shown rounded. A custom formatter bound by the application formats the bound too,
   except a bound with more decimal places than the currency, which the package formats itself.
-  The translations may also use `:decimal` (the bound as a decimal number, `0.01`), `:currency` and `:precision`.
+  The translations may also use `:decimal` (the bound as a decimal number, `0.01`), `:other` (the compared field),
+  `:currency` and `:precision`.
+- `money::validation.comparison_invalid` – "The :attribute field cannot be compared with :other.", for another field
+  whose value is not an amount
+- `money::validation.bound_invalid` – "The :attribute field cannot be compared with an invalid limit.", for an invalid
+  bound returned by a callback
 
 Publish the translations to change them or to add another language, they are then loaded from `lang/vendor/money`:
 
@@ -398,7 +471,8 @@ php artisan vendor:publish --tag=money-lang
 A custom message of the string rule (e.g. `'price.money'` in a form request's `messages()`) replaces the messages
 of all failures of the rule – a value that is not a number, an invalid currency, too many decimal places
 and the comparisons. It may use `:currency`, `:precision`, `:value` (the bound of the failed comparison formatted
-as money) and `:decimal` (the bound as a decimal number), which are empty when they are unknown, e.g. the currency is missing or invalid
+as money), `:decimal` (the bound as a decimal number) and `:other` (the compared field), which are empty when they
+are unknown, e.g. the currency is missing or invalid
 (the invalid value from the input is not shown). So write either a general message, or change the messages
 of the single failures in the published translations in `lang/vendor/money`. A custom message of the object rule
 (`'price.' . MoneyAmount::class`) is used as Laravel uses it for rule objects, without these placeholders.
