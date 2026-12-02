@@ -547,6 +547,14 @@ final class MoneyCastsTest extends TestCase
         AsMoney::inCents()->withCurrencyColumn('');
     }
 
+    public function testRejectsAnEmptyCurrencyOfTheBuilder(): void
+    {
+        $this->expectException(InvalidCastException::class);
+        $this->expectExceptionMessage('Money cast currency must not be empty.');
+
+        AsMoney::inCents()->withCurrency('');
+    }
+
     #[TestWith([Money::class . ':EUR,decimal,serialize', ['amount' => '19.99']], 'decimal')]
     #[TestWith([Money::class . ':EUR,cents,serialize', ['amount' => 1999]], 'cents')]
     #[TestWith([Money::class . ':currency,decimal,serialize', ['amount' => '19.99', 'currency' => 'EUR']], 'decimal with a currency column')]
