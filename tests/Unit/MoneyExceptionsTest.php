@@ -18,6 +18,7 @@ use JosefTraxler\LaravelMoney\Exceptions\NoRatiosException;
 use JosefTraxler\LaravelMoney\Exceptions\UndefinedMethodException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroPartsException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroRatiosSumException;
+use JosefTraxler\LaravelMoney\Integrations\Livewire\Exceptions\InvalidStateException;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
@@ -36,19 +37,22 @@ final class MoneyExceptionsTest extends TestCase
     #[TestWith([UndefinedMethodException::class, \BadMethodCallException::class])]
     #[TestWith([ZeroPartsException::class, \InvalidArgumentException::class])]
     #[TestWith([ZeroRatiosSumException::class, \InvalidArgumentException::class])]
+    #[TestWith([InvalidStateException::class, \InvalidArgumentException::class])]
     public function testExceptionImplementsMoneyExceptionAndExtendsThePhpException(string $exception, string $parent): void
     {
         $this->assertTrue(is_subclass_of($exception, MoneyException::class));
         $this->assertTrue(is_subclass_of($exception, $parent));
     }
 
+    public function testFindsTheExceptionsOfTheCoreAndOfTheIntegrations(): void
+    {
+        $this->assertContains(InvalidNumberException::class, self::exceptionTypes());
+        $this->assertContains(InvalidStateException::class, self::exceptionTypes());
+    }
+
     public function testAllExceptionClassesImplementMoneyException(): void
     {
-        $files = glob(__DIR__ . '/../../src/Exceptions/*.php');
-        $this->assertNotEmpty($files);
-
-        foreach ($files as $file) {
-            $class = 'JosefTraxler\\LaravelMoney\\Exceptions\\' . basename($file, '.php');
+        foreach (self::exceptionTypes() as $class) {
             if (interface_exists($class)) {
                 $this->assertTrue($class === MoneyException::class || is_subclass_of($class, MoneyException::class), $class);
                 continue;
@@ -59,12 +63,7 @@ final class MoneyExceptionsTest extends TestCase
 
     public function testExceptionClassesWithoutSubclassesAreFinal(): void
     {
-        $files = glob(__DIR__ . '/../../src/Exceptions/*.php');
-        $this->assertNotEmpty($files);
-        $classes = array_filter(
-            array_map(fn (string $file): string => 'JosefTraxler\\LaravelMoney\\Exceptions\\' . basename($file, '.php'), $files),
-            class_exists(...),
-        );
+        $classes = array_filter(self::exceptionTypes(), class_exists(...));
 
         foreach ($classes as $class) {
             $hasSubclass = array_filter($classes, fn (string $other): bool => is_subclass_of($other, $class)) !== [];
@@ -74,12 +73,7 @@ final class MoneyExceptionsTest extends TestCase
 
     public function testNamedConstructorsAreNamedByTheCauseAndInternal(): void
     {
-        $files = glob(__DIR__ . '/../../src/Exceptions/*.php');
-        $this->assertNotEmpty($files);
-        $classes = array_filter(
-            array_map(fn (string $file): string => 'JosefTraxler\\LaravelMoney\\Exceptions\\' . basename($file, '.php'), $files),
-            class_exists(...),
-        );
+        $classes = array_filter(self::exceptionTypes(), class_exists(...));
 
         foreach ($classes as $class) {
             foreach ((new \ReflectionClass($class))->getMethods(\ReflectionMethod::IS_STATIC) as $method) {
@@ -90,5 +84,23 @@ final class MoneyExceptionsTest extends TestCase
                 $this->assertMatchesRegularExpression('~^\s*(?:/\*\*|\*)\s*@internal\b~m', (string) $method->getDocComment(), $class . '::' . $method->getName());
             }
         }
+    }
+
+    /**
+     * The exception classes and interfaces in src/Exceptions and in Exceptions of the integrations
+     * (src/Integrations/<integration>/Exceptions), the namespace follows the path in src.
+     *
+     * @return list<string>
+     */
+    private static function exceptionTypes(): array
+    {
+        $src = (string) realpath(__DIR__ . '/../../src');
+        $files = [...(array) glob($src . '/Exceptions/*.php'), ...(array) glob($src . '/Integrations/*/Exceptions/*.php')];
+        self::assertNotEmpty($files);
+
+        return array_map(
+            static fn (string $file): string => 'JosefTraxler\\LaravelMoney\\' . str_replace('/', '\\', substr($file, strlen($src) + 1, -strlen('.php'))),
+            array_values(array_filter($files, is_string(...))),
+        );
     }
 }

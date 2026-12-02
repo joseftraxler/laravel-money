@@ -1,0 +1,7 @@
+# the integrations analysed with the dependencies of the test application built by bin/build-test-app
+parameters:
+	level: max
+	paths:
+		- src/Integrations
+	bootstrapFiles:
+		- build/app/vendor/autoload.php

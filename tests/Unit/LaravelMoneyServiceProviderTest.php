@@ -11,9 +11,11 @@ use Illuminate\Translation\Translator;
 use Illuminate\Validation\Factory;
 use JosefTraxler\LaravelMoney\Contracts;
 use JosefTraxler\LaravelMoney\Formatters\MoneyFormatter;
+use JosefTraxler\LaravelMoney\Integrations\Livewire\LivewireIntegrationServiceProvider;
 use JosefTraxler\LaravelMoney\Parsers\AmountParser;
 use JosefTraxler\LaravelMoney\Providers\LaravelMoneyServiceProvider;
 use JosefTraxler\LaravelMoney\Providers\MoneyDataProvider;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use Tests\Stubs\FakeApplication;
 use Tests\TestCase;
 
@@ -29,6 +31,30 @@ final class LaravelMoneyServiceProviderTest extends TestCase
         $this->assertInstanceOf(MoneyFormatter::class, $app->make(Contracts\MoneyFormatter::class));
         $this->assertInstanceOf(MoneyDataProvider::class, $app->make(Contracts\MoneyDataProvider::class));
         $this->assertInstanceOf(AmountParser::class, $app->make(Contracts\AmountParser::class));
+    }
+
+    public function testDoesNotRegisterTheLivewireIntegrationWithoutLivewire(): void
+    {
+        $app = new FakeApplication();
+
+        (new LaravelMoneyServiceProvider($app))->register();
+
+        $this->assertSame([], $app->getProviders(LivewireIntegrationServiceProvider::class));
+    }
+
+    /**
+     * Livewire is not installed with the package, the integration is tested in the test application
+     * (bin/build-test-app), here only a class of Livewire is declared in a separate process.
+     */
+    #[RunInSeparateProcess]
+    public function testRegistersTheLivewireIntegrationWhenLivewireIsInstalled(): void
+    {
+        class_alias(\stdClass::class, 'Livewire\LivewireManager');
+        $app = new FakeApplication();
+
+        (new LaravelMoneyServiceProvider($app))->register();
+
+        $this->assertCount(1, $app->getProviders(LivewireIntegrationServiceProvider::class));
     }
 
     public function testKeepsTheServicesBoundByTheApplication(): void

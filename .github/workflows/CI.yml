@@ -34,9 +34,58 @@ jobs:
             # coverage is the same on all versions, it is measured once
             min-coverage: ${{ matrix.php == '8.5' && 100 || 0 }}
 
+    # the integrations are tested in a Laravel application built from laravel/laravel, which installs the package
+    # from the checkout, first with Laravel 12 and Livewire 3, then upgraded to Laravel 13 and Livewire 4
+    integrations:
+        if: "!contains(github.event.head_commit.message, '[skip ci]')"
+        runs-on: ubuntu-latest
+        steps:
+            -   name: Checkout repository
+                uses: actions/checkout@v6
+                with:
+                    # the tested code does not need the token, so it is not left in the repository
+                    persist-credentials: false
+
+            # Laravel 12 does not support PHP 8.6 (its deprecations fail the tests), so it runs on PHP 8.5
+            -   name: Setup PHP 8.5
+                uses: shivammathur/setup-php@v2
+                with:
+                    php-version: '8.5'
+                    extensions: bcmath, intl, mbstring, pdo_sqlite, sqlite3, fileinfo, dom, xml, curl
+                    coverage: pcov
+
+            -   name: Install composer
+                run: composer install --prefer-dist --no-interaction --no-progress
+
+            -   name: Build the test application with Laravel 12 and Livewire 3
+                run: bin/build-test-app '^12.0' '^3.0'
+
+            -   name: Run tests with coverage
+                run: bin/test-app
+
+            -   name: Run static analysis
+                run: vendor/bin/phpstan analyse -c phpstan.app.neon --no-progress
+
+            # the coverage is measured on PHP 8.5, PCOV may not be released for PHP 8.6 yet
+            -   name: Setup PHP 8.6
+                uses: shivammathur/setup-php@v2
+                with:
+                    php-version: '8.6'
+                    extensions: bcmath, intl, mbstring, pdo_sqlite, sqlite3, fileinfo, dom, xml, curl
+                    coverage: none
+
+            -   name: Upgrade the test application to Laravel 13 and Livewire 4
+                run: bin/upgrade-test-app '^13.0' '^4.0'
+
+            -   name: Run tests after the upgrade
+                run: bin/test-app --no-coverage
+
+            -   name: Run static analysis after the upgrade
+                run: vendor/bin/phpstan analyse -c phpstan.app.neon --no-progress
+
     release:
         if: github.event_name == 'push'
-        needs: [check-code, tests]
+        needs: [check-code, tests, integrations]
         permissions:
             contents: write
             issues: write

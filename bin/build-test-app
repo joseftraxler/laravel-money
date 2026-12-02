@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Builds the Laravel application for the tests of the integrations (tests/Application) in build/app: a new project
+# of laravel/laravel with the package installed from this directory (a symlink of a path repository) and Livewire.
+# The package is registered by the package discovery of the application, as in any other application.
+#
+# Usage: bin/build-test-app [laravel/laravel version] [livewire/livewire version], by default ^12.0 and ^3.0
+set -euo pipefail
+
+laravel="${1:-^12.0}"
+livewire="${2:-^3.0}"
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+app="$root/build/app"
+
+rm -rf -- "$app"
+mkdir -p -- "$root/build"
+
+# the scripts of the skeleton create .env with the key of the application and the SQLite database
+composer create-project --no-interaction --no-progress --prefer-dist "laravel/laravel:$laravel" "$app"
+
+cd -- "$app"
+composer config repositories.laravel-money '{"type": "path", "url": "../..", "options": {"symlink": true}}'
+composer require --no-interaction --no-progress "joseftraxler/laravel-money:*@dev" "livewire/livewire:$livewire"
+
+# the configuration and the translations of the package can be published
+php artisan vendor:publish --tag=money-config --no-interaction
+php artisan vendor:publish --tag=money-lang --no-interaction
+test -f config/money.php
+test -d lang/vendor/money

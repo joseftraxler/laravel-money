@@ -1,5 +1,6 @@
 # files needed only for the development of the package are left out of the archives installed by Composer
 /.github            export-ignore
+/bin                export-ignore
 /logos              export-ignore
 /docs               export-ignore
 /tests              export-ignore
@@ -10,4 +11,6 @@
 /CODEOWNERS         export-ignore
 /Dockerfile         export-ignore
 /phpstan.neon       export-ignore
+/phpstan.app.neon   export-ignore
 /phpunit.xml        export-ignore
+/phpunit.app.xml    export-ignore
