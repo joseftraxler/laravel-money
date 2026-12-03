@@ -167,6 +167,35 @@ jobs:
                 continue-on-error: true
                 run: composer install --prefer-dist --no-interaction --no-progress
 
+            # the paths are relative to the configuration; equivalent mutants (that cannot change the behavior)
+            # are ignored here with a reason
+            -   name: Configure Infection
+                if: steps.changes.outputs.changed == 'true'
+                continue-on-error: true
+                run: |
+                    mkdir -p build/infection
+                    cat > build/infection/config.json5 <<'EOF'
+                    {
+                        "source": {
+                            "directories": ["../../src"],
+                            // the integrations are tested in the test application, see phpunit.app.xml
+                            "excludes": ["Integrations"]
+                        },
+                        "phpUnit": {
+                            "configDir": "../.."
+                        },
+                        "tmpDir": "tmp",
+                        "logs": {
+                            "text": "infection.log",
+                            // read by bin/mutation-report
+                            "json": "infection.json"
+                        },
+                        "mutators": {
+                            "@default": true
+                        }
+                    }
+                    EOF
+
             # every mutant of a changed line is to be killed, escaped mutants are annotated on their lines,
             # the step does not fail the job
             -   name: Run Infection on the changed lines
@@ -175,7 +204,11 @@ jobs:
                 env:
                     BASE_REF: ${{ github.base_ref }}
                 run: >-
-                    composer mutation --
+                    php -d memory_limit=-1 vendor/bin/infection
+                    --configuration=build/infection/config.json5
+                    --only-covering-test-cases
+                    --threads=max
+                    --git-diff-lines
                     --git-diff-base="origin/$BASE_REF"
                     --min-covered-msi=100
                     --ignore-msi-with-no-mutations
