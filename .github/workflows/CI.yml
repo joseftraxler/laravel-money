@@ -167,6 +167,14 @@ jobs:
                 continue-on-error: true
                 run: composer install --prefer-dist --no-interaction --no-progress
 
+            # Infection is installed only here, it is not a dependency of the package
+            -   name: Install Infection
+                if: steps.changes.outputs.changed == 'true'
+                continue-on-error: true
+                run: |
+                    composer config allow-plugins.infection/extension-installer true
+                    composer require --dev --no-interaction --no-progress "infection/infection:^0.35"
+
             # the paths are relative to the configuration; equivalent mutants (that cannot change the behavior)
             # are ignored here with a reason
             -   name: Configure Infection
@@ -187,8 +195,8 @@ jobs:
                         "tmpDir": "tmp",
                         "logs": {
                             "text": "infection.log",
-                            // read by bin/mutation-report
-                            "json": "infection.json"
+                            // read by the step writing the job summary
+                            "summaryJson": "summary.json"
                         },
                         "mutators": {
                             "@default": true
@@ -221,18 +229,27 @@ jobs:
                 env:
                     CHANGED: ${{ steps.changes.outputs.changed }}
                 run: |
-                    mkdir -p build
-                    if [ "$CHANGED" = false ]; then
-                        options=(--no-changes)
-                    else
-                        # a missing log of Infection (e.g. a failed installation) is reported as an unfinished run
-                        options=()
-                    fi
-                    if ! php bin/mutation-report "${options[@]}" > build/mutation-report.md; then
-                        printf '%s\n' '### Mutation testing' '' \
-                            'The report could not be written, see the log of the run.' > build/mutation-report.md
-                    fi
-                    cat build/mutation-report.md >> "$GITHUB_STEP_SUMMARY"
+                    summary=build/infection/summary.json
+                    {
+                        echo '### Mutation testing'
+                        echo
+                        if [ "$CHANGED" = false ]; then
+                            echo 'No changed lines of src to mutate.'
+                        elif [ -f "$summary" ]; then
+                            jq -r '.stats | if .totalMutantsCount == 0 then "The changed lines have no mutations." else
+                                "Escaped mutants are annotated on their lines in Files changed.",
+                                "", "| | |", "|---|---|",
+                                "| Mutations | \(.totalMutantsCount) |",
+                                "| Killed by tests | \(.killedCount) |",
+                                "| Escaped | \(.escapedCount) |",
+                                "| Errors / time outs (killed) | \(.errorCount) / \(.timeOutCount) |",
+                                "| Not covered | \(.notCoveredCount) |",
+                                "| Covered code MSI | \(.coveredCodeMsi) % |" end' "$summary"
+                        else
+                            # e.g. a failed installation
+                            echo 'Infection did not finish, see the log of the run.'
+                        fi
+                    } >> "$GITHUB_STEP_SUMMARY"
 
     release:
         if: github.event_name == 'push'
