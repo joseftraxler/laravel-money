@@ -155,7 +155,7 @@ $items->maxMoney('price'); // => 10.00 EUR
 - **[Creating money values](docs/creating-money.md)** – an immutable value object with strict ISO 4217-style
   currency codes, created from decimals, cents or localized amounts
 - **[Currency precision](docs/getting-started.md)** – the number of decimal places of each currency from configuration
-- **[Arithmetic](docs/arithmetic.md)** – exact calculations with rounding modes and lossless allocation
+- **[Arithmetic](docs/arithmetic.md)** – exact calculations with rounding modes, percentages and lossless allocation
 - **[Conversion](docs/conversion.md)** – exact conversion to another currency by a rate or by an exchange rate
   provider of the application
 - **[Comparisons and aggregation](docs/comparisons-and-aggregation.md)** – comparisons, sum, minimum, maximum

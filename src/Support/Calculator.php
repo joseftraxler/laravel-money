@@ -95,6 +95,30 @@ final class Calculator
     }
 
     /**
+     * The number in decimal notation written by bcmath with the same decimal places, i.e. with the integer part,
+     * without a plus sign, a trailing decimal point and a negative zero (e.g. "0.5" for ".5", "21" for "+21."
+     * and "0.00" for "-0.00").
+     *
+     * @param numeric-string $number
+     * @return numeric-string
+     */
+    public static function normalizeDecimal(string $number): string
+    {
+        return bcadd($number, '0', self::decimalPlaces($number));
+    }
+
+    /**
+     * The exact multiplier of a percentage, with two decimal places more than the percentage (e.g. "0.081" for "8.1").
+     *
+     * @param numeric-string $percent
+     * @return numeric-string
+     */
+    public static function percentToMultiplier(string $percent): string
+    {
+        return bcdiv($percent, '100', self::decimalPlaces($percent) + 2);
+    }
+
+    /**
      * Converts cents of a currency with the given precision to cents of a currency with another precision
      * by the rate of one major unit, rounded by the mode as the exact product.
      *

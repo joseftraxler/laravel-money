@@ -258,6 +258,7 @@ implementations and in subclasses of `Money` that override these methods:
 | `MoneyCalculator` | new `isRatioOf()` and `isSameCurrency()`                                           | `Traits\MoneyCalculator`                          |
 | `MoneyCalculator` | `multiply()` and `divide()` have a parameter `RoundMode $mode = RoundMode::HalfUp` | `Traits\MoneyCalculator`                          |
 | `MoneyCalculator` | `multiply()` and `divide()` accept `int\|float\|string` instead of `int\|string`   | `Traits\MoneyCalculator`                          |
+| `MoneyCalculator` | `multiply()` and `divide()` accept also a `Multiplier` (e.g. `Percent`)            | `Traits\MoneyCalculator`                          |
 | `MoneyCalculator` | `allocate()` accepts `int\|float\|string ...$ratios` instead of `int ...$ratios`   | `Traits\MoneyCalculator`                          |
 | `MoneyCalculator` | new `convertWithRate()` and `convertTo()`                                          | `Traits\MoneyCalculator`                          |
 | `Money`           | extends `MoneyJsonSerializable` and `\Stringable`                                  | `Traits\MoneySerializable` and own `__toString()` |
@@ -267,9 +268,9 @@ Widen the parameter types in custom implementations too. Together with the param
 
 ```diff
 -public function multiply(int|string $multiplier): Money
-+public function multiply(int|float|string $multiplier, RoundMode $mode = RoundMode::HalfUp): static
++public function multiply(int|float|string|Multiplier $multiplier, RoundMode $mode = RoundMode::HalfUp): static
 -public function divide(int|string $divisor): Money
-+public function divide(int|float|string $divisor, RoundMode $mode = RoundMode::HalfUp): static
++public function divide(int|float|string|Multiplier $divisor, RoundMode $mode = RoundMode::HalfUp): static
 ```
 
 ### Internal API
