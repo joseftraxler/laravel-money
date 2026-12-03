@@ -234,10 +234,8 @@ Three cases of `RoundUnit` are renamed:
 
 ### Contracts and custom implementations
 
-This section applies to implementations of `JosefTraxler\LaravelMoney\Contracts` and subclasses of `Money`.
-A method added to a contract breaks its implementations, so it is added only in major versions. Implement the contracts
-by using the traits of the package (`Traits\MoneyCalculator`, `Traits\MoneyFactory`, `Traits\MoneySerializable`…)
-as [`Money`](src/Money.php) does, the traits bring the new methods with the update.
+This section applies to implementations of `JosefTraxler\LaravelMoney\Contracts` and subclasses of `Money`,
+see [custom money class](docs/customization.md#custom-money-class) for how to write them.
 
 The methods of `MoneyCalculator`, `MoneyFactory` and `MoneyJsonSerializable` that return money declare the native
 return type `static` instead of `Money` (`add()`, `subtract()`, `multiply()`, `divide()`, `mod()`, `absolute()`,

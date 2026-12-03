@@ -12,8 +12,10 @@
    - [Livewire](integrations/livewire.md) – money as a property of a component, editing and validating it
    - [Filament](integrations/filament.md) – forms of models with a money cast, the `money` rule with the currency
      or a bound from another field and a cast with a currency column
-10. [Exceptions](exceptions.md) – which exceptions are thrown and how to catch them
-11. [Design notes](design-notes.md) – strict currency codes, precision caching and decimal normalization
+10. [Customization](customization.md) – replacing the formatter, the parser, the data provider, the allocator
+    and the exchange rate provider, custom currencies and money classes, casts and translations
+11. [Exceptions](exceptions.md) – which exceptions are thrown and how to catch them
+12. [Design notes](design-notes.md) – strict currency codes, precision caching and decimal normalization
 
 See also the [README](../README.md) for installation and requirements, the [upgrade guide](../UPGRADE.md)
 and the [contributing guide](../CONTRIBUTING.md).

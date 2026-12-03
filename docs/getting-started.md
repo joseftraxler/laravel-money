@@ -14,6 +14,9 @@ php artisan vendor:publish --tag=money-config
 
 This publishes: [config/money.php](../config/money.php)
 
+An application may also read the default currency and the precision from elsewhere by its own
+[data provider](customization.md#data-provider).
+
 Example configuration:
 
 ```php

@@ -325,6 +325,8 @@ class PriceCast implements Castable
 }
 ```
 
+See [customization](customization.md) for the other ways to customize the package.
+
 ---
 
 [Documentation](README.md) · Next: [Validation](validation.md)

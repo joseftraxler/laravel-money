@@ -121,7 +121,8 @@ class AppServiceProvider extends ServiceProvider
 ```
 
 The provider can also be used directly through the facade `JosefTraxler\LaravelMoney\Facades\ExchangeRateProvider`,
-e.g. `ExchangeRateProvider::rate(Currency::of('EUR'), Currency::of('CZK'))`.
+e.g. `ExchangeRateProvider::rate(Currency::of('EUR'), Currency::of('CZK'))`. See [customization](customization.md)
+for the other services an application may replace.
 
 ---
 

@@ -23,6 +23,8 @@ You can specify a custom locale:
 
 For `cs_CZ`, this may render as `12,34 €`.
 
+The formatter can be replaced by the application, see [customization](customization.md#formatter).
+
 ---
 
 [Documentation](README.md) · Next: [Eloquent casts](eloquent-casts.md)
