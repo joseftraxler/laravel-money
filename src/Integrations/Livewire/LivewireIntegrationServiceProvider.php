@@ -10,6 +10,8 @@ use Livewire\LivewireManager;
 /**
  * Registers the synthesizer of money in Livewire. It is registered by the service provider of the package only
  * when Livewire is installed.
+ *
+ * @internal registered by LaravelMoneyServiceProvider
  */
 class LivewireIntegrationServiceProvider extends ServiceProvider
 {
