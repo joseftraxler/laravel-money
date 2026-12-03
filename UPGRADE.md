@@ -271,6 +271,12 @@ Widen the parameter types in custom implementations too. Together with the param
 +public function divide(int|float|string|Multiplier $divisor, RoundMode $mode = RoundMode::HalfUp): static
 ```
 
+`MoneyCalculator` is split by topic into the contracts `MoneyArithmetic`, `MoneyAllocation`, `MoneyConversion`
+and `MoneyComparison`, which it extends, and `Traits\MoneyCalculator` into the traits of the same names, which it uses.
+Implementations of `MoneyCalculator` and classes using its trait need no change, others can implement and use only
+a part of it. Each of the traits requires `MoneyGettable` and `MoneyFactory`, `Traits\MoneyComparison` also
+`MoneyArithmetic` for `sum()` and `avg()`.
+
 ### Internal API
 
 Classes and methods marked `@internal` are meant only for the package and may change in any release:

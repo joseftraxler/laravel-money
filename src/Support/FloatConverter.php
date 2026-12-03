@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace JosefTraxler\LaravelMoney\Support;
 
+use JosefTraxler\LaravelMoney\Contracts\Multiplier;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 
 /**
@@ -51,5 +52,27 @@ final class FloatConverter
 
         /** @var numeric-string */
         return ($number < 0 ? '-' : '') . $decimal;
+    }
+
+    /**
+     * A float multiplier, divisor or ratio is converted to 15 significant digits without further rounding, unlike
+     * a float amount, which is rounded to the currency precision; integers and strings are checked by the callers
+     * as given.
+     *
+     * @throws InvalidNumberException when the float is NAN or INF
+     */
+    public static function floatToDecimal(int|float|string $number): int|string
+    {
+        return is_float($number) ? self::toDecimal($number) : $number;
+    }
+
+    /**
+     * A Multiplier gives its multiplier, which the callers check as a string given to them.
+     *
+     * @throws InvalidNumberException when the float is NAN or INF
+     */
+    public static function multiplierToDecimal(int|float|string|Multiplier $number): int|string
+    {
+        return $number instanceof Multiplier ? $number->getMultiplier() : self::floatToDecimal($number);
     }
 }

@@ -30,7 +30,7 @@ final class Percent implements Contracts\Multiplier
      */
     public function __construct(int|float|string $percent)
     {
-        $percent = Assert::thatPercent(is_float($percent) ? FloatConverter::toDecimal($percent) : $percent)
+        $percent = Assert::thatPercent(FloatConverter::floatToDecimal($percent))
             ->isInDecimalNotation()
             ->value();
         $this->percent = Calculator::normalizeDecimal((string) $percent);
