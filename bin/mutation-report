@@ -2,22 +2,19 @@
 <?php
 
 // Prints a Markdown report of mutation testing from the JSON log of Infection (see infection.json5) for the job
-// summary and the comment of a pull request (.github/workflows/mutation.yml). It is run from the project root.
+// summary of a pull request (the job mutation-testing in .github/workflows/CI.yml). It is run from the project root.
 //
-// Usage: bin/mutation-report [--no-changes] [--run-url=<url>] [<JSON log>]
+// Usage: bin/mutation-report [--no-changes] [<JSON log>]
 //   --no-changes  the pull request changes no lines of the mutated source, Infection was not run
-//   --run-url     link to the run of the workflow with the log and the annotations
 
 declare(strict_types=1);
 
-const MARKER = '<!-- mutation-testing -->';
 const MAX_ESCAPED_ROWS = 30;
 
-$options = getopt('', ['no-changes', 'run-url:'], $index);
+$options = getopt('', ['no-changes'], $index);
 $log = $argv[$index] ?? 'build/infection/infection.json';
-$runUrl = is_string($options['run-url'] ?? null) ? $options['run-url'] : null;
 
-$lines = [MARKER, '### Mutation testing', ''];
+$lines = ['### Mutation testing', ''];
 
 if (isset($options['no-changes'])) {
     $lines[] = 'No changed lines of `src` to mutate.';
@@ -25,11 +22,6 @@ if (isset($options['no-changes'])) {
     $lines[] = 'Infection did not finish, see the log of the run.';
 } else {
     $lines = [...$lines, ...summarize($report)];
-}
-
-if ($runUrl !== null) {
-    $lines[] = '';
-    $lines[] = sprintf('[Run of the workflow](%s)', $runUrl);
 }
 
 echo implode("\n", $lines), "\n";

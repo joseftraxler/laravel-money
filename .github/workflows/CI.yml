@@ -114,6 +114,93 @@ jobs:
             -   name: Run static analysis after the upgrade
                 run: vendor/bin/phpstan analyse -c phpstan.app.neon --no-progress
 
+    # informative mutation testing of the changed lines of a pull request, it never fails the checks: escaped mutants
+    # are annotated on their lines in "Files changed" and summarized in the job summary
+    mutation-testing:
+        if: github.event_name == 'pull_request'
+        runs-on: ubuntu-latest
+        # the locale test fails instead of being skipped when the locale is missing, as in the job locale
+        env:
+            LARAVEL_MONEY_REQUIRE_LOCALE: 1
+        steps:
+            -   name: Checkout repository
+                uses: actions/checkout@v6
+                with:
+                    # the diff against the base branch needs the history of both branches
+                    fetch-depth: 0
+                    # the tested code does not need the token, so it is not left in the repository
+                    persist-credentials: false
+
+            # Infection fails when there is no added or modified line to mutate (e.g. a change of the docs only);
+            # a failure of this and the following steps does not fail the job, the report then says that Infection
+            # did not finish
+            -   name: Find changed lines of the source
+                id: changes
+                continue-on-error: true
+                env:
+                    BASE_REF: ${{ github.base_ref }}
+                run: |
+                    base="$(git merge-base "origin/$BASE_REF" HEAD)"
+                    if git diff --numstat --diff-filter=AM "$base" -- src ':(exclude)src/Integrations' \
+                        | awk '$1 > 0 { found = 1 } END { exit !found }'; then
+                        echo "changed=true" >> "$GITHUB_OUTPUT"
+                    else
+                        echo "changed=false" >> "$GITHUB_OUTPUT"
+                    fi
+
+            -   name: Generate locale de_DE.UTF-8
+                if: steps.changes.outputs.changed == 'true'
+                continue-on-error: true
+                run: sudo locale-gen de_DE.UTF-8
+
+            # PHP is set up also without changes, it writes the report
+            -   name: Setup PHP 8.5
+                continue-on-error: true
+                uses: shivammathur/setup-php@v2
+                with:
+                    php-version: '8.5'
+                    extensions: bcmath, intl
+                    coverage: pcov
+
+            -   name: Install composer
+                if: steps.changes.outputs.changed == 'true'
+                continue-on-error: true
+                run: composer install --prefer-dist --no-interaction --no-progress
+
+            # every mutant of a changed line is to be killed, escaped mutants are annotated on their lines,
+            # the step does not fail the job
+            -   name: Run Infection on the changed lines
+                if: steps.changes.outputs.changed == 'true'
+                continue-on-error: true
+                env:
+                    BASE_REF: ${{ github.base_ref }}
+                run: >-
+                    composer mutation --
+                    --git-diff-base="origin/$BASE_REF"
+                    --min-covered-msi=100
+                    --ignore-msi-with-no-mutations
+                    --logger-github=true
+                    --no-progress
+
+            -   name: Write the job summary
+                if: ${{ !cancelled() }}
+                continue-on-error: true
+                env:
+                    CHANGED: ${{ steps.changes.outputs.changed }}
+                run: |
+                    mkdir -p build
+                    if [ "$CHANGED" = false ]; then
+                        options=(--no-changes)
+                    else
+                        # a missing log of Infection (e.g. a failed installation) is reported as an unfinished run
+                        options=()
+                    fi
+                    if ! php bin/mutation-report "${options[@]}" > build/mutation-report.md; then
+                        printf '%s\n' '### Mutation testing' '' \
+                            'The report could not be written, see the log of the run.' > build/mutation-report.md
+                    fi
+                    cat build/mutation-report.md >> "$GITHUB_STEP_SUMMARY"
+
     release:
         if: github.event_name == 'push'
         needs: [check-code, tests, locale, integrations]
