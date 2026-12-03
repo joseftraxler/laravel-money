@@ -54,9 +54,9 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev composer
 ### Mutation testing
 
 In a pull request, [Infection](https://infection.github.io/) mutates the changed lines of `src` (e.g. `<` to `<=`)
-in the job `mutation-testing` in `CI.yml`. It is informative only: escaped mutants (that no test kills) are annotated
-on their lines in "Files changed" and summarized in the job summary, but they do not fail the checks. Equivalent
-mutants (that cannot change the behavior) are ignored in the configuration of Infection in `CI.yml`.
+in the job `mutation-testing` in `CI.yml`. It is informative only, it does not fail the checks: escaped mutants
+(that no test kills) are annotated on their lines in "Files changed", the statistics are in the job summary.
+Equivalent mutants (that cannot change the behavior) are ignored in the configuration of Infection in `CI.yml`.
 
 ### Integrations
 
