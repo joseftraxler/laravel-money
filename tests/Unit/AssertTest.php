@@ -490,6 +490,66 @@ final class AssertTest extends TestCase
         Assert::thatNumberOfParts(-2)->isNonZero()->isNonNegative();
     }
 
+    public function testPassesForAllocatedPartsThatAreAListOfIntegerCentsAddingUpToTheAmount(): void
+    {
+        $parts = ['3', '-1', '+0', '0'];
+
+        $this->assertSame($parts, Assert::thatAllocatedParts($parts)->areList()->areAsManyAsRatios(4)->addUpTo('2')->value());
+    }
+
+    public function testThrowsExceptionForAllocatedPartsThatAreNotAList(): void
+    {
+        $this->expectException(MoneyAllocationException::class);
+        $this->expectExceptionMessage('Allocated parts must be a list in the order of the ratios, keys 1, 0 given.');
+
+        Assert::thatAllocatedParts([1 => '1', 0 => '2'])->areList();
+    }
+
+    /**
+     * @param list<string> $parts
+     */
+    #[TestWith([['1', '2'], 2])]
+    #[TestWith([['1', '2', '3', '4'], 4])]
+    public function testThrowsExceptionForAllocatedPartsNotAsManyAsRatios(array $parts, int $given): void
+    {
+        $this->expectException(MoneyAllocationException::class);
+        $this->expectExceptionMessage(sprintf('Allocated parts must be as many as the ratios (3), %d given.', $given));
+
+        Assert::thatAllocatedParts($parts)->areAsManyAsRatios(3);
+    }
+
+    #[TestWith(['33.5', '"33.5"'])]
+    #[TestWith(['33.00', '"33.00"'])]
+    #[TestWith(['1e2', '"1e2"'])]
+    #[TestWith(['abc', '"abc"'])]
+    #[TestWith([' 33', '" 33"'])]
+    #[TestWith([33, '33'])]
+    #[TestWith([33.0, '33.0'])]
+    #[TestWith([null, 'null'])]
+    public function testThrowsExceptionForAllocatedPartsThatAreNotIntegerCents(mixed $part, string $given): void
+    {
+        $this->expectException(MoneyAllocationException::class);
+        $this->expectExceptionMessage(sprintf('Allocated parts must be cents in a numeric-string without a decimal point, %s given.', $given));
+
+        Assert::thatAllocatedParts(['1', $part])->areIntegerCents();
+    }
+
+    public function testThrowsExceptionForAllocatedPartsNotAddingUpToTheAmount(): void
+    {
+        $this->expectException(MoneyAllocationException::class);
+        $this->expectExceptionMessage('Allocated parts must add up to the amount of 100 cents, 99 given.');
+
+        Assert::thatAllocatedParts(['33', '33', '33'])->addUpTo('100');
+    }
+
+    public function testThrowsExceptionForAllocatedPartsThatAreNotIntegerCentsBeforeAddingThemUp(): void
+    {
+        $this->expectException(MoneyAllocationException::class);
+        $this->expectExceptionMessage('Allocated parts must be cents in a numeric-string without a decimal point, "0.5" given.');
+
+        Assert::thatAllocatedParts(['99', '0.5', '0.5'])->addUpTo('100');
+    }
+
     public function testPassesForIso4217CurrencyCode(): void
     {
         $this->assertSame('EUR', Assert::thatCurrencyCode('EUR')->isIso4217()->value());

@@ -91,7 +91,7 @@ final class NullableMoney
      * @return non-empty-list<TMoney>|null null when no ratios are given or all ratios are zero
      *
      * @throws InvalidNumberException when a ratio is not in decimal notation or a float ratio is NAN or INF
-     * @throws MoneyAllocationException when a ratio is negative
+     * @throws MoneyAllocationException when a ratio is negative or the bound allocator returns invalid parts
      */
     public function allocate(int|float|string ...$ratios): ?array
     {
@@ -102,7 +102,7 @@ final class NullableMoney
      * @param int<0, max> $n
      * @return non-empty-list<TMoney>|null null when the number of parts is zero
      *
-     * @throws MoneyAllocationException when the number of parts is negative
+     * @throws MoneyAllocationException when the number of parts is negative or the bound allocator returns invalid parts
      */
     public function allocateTo(int $n): ?array
     {

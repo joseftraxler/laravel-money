@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use JosefTraxler\LaravelMoney\Allocators\Allocator;
+use JosefTraxler\LaravelMoney\Contracts;
 use JosefTraxler\LaravelMoney\Contracts\Money as MoneyContract;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyAllocationException;
@@ -11,13 +13,29 @@ use JosefTraxler\LaravelMoney\Exceptions\NoRatiosException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroDivisorException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroPartsException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroRatiosSumException;
+use JosefTraxler\LaravelMoney\Facades\Allocator as AllocatorFacade;
 use JosefTraxler\LaravelMoney\Money;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
+use Tests\Stubs\FakeAllocator;
 use Tests\TestCase;
 
 final class MoneyAllocateTest extends TestCase
 {
+    private Contracts\Allocator $allocator;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->allocator = AllocatorFacade::getFacadeRoot();
+    }
+
+    protected function tearDown(): void
+    {
+        AllocatorFacade::swap($this->allocator);
+        parent::tearDown();
+    }
+
     public function testAllocatesMoneyByRatios(): void
     {
         $this->assertSame(['0.03', '0.07'], self::decimals(Money::USD('0.10')->allocate(1, 2)));
@@ -296,6 +314,133 @@ final class MoneyAllocateTest extends TestCase
 
         $this->assertInstanceOf(MoneyAllocationException::class, $exception);
         $this->assertNotInstanceOf(ZeroDivisorException::class, $exception);
+    }
+
+    public function testUsesTheDefaultAllocatorByDefault(): void
+    {
+        $this->assertInstanceOf(Allocator::class, $this->allocator);
+    }
+
+    public function testAllocatesByTheAllocatorBoundByTheApplication(): void
+    {
+        $allocator = new FakeAllocator(['10', '0', '-3']);
+        $this->bindAllocator($allocator);
+
+        $this->assertSame(['0.10', '0.00', '-0.03'], self::decimals(Money::USD('0.07')->allocate(1, '0.5', 12.345)));
+        $this->assertSame(['0.10', '0.00', '-0.03'], self::decimals(Money::USD('0.07')->allocateTo(3)));
+        // the allocator gets the validated ratios as numeric-strings, allocateTo() n equal ratios
+        $this->assertSame([['7', ['1', '0.5', '12.345']], ['7', ['1', '1', '1']]], $allocator->calls);
+    }
+
+    public function testAllocatesByASubclassOfTheDefaultAllocatorBoundByTheApplication(): void
+    {
+        // the leftover to the last parts
+        $this->bindAllocator(new class () extends Allocator {
+            public function allocate(string $cents, array $ratios): array
+            {
+                return array_reverse(parent::allocate($cents, array_reverse($ratios)));
+            }
+        });
+
+        $this->assertSame(['33.33', '33.33', '33.34'], self::decimals(Money::EUR('100.00')->allocateTo(3)));
+        $this->assertSame(['0.03', '0.07'], self::decimals(Money::EUR('0.10')->allocate(1, 2)));
+        $this->assertSame(['0.01', '0.02', '0.02'], self::decimals(Money::EUR('0.05')->allocate(1, 1, 1)));
+    }
+
+    public function testAllocatesByTheFacade(): void
+    {
+        $this->assertSame(['2', '2', '1'], AllocatorFacade::allocate('5', ['1', '1', '1']));
+        $this->assertSame(['-2', '-2', '-1'], AllocatorFacade::allocate('-5', ['1', '1', '1']));
+        $this->assertSame(['150', '25'], AllocatorFacade::allocate('175', ['1.5', '0.25']));
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(): mixed}>
+     */
+    public static function dataDoesNotCallTheAllocatorForInvalidRatiosProvider(): iterable
+    {
+        yield 'no ratios' => [static fn () => Money::USD('10')->allocate()];
+        yield 'zero ratios' => [static fn () => Money::USD('10')->allocate(0, 0)];
+        yield 'negative ratio' => [static fn () => Money::USD('10')->allocate(1, -1)];
+        yield 'ratio not in decimal notation' => [static fn () => Money::USD('10')->allocate(1, '1e2')];
+        yield 'float ratio NAN' => [static fn () => Money::USD('10')->allocate(1, NAN)];
+        yield 'zero parts' => [static fn () => Money::USD('10')->allocateTo(0)];
+        yield 'negative number of parts' => [static fn () => Money::USD('10')->allocateTo(-1)];
+    }
+
+    /**
+     * @param \Closure(): mixed $operation
+     */
+    #[DataProvider('dataDoesNotCallTheAllocatorForInvalidRatiosProvider')]
+    public function testDoesNotCallTheAllocatorForInvalidRatios(\Closure $operation): void
+    {
+        $allocator = new FakeAllocator(['1000']);
+        $this->bindAllocator($allocator);
+
+        $this->assertInstanceOf(\InvalidArgumentException::class, self::catchException($operation));
+        $this->assertSame([], $allocator->calls);
+    }
+
+    /**
+     * @return iterable<string, array{array<mixed>, string}>
+     */
+    public static function dataThrowsExceptionForAnInvalidResultOfTheBoundAllocatorProvider(): iterable
+    {
+        $notIntegerCents = 'Allocated parts must be cents in a numeric-string without a decimal point, %s given.';
+        yield 'decimal cents' => [['33.5', '33.5', '33'], sprintf($notIntegerCents, '"33.5"')];
+        yield 'cents with a zero fraction' => [['34.00', '33', '33'], sprintf($notIntegerCents, '"34.00"')];
+        yield 'not numeric' => [['34', 'abc', '33'], sprintf($notIntegerCents, '"abc"')];
+        yield 'exponent' => [['1e2', '0', '0'], sprintf($notIntegerCents, '"1e2"')];
+        yield 'integer' => [[34, '33', '33'], sprintf($notIntegerCents, '34')];
+        yield 'null' => [['100', null, '0'], sprintf($notIntegerCents, 'null')];
+        yield 'fewer parts' => [['50', '50'], 'Allocated parts must be as many as the ratios (3), 2 given.'];
+        yield 'more parts' => [['25', '25', '25', '25'], 'Allocated parts must be as many as the ratios (3), 4 given.'];
+        yield 'no parts' => [[], 'Allocated parts must be as many as the ratios (3), 0 given.'];
+        yield 'lost cent' => [['33', '33', '33'], 'Allocated parts must add up to the amount of 100 cents, 99 given.'];
+        yield 'created cent' => [['34', '34', '33'], 'Allocated parts must add up to the amount of 100 cents, 101 given.'];
+        yield 'not a list' => [[2 => '34', 1 => '33', 0 => '33'], 'Allocated parts must be a list in the order of the ratios, keys 2, 1, 0 given.'];
+    }
+
+    /**
+     * @param array<mixed> $parts
+     */
+    #[DataProvider('dataThrowsExceptionForAnInvalidResultOfTheBoundAllocatorProvider')]
+    public function testThrowsExceptionForAnInvalidResultOfTheBoundAllocator(array $parts, string $message): void
+    {
+        $this->bindAllocator(new FakeAllocator($parts));
+
+        $this->expectException(MoneyAllocationException::class);
+        $this->expectExceptionMessage($message);
+
+        Money::USD('1.00')->allocate(1, 1, 1);
+    }
+
+    public function testThrowsExceptionForAnInvalidResultOfTheBoundAllocatorInAllocateTo(): void
+    {
+        $this->bindAllocator(new FakeAllocator(['50', '49']));
+
+        $this->expectException(MoneyAllocationException::class);
+        $this->expectExceptionMessage('Allocated parts must add up to the amount of 100 cents, 99 given.');
+
+        Money::USD('1.00')->allocateTo(2);
+    }
+
+    public function testThrowsExceptionForAnInvalidResultOfTheBoundAllocatorThroughNullable(): void
+    {
+        $this->bindAllocator(new FakeAllocator(['50', '49']));
+
+        $this->expectException(MoneyAllocationException::class);
+
+        Money::USD('1.00')->nullable()->allocate(1, 1);
+    }
+
+    /**
+     * Binds the allocator in the container as an application does before the first use of the facade.
+     */
+    private function bindAllocator(Contracts\Allocator $allocator): void
+    {
+        $this->app->instance(Contracts\Allocator::class, $allocator);
+        AllocatorFacade::clearResolvedInstance(Contracts\Allocator::class);
     }
 
     /**

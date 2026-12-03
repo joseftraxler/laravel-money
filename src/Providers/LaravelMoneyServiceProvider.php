@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\App;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Factory as ValidationFactory;
 use Illuminate\Validation\Validator;
+use JosefTraxler\LaravelMoney\Allocators\Allocator;
 use JosefTraxler\LaravelMoney\Contracts;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidConfigurationException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidCurrencyException;
@@ -34,6 +35,7 @@ class LaravelMoneyServiceProvider extends ServiceProvider
 
         $this->app->singletonIf(Contracts\MoneyFormatter::class, fn () => new MoneyFormatter());
         $this->app->singletonIf(Contracts\AmountParser::class, fn () => new AmountParser());
+        $this->app->singletonIf(Contracts\Allocator::class, fn () => new Allocator());
         $this->app->singletonIf(
             Contracts\MoneyDataProvider::class,
             fn (Application $app) => new MoneyDataProvider($app->make(Config::class)),

@@ -173,8 +173,8 @@ Money::USD('-0.05')->allocate(1, 1, 1); // => [-0.02 USD, -0.02 USD, -0.01 USD]
 Money::USD('0.05')->allocateTo(3); // => [0.02 USD, 0.02 USD, 0.01 USD]
 ```
 
-Leftover minor units are given to the parts with the largest fraction cut off by rounding down, on equal fractions
-to the first parts. Negative amounts are split as a mirror image of positive ones, so refunding an allocated amount
+Leftover minor units are given by the [allocator](#custom-allocator) to the parts with the largest fraction cut off
+by rounding down, on equal fractions to the first parts. Negative amounts are split as a mirror image of positive ones, so refunding an allocated amount
 gives each part back exactly what it got. This differs from `moneyphp/money`, which splits `-0.05` into three parts
 as `-0.01, -0.02, -0.02`.
 A zero ratio gives a zero part, but at least one ratio must be positive. Decimal ratios are calculated exactly
@@ -198,6 +198,34 @@ try {
     $parts = $money->allocateTo(count($ratios));
 }
 ```
+
+### Custom allocator
+
+The parts are split by the allocator bound to `JosefTraxler\LaravelMoney\Contracts\Allocator`. An application
+that gives the leftover minor units by another rule (e.g. to the last installment) binds its own allocator
+in the `register()` method of its `AppServiceProvider`, e.g. `$this->app->singleton(Allocator::class, LastPartAllocator::class);`.
+It may implement the contract or extend the default `JosefTraxler\LaravelMoney\Allocators\Allocator`:
+
+```php
+use JosefTraxler\LaravelMoney\Allocators\Allocator as DefaultAllocator;
+
+// on equal fractions the leftover goes to the last parts (e.g. equal installments),
+// e.g. Money::EUR('100.00')->allocateTo(3) gives [33.33 EUR, 33.33 EUR, 33.34 EUR]
+class LastPartAllocator extends DefaultAllocator
+{
+    public function allocate(string $cents, array $ratios): array
+    {
+        return array_reverse(parent::allocate($cents, array_reverse($ratios)));
+    }
+}
+
+(new LastPartAllocator())->allocate('10000', ['1', '1', '1']); // => ['3333', '3333', '3334']
+```
+
+The allocator gets the amount in cents and the ratios already validated as numeric-strings (`allocateTo()` gives it
+`n` equal ratios). Its result is checked, so it cannot lose or create money: the parts must be a list of cents
+as numeric-strings without a decimal point, one for each ratio, that add up to the amount, otherwise
+`MoneyAllocationException` is thrown.
 
 ---
 
