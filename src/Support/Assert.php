@@ -131,6 +131,16 @@ final class Assert
     }
 
     /**
+     * @template T of array<mixed>
+     * @param T $parts
+     * @return Assertions\AllocatedParts<T>
+     */
+    public static function thatAllocatedParts(array $parts): Assertions\AllocatedParts
+    {
+        return new Assertions\AllocatedParts($parts);
+    }
+
+    /**
      * @template T of string
      * @param T $code
      * @return Assertions\CurrencyCode<T>

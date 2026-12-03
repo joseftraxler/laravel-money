@@ -9,6 +9,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Translation\FileLoader;
 use Illuminate\Translation\Translator;
 use Illuminate\Validation\Factory;
+use JosefTraxler\LaravelMoney\Allocators\Allocator;
 use JosefTraxler\LaravelMoney\Contracts;
 use JosefTraxler\LaravelMoney\Formatters\MoneyFormatter;
 use JosefTraxler\LaravelMoney\Integrations\Livewire\LivewireIntegrationServiceProvider;
@@ -31,6 +32,7 @@ final class LaravelMoneyServiceProviderTest extends TestCase
         $this->assertInstanceOf(MoneyFormatter::class, $app->make(Contracts\MoneyFormatter::class));
         $this->assertInstanceOf(MoneyDataProvider::class, $app->make(Contracts\MoneyDataProvider::class));
         $this->assertInstanceOf(AmountParser::class, $app->make(Contracts\AmountParser::class));
+        $this->assertInstanceOf(Allocator::class, $app->make(Contracts\Allocator::class));
     }
 
     public function testDoesNotRegisterTheLivewireIntegrationWithoutLivewire(): void
@@ -62,13 +64,16 @@ final class LaravelMoneyServiceProviderTest extends TestCase
         $app = new FakeApplication();
         $formatter = new MoneyFormatter();
         $parser = new AmountParser();
+        $allocator = new Allocator();
         $app->singleton(Contracts\MoneyFormatter::class, static fn () => $formatter);
         $app->singleton(Contracts\AmountParser::class, static fn () => $parser);
+        $app->singleton(Contracts\Allocator::class, static fn () => $allocator);
 
         (new LaravelMoneyServiceProvider($app))->register();
 
         $this->assertSame($formatter, $app->make(Contracts\MoneyFormatter::class));
         $this->assertSame($parser, $app->make(Contracts\AmountParser::class));
+        $this->assertSame($allocator, $app->make(Contracts\Allocator::class));
     }
 
     public function testPublishesTheConfig(): void
