@@ -95,71 +95,9 @@ which would be lost, throws `InvalidNumberException`, which extends `\InvalidArg
 
 ### Custom parser
 
-The amount is parsed by the parser bound to `JosefTraxler\LaravelMoney\Contracts\AmountParser`. An application with
-other needs (stricter or more lenient input, its own formats) binds its own parser in the `register()` method of its
-`AppServiceProvider`, as it may bind its own formatter of [`toHumanReadable()`](formatting.md) to
-`JosefTraxler\LaravelMoney\Contracts\MoneyFormatter`:
-
-<!-- docs-example: skip -->
-```php
-use JosefTraxler\LaravelMoney\Contracts\AmountParser;
-use JosefTraxler\LaravelMoney\Contracts\Currency;
-use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
-
-// accepts e.g. "1 234,56" or "1234.56" in any locale, without a currency
-final class PlainAmountParser implements AmountParser
-{
-    public function parse(string $amount, Currency $currency, string $locale): string
-    {
-        $decimal = str_replace([' ', ','], ['', '.'], trim($amount));
-        if (preg_match('/^-?\d+(?:\.\d+)?\z/', $decimal) !== 1) {
-            throw new InvalidNumberException("Amount must be a plain number, \"{$amount}\" given.");
-        }
-        return $decimal;
-    }
-}
-
-class AppServiceProvider extends ServiceProvider
-{
-    public function register(): void
-    {
-        $this->app->singleton(AmountParser::class, PlainAmountParser::class);
-    }
-}
-```
-
-A parser that differs from the default one only in some details may extend
-`JosefTraxler\LaravelMoney\Parsers\AmountParser` instead and be bound the same way. Besides changing the input
-or the result around `parse()`, it may override `currencies()` with the accepted currency codes and symbols
-(by default the code and the symbol of the bound formatter), and `currencyFormatter()` and `decimalFormatter()`
-with the `NumberFormatter` the formats of the locale are read from:
-
-```php
-use JosefTraxler\LaravelMoney\Contracts\Currency as CurrencyContract;
-use JosefTraxler\LaravelMoney\Currency;
-use JosefTraxler\LaravelMoney\Parsers\AmountParser as DefaultAmountParser;
-
-// also accepts "~" before an approximate amount and the currency code in lowercase
-class LenientAmountParser extends DefaultAmountParser
-{
-    public function parse(string $amount, CurrencyContract $currency, string $locale): string
-    {
-        return parent::parse(ltrim($amount, '~'), $currency, $locale);
-    }
-
-    protected function currencies(string $locale, CurrencyContract $currency): array
-    {
-        return [...parent::currencies($locale, $currency), strtolower($currency->getCode())];
-    }
-}
-
-(new LenientAmountParser())->parse('~1 234,56 eur', Currency::of('EUR'), 'cs_CZ'); // => "1234.56"
-```
-
-The parser returns the amount in decimal notation, which `fromHumanReadable()` checks as `fromDecimal()` does,
-so a decimal with non-zero digits beyond the currency precision throws `InvalidNumberException` with any parser.
-The message shows the decimal of the parser as well as the amount as given, e.g. `"12.345" parsed from "12,345 €" given`.
-The default parser reads the currency symbol from the bound formatter, so it accepts the symbol of a custom formatter.
+The amount is parsed by the parser bound to `JosefTraxler\LaravelMoney\Contracts\AmountParser`. An application
+may bind its own parser or extend the default one, see [customization](customization.md#parser). The decimal of any
+parser is checked by the currency precision as in `fromDecimal()`.
 
 ## From JSON
 

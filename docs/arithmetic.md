@@ -215,9 +215,9 @@ Money::USD('0.05')->allocateTo(3); // => [0.02 USD, 0.02 USD, 0.01 USD]
 ```
 
 Leftover minor units are given by the [allocator](#custom-allocator) to the parts with the largest fraction cut off
-by rounding down, on equal fractions to the first parts. Negative amounts are split as a mirror image of positive ones, so refunding an allocated amount
-gives each part back exactly what it got. This differs from `moneyphp/money`, which splits `-0.05` into three parts
-as `-0.01, -0.02, -0.02`.
+by rounding down, on equal fractions to the first parts. Negative amounts are split as a mirror image of positive
+ones, so refunding an allocated amount gives each part back exactly what it got. This differs from `moneyphp/money`,
+which splits `-0.05` into three parts as `-0.01, -0.02, -0.02`.
 A zero ratio gives a zero part, but at least one ratio must be positive. Decimal ratios are calculated exactly
 with all their decimal places and must be in decimal notation, otherwise they throw `InvalidNumberException`
 (as in [`multiply()` and `divide()`](#arithmetic)). A float ratio is used with 15 significant digits without
@@ -266,7 +266,8 @@ class LastPartAllocator extends DefaultAllocator
 The allocator gets the amount in cents and the ratios already validated as numeric-strings (`allocateTo()` gives it
 `n` equal ratios). Its result is checked, so it cannot lose or create money: the parts must be a list of cents
 as numeric-strings without a decimal point, one for each ratio, that add up to the amount, otherwise
-`MoneyAllocationException` is thrown.
+`MoneyAllocationException` is thrown. See [customization](customization.md) for the other services an application
+may replace.
 
 ---
 

@@ -167,6 +167,8 @@ $items->maxMoney('price'); // => 10.00 EUR
   for Laravel and Filament, with translated messages, and money from the request
 - **Integrations** – a [Livewire](docs/integrations/livewire.md) synthesizer for money and recipes
   for [Filament](docs/integrations/filament.md) forms
+- **[Customization](docs/customization.md)** – a replaceable formatter, parser, data provider, allocator
+  and exchange rate provider, custom currencies and money classes
 - **[Exceptions](docs/exceptions.md)** – a common `MoneyException` interface for all exceptions
 
 ## Compared to moneyphp/money
