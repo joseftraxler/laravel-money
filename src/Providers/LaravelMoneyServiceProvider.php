@@ -15,6 +15,7 @@ use Illuminate\Validation\Factory as ValidationFactory;
 use Illuminate\Validation\Validator;
 use JosefTraxler\LaravelMoney\Allocators\Allocator;
 use JosefTraxler\LaravelMoney\Contracts;
+use JosefTraxler\LaravelMoney\Exceptions\ExchangeRateException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidConfigurationException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidCurrencyException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
@@ -36,6 +37,13 @@ class LaravelMoneyServiceProvider extends ServiceProvider
         $this->app->singletonIf(Contracts\MoneyFormatter::class, fn () => new MoneyFormatter());
         $this->app->singletonIf(Contracts\AmountParser::class, fn () => new AmountParser());
         $this->app->singletonIf(Contracts\Allocator::class, fn () => new Allocator());
+        // the package ships no rates, until an application binds its own provider, convertTo() tells to bind one
+        $this->app->singletonIf(Contracts\ExchangeRateProvider::class, fn () => new class () implements Contracts\ExchangeRateProvider {
+            public function rate(Contracts\Currency $from, Contracts\Currency $to, ?\DateTimeInterface $date = null): string
+            {
+                throw ExchangeRateException::becauseNoProviderIsBound($from, $to);
+            }
+        });
         $this->app->singletonIf(
             Contracts\MoneyDataProvider::class,
             fn (Application $app) => new MoneyDataProvider($app->make(Config::class)),

@@ -229,4 +229,4 @@ as numeric-strings without a decimal point, one for each ratio, that add up to t
 
 ---
 
-[Documentation](README.md) · Next: [Comparisons and aggregation](comparisons-and-aggregation.md)
+[Documentation](README.md) · Next: [Conversion](conversion.md)
