@@ -1,8 +1,9 @@
 #!/usr/bin/env php
 <?php
 
-// Prints a Markdown report of mutation testing from the JSON log of Infection (see infection.json5) for the job
-// summary of a pull request (the job mutation-testing in .github/workflows/CI.yml). It is run from the project root.
+// Prints a Markdown report of mutation testing from the JSON log of Infection for the job summary of a pull request
+// (the job mutation-testing in .github/workflows/CI.yml, which also configures Infection). It is run from the project
+// root.
 //
 // Usage: bin/mutation-report [--no-changes] [<JSON log>]
 //   --no-changes  the pull request changes no lines of the mutated source, Infection was not run
@@ -64,7 +65,7 @@ function summarize(array $report): array
     }
 
     $lines[] = 'Escaped mutants show changed code that no test checks, see the annotations in "Files changed"'
-        . ' (equivalent mutants can be ignored in `infection.json5` with a reason):';
+        . ' (equivalent mutants can be ignored in the configuration of Infection in `CI.yml`):';
     $lines[] = '';
     $lines[] = '| File | Line | Mutator |';
     $lines[] = '|---|---|---|';
