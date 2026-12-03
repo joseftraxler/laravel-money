@@ -65,8 +65,9 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev \
 docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev composer mutation-all
 ```
 
-In a pull request, the changed lines of `src` are tested by the workflow `mutation.yml`. It is informative only:
-escaped mutants are annotated on their lines and summarized in a comment, but they do not fail the checks.
+In a pull request, the changed lines of `src` are tested by the job `mutation-testing` in `CI.yml`. It is informative
+only: escaped mutants are annotated on their lines in "Files changed" and summarized in the job summary, but they
+do not fail the checks.
 Equivalent mutants (that cannot change the behavior) are ignored in `infection.json5` with a reason.
 
 ### Integrations
