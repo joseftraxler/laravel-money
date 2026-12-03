@@ -51,6 +51,24 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev composer
 docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev composer cs
 ```
 
+### Mutation testing
+
+[Infection](https://infection.github.io/) changes the code in small ways (mutants, e.g. `<` to `<=`) and runs
+the tests covering it; a mutant that no test kills shows code that the tests execute, but do not check. It needs
+PCOV or Xdebug, use the development image above. `composer mutation` mutates the lines changed against the base
+branch of the pull request given by `--git-diff-base` (without it, against the default branch `origin/HEAD`),
+`composer mutation-all` the whole `src`. The reports are written to `build/infection`:
+
+```bash
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev \
+    composer mutation -- --git-diff-base=origin/v2.x-alpha
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev composer mutation-all
+```
+
+In a pull request, the changed lines of `src` are tested by the workflow `mutation.yml`. It is informative only:
+escaped mutants are annotated on their lines and summarized in a comment, but they do not fail the checks.
+Equivalent mutants (that cannot change the behavior) are ignored in `infection.json5` with a reason.
+
 ### Integrations
 
 The integrations with optional extensions (`src/Integrations`, e.g. Livewire) are not tested with the package
