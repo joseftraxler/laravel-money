@@ -1,5 +1,6 @@
 # Arithmetic
 
+- [Percentages](#percentages)
 - [Division by zero](#division-by-zero)
 - [Allocation](#allocation)
 
@@ -118,6 +119,46 @@ Money::EUR('12345.67')->round(RoundMode::AwayFromZero, RoundUnit::TenThousand); 
 
 The units range from `Cent` (the minor unit), `TenCents`, `HundredCents`, `ThousandCents` and `TenThousandCents`
 over `MajorUnit`, `Ten`, `Hundred`, `Thousand`, `TenThousand` and `HundredThousand` to `Million` … `Trillion`.
+
+## Percentages
+
+`multiply()` and `divide()` also accept a `Percent`, e.g. a VAT rate or a discount stored in percent. Its multiplier
+is calculated exactly (`8.1 %` is `0.081`), so the result is rounded only once to minor units, by the mode
+as with a number:
+
+```php
+use JosefTraxler\LaravelMoney\Enums\RoundMode;
+use JosefTraxler\LaravelMoney\Percent;
+
+$price = Money::EUR('100.00');
+$price->multiply(new Percent('21')); // => 21.00 EUR
+$price->multiply(new Percent('121')); // => 121.00 EUR
+Money::EUR('121.00')->divide(new Percent('121')); // => 100.00 EUR
+Money::EUR('100.00')->divide(new Percent('121'), RoundMode::Up); // => 82.65 EUR
+// exactly 0.72495, multiply('8.1')->divide(100) would round 72.495 to 72.50 and then 0.725 to 0.73
+Money::CHF('8.95')->multiply(new Percent('8.1')); // => 0.72 CHF
+```
+
+The percentage is checked when it is created, like a multiplier: it must be an integer, a float or a numeric-string
+in decimal notation, otherwise `InvalidNumberException` is thrown. A float is used with 15 significant digits,
+as in `multiply()`. Zero and negative percentages are accepted as numbers are, so dividing by zero percent throws
+`DivisionByZeroException`. As `divide()` ignores digits beyond 14 decimal places of the divisor, a percentage
+with non-zero digits only beyond 12 decimal places (e.g. `"0.0000000000001"`) is zero too
+(see [division by zero](#division-by-zero)).
+
+`getPercent()` returns the percentage in decimal notation with its decimal places, e.g. to show the rate:
+
+```php
+use JosefTraxler\LaravelMoney\Percent;
+
+(new Percent('8.1'))->getPercent(); // => "8.1"
+(new Percent('.5'))->getPercent(); // => "0.5"
+(new Percent(21))->getPercent(); // => "21"
+```
+
+`Percent` implements the contract `JosefTraxler\LaravelMoney\Contracts\Multiplier`, whose `getMultiplier()` returns
+the exact multiplier as a numeric-string. Another value object, e.g. a rate in per mille, can implement it to be
+accepted by `multiply()` and `divide()` too, its multiplier is checked as a number given to them.
 
 ## Division by zero
 

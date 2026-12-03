@@ -6,6 +6,7 @@ namespace JosefTraxler\LaravelMoney\Traits;
 
 use JosefTraxler\LaravelMoney\Contracts\Currencyable;
 use JosefTraxler\LaravelMoney\Contracts\Money;
+use JosefTraxler\LaravelMoney\Contracts\Multiplier;
 use JosefTraxler\LaravelMoney\Currency;
 use JosefTraxler\LaravelMoney\Enums\RoundMode;
 use JosefTraxler\LaravelMoney\Enums\RoundUnit;
@@ -75,18 +76,21 @@ trait MoneyCalculator
         return self::sum($first, ...$money)->divide(count($money) + 1);
     }
 
-    public function multiply(int|float|string $multiplier, RoundMode $mode = RoundMode::HalfUp): static
+    public function multiply(int|float|string|Multiplier $multiplier, RoundMode $mode = RoundMode::HalfUp): static
     {
-        $multiplier = Assert::thatMultiplier(self::floatToDecimal($multiplier))->isInDecimalNotation()->value();
+        $multiplier = Assert::thatMultiplier(self::multiplierToDecimal($multiplier))->isInDecimalNotation()->value();
         return static::fromCents(
             Calculator::multiply($this->getCents(), (string) $multiplier, $mode),
             $this->getCurrency(),
         );
     }
 
-    public function divide(int|float|string $divisor, RoundMode $mode = RoundMode::HalfUp): static
+    public function divide(int|float|string|Multiplier $divisor, RoundMode $mode = RoundMode::HalfUp): static
     {
-        $divisor = Assert::thatDivisor(self::floatToDecimal($divisor))->isInDecimalNotation()->isNonZero()->value();
+        $divisor = Assert::thatDivisor(self::multiplierToDecimal($divisor))
+            ->isInDecimalNotation()
+            ->isNonZero()
+            ->value();
         return static::fromCents(
             Calculator::divide($this->getCents(), (string) $divisor, $mode),
             $this->getCurrency(),
@@ -287,5 +291,15 @@ trait MoneyCalculator
     private static function floatToDecimal(int|float|string $number): int|string
     {
         return is_float($number) ? FloatConverter::toDecimal($number) : $number;
+    }
+
+    /**
+     * A Multiplier gives its multiplier, which the callers check as a string given to them.
+     *
+     * @throws InvalidNumberException when the float is NAN or INF
+     */
+    private static function multiplierToDecimal(int|float|string|Multiplier $number): int|string
+    {
+        return $number instanceof Multiplier ? $number->getMultiplier() : self::floatToDecimal($number);
     }
 }

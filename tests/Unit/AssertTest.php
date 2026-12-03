@@ -49,6 +49,7 @@ final class AssertTest extends TestCase
         $this->assertSame($number, Assert::thatAmount($number)->isInDecimalNotation()->hasNoNonZeroDigitsBeyond(2)->value());
         $this->assertSame($number, Assert::thatMultiplier($number)->isInDecimalNotation()->value());
         $this->assertSame($number, Assert::thatDivisor($number)->isInDecimalNotation()->isNonZero()->value());
+        $this->assertSame($number, Assert::thatPercent($number)->isInDecimalNotation()->value());
         $this->assertSame($number, Assert::thatNumerator($number)->isInDecimalNotation()->value());
         $this->assertSame($number, Assert::thatDenominator($number)->isInDecimalNotation()->isNonZero()->value());
         $this->assertSame($number, Assert::thatCents($number)->value());
@@ -205,6 +206,28 @@ final class AssertTest extends TestCase
         $this->expectExceptionMessage(sprintf('Multiplier must be an integer or a number in decimal notation, "%s" given.', $multiplier));
 
         Assert::thatMultiplier($multiplier)->isInDecimalNotation();
+    }
+
+    #[TestWith([21])]
+    #[TestWith(['-8.1'])]
+    #[TestWith(['.5'])]
+    #[TestWith(['5.'])]
+    public function testPassesForPercentInDecimalNotation(int|string $percent): void
+    {
+        $this->assertSame($percent, Assert::thatPercent($percent)->isInDecimalNotation()->value());
+    }
+
+    #[TestWith(['1e2'])]
+    #[TestWith([' 2'])]
+    #[TestWith(['21 %'])]
+    public function testThrowsExceptionForPercentNotInDecimalNotation(string $percent): void
+    {
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage(
+            sprintf('Percentage must be an integer or a number in decimal notation, "%s" given.', $percent),
+        );
+
+        Assert::thatPercent($percent)->isInDecimalNotation();
     }
 
     #[TestWith([3])]

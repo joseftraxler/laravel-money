@@ -6,9 +6,10 @@ namespace JosefTraxler\LaravelMoney\Exceptions;
 
 /**
  * Thrown when
- * - an amount, a multiplier, a divisor, a ratio or its numerator or denominator or an exchange rate is a string that is not a number in decimal notation (e.g. "1e2" or " 2"),
+ * - an amount, a multiplier, a divisor, a percentage, a ratio or its numerator or denominator or an exchange rate
+ *   is a string that is not a number in decimal notation (e.g. "1e2" or " 2"),
  * - an exchange rate is not positive,
- * - a float amount, multiplier, divisor, ratio or its numerator or denominator is NAN or INF,
+ * - a float amount, multiplier, divisor, percentage, ratio or its numerator or denominator is NAN or INF,
  * - a localized amount cannot be parsed,
  * - an amount has non-zero digits beyond the currency precision or cents have a non-zero fractional part,
  * - a value assigned to a money cast is neither money nor a number, or is not money with a currency column,
@@ -44,6 +45,12 @@ final class InvalidNumberException extends \InvalidArgumentException implements 
     public static function becauseRatioIsNotInDecimalNotation(string $ratio): self
     {
         return new self(self::message('Ratio', $ratio));
+    }
+
+    /** @internal */
+    public static function becausePercentIsNotInDecimalNotation(string $percent): self
+    {
+        return new self(self::message('Percentage', $percent));
     }
 
     /** @internal */

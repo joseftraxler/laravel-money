@@ -10,6 +10,7 @@ use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroDivisorException;
 use JosefTraxler\LaravelMoney\Money;
+use JosefTraxler\LaravelMoney\Percent;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Examples\TestExampleMoney;
@@ -596,6 +597,10 @@ final class MoneyOperationsTest extends TestCase
         yield 'multiply by a float' => [static fn (TestExampleMoney $money) => $money->multiply(1.5)];
         yield 'divide' => [static fn (TestExampleMoney $money) => $money->divide(2)];
         yield 'divide by a float' => [static fn (TestExampleMoney $money) => $money->divide(2.5)];
+        yield 'multiply by a percentage' => [
+            static fn (TestExampleMoney $money) => $money->multiply(new Percent('21')),
+        ];
+        yield 'divide by a percentage' => [static fn (TestExampleMoney $money) => $money->divide(new Percent('121'))];
         yield 'mod' => [static fn (TestExampleMoney $money) => $money->mod(Money::USD('3'))];
         yield 'absolute' => [static fn (TestExampleMoney $money) => $money->absolute()];
         yield 'negative' => [static fn (TestExampleMoney $money) => $money->negative()];

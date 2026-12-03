@@ -2,7 +2,7 @@
 
 1. [Getting started](getting-started.md) – configuration, basic usage and currency precision
 2. [Creating money values](creating-money.md) – from decimals, cents, localized amounts, JSON and custom currencies
-3. [Arithmetic](arithmetic.md) – operations, rounding, division by zero and allocation
+3. [Arithmetic](arithmetic.md) – operations, rounding, percentages, division by zero and allocation
 4. [Conversion](conversion.md) – converting money to another currency by a rate or an exchange rate provider
 5. [Comparisons and aggregation](comparisons-and-aggregation.md) – comparisons, sum, minimum, maximum, average and collections
 6. [Formatting](formatting.md) – human-readable amounts in Blade and PHP
