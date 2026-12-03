@@ -6,6 +6,7 @@ namespace Tests\Unit;
 
 use JosefTraxler\LaravelMoney\Currency;
 use JosefTraxler\LaravelMoney\Exceptions\DivisionByZeroException;
+use JosefTraxler\LaravelMoney\Exceptions\ExchangeRateException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidCastException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidConfigurationException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidCurrencyException;
@@ -371,6 +372,68 @@ final class AssertTest extends TestCase
         $this->expectExceptionMessage('Ratio must be an integer or a number in decimal notation, "-1e2" given.');
 
         Assert::thatRatio('-1e2')->isNonNegative();
+    }
+
+    #[TestWith(['1'])]
+    #[TestWith(['25.12'])]
+    #[TestWith(['.5'])]
+    #[TestWith(['-1'])]
+    public function testPassesForRateInDecimalNotation(string $rate): void
+    {
+        $this->assertSame($rate, Assert::thatRate($rate)->isInDecimalNotation()->value());
+    }
+
+    #[TestWith(['1e2'])]
+    #[TestWith([' 2'])]
+    #[TestWith(['1,5'])]
+    public function testThrowsExceptionForRateNotInDecimalNotation(string $rate): void
+    {
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage(sprintf('Rate must be a number in decimal notation, "%s" given.', $rate));
+
+        Assert::thatRate($rate)->isInDecimalNotation();
+    }
+
+    #[TestWith(['1'])]
+    #[TestWith(['0.0000000000000000001'])]
+    #[TestWith(['+2.5'])]
+    public function testPassesForPositiveRateWithAllItsDecimalPlaces(string $rate): void
+    {
+        $this->assertSame($rate, Assert::thatRate($rate)->isPositive()->value());
+    }
+
+    #[TestWith(['0'])]
+    #[TestWith(['-0.00'])]
+    #[TestWith(['-0.0000000000000000001'])]
+    public function testThrowsExceptionForRateThatIsNotPositive(string $rate): void
+    {
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage(sprintf('Rate must be positive, "%s" given.', $rate));
+
+        Assert::thatRate($rate)->isPositive();
+    }
+
+    public function testThrowsExceptionForRateNotInDecimalNotationBeforeCheckingTheSign(): void
+    {
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage('Rate must be a number in decimal notation, "-1e2" given.');
+
+        Assert::thatRate('-1e2')->isPositive();
+    }
+
+    public function testPassesForValidRateOfProvider(): void
+    {
+        $this->assertSame('25.12', Assert::thatRate('25.12')->isValidRateOfProvider(Currency::of('EUR'), Currency::of('CZK'))->value());
+    }
+
+    #[TestWith(['0'])]
+    #[TestWith(['1e2'])]
+    public function testThrowsExchangeRateExceptionForInvalidRateOfProvider(string $rate): void
+    {
+        $this->expectException(ExchangeRateException::class);
+        $this->expectExceptionMessage(sprintf('Exchange rate provider must return a positive number in decimal notation, "%s" given for EUR to CZK.', $rate));
+
+        Assert::thatRate($rate)->isValidRateOfProvider(Currency::of('EUR'), Currency::of('CZK'));
     }
 
     #[TestWith([150])]

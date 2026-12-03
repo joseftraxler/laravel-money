@@ -121,6 +121,16 @@ final class Assert
     }
 
     /**
+     * @template T of string
+     * @param T $rate
+     * @return Assertions\Rate<T>
+     */
+    public static function thatRate(string $rate): Assertions\Rate
+    {
+        return new Assertions\Rate($rate);
+    }
+
+    /**
      * @template T of int
      * @param T $n
      * @return Assertions\NumberOfParts<T>

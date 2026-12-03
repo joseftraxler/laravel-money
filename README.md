@@ -156,6 +156,8 @@ $items->maxMoney('price'); // => 10.00 EUR
   currency codes, created from decimals, cents or localized amounts
 - **[Currency precision](docs/getting-started.md)** – the number of decimal places of each currency from configuration
 - **[Arithmetic](docs/arithmetic.md)** – exact calculations with rounding modes and lossless allocation
+- **[Conversion](docs/conversion.md)** – exact conversion to another currency by a rate or by an exchange rate
+  provider of the application
 - **[Comparisons and aggregation](docs/comparisons-and-aggregation.md)** – comparisons, sum, minimum, maximum
   and average, also as collection macros
 - **[Formatting](docs/formatting.md)** – amounts formatted for the locale with `intl`

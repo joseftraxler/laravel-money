@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use JosefTraxler\LaravelMoney\Exceptions\DivisionByZeroException;
+use JosefTraxler\LaravelMoney\Exceptions\ExchangeRateException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidCastException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidConfigurationException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidCurrencyException;
@@ -25,6 +26,7 @@ use Tests\TestCase;
 final class MoneyExceptionsTest extends TestCase
 {
     #[TestWith([DivisionByZeroException::class, \InvalidArgumentException::class])]
+    #[TestWith([ExchangeRateException::class, \RuntimeException::class])]
     #[TestWith([InvalidCastException::class, \InvalidArgumentException::class])]
     #[TestWith([InvalidConfigurationException::class, \UnexpectedValueException::class])]
     #[TestWith([InvalidCurrencyException::class, \InvalidArgumentException::class])]
