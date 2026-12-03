@@ -10,10 +10,13 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use JosefTraxler\LaravelMoney\Builders\MoneyCastBuilder;
 use JosefTraxler\LaravelMoney\Casts\AsMoney;
+use JosefTraxler\LaravelMoney\Casts\DecimalSerializedMoneyCast;
+use JosefTraxler\LaravelMoney\Casts\MoneyCast;
 use JosefTraxler\LaravelMoney\Currency;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidCastException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidCurrencyException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
+use JosefTraxler\LaravelMoney\Exceptions\MoneyException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\Money;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -724,6 +727,49 @@ final class MoneyCastsTest extends TestCase
         $this->expectException(MoneyMismatchCurrencyException::class);
 
         $model->fee = Money::EUR('10.00');
+    }
+
+    /**
+     * @return iterable<string, array{string, mixed, list<string>}>
+     */
+    public static function dataShowsTheCastInTheStackTraceProvider(): iterable
+    {
+        yield 'invalid amount' => ['price_eur', 'abc', [MoneyCast::class . '->set']];
+        yield 'different currency' => ['price_eur', Money::USD('10.00'), [MoneyCast::class . '->set']];
+        yield 'serialized to the decimal' => [
+            'fee',
+            Money::EUR('10.00'),
+            [MoneyCast::class . '->set', DecimalSerializedMoneyCast::class . '->set'],
+        ];
+    }
+
+    /**
+     * @param list<string> $calls the calls of the casts in the stack trace, from the innermost one
+     */
+    #[DataProvider('dataShowsTheCastInTheStackTraceProvider')]
+    public function testShowsTheCastInTheStackTrace(string $attribute, mixed $value, array $calls): void
+    {
+        try {
+            (new TestExampleBuilderModel())->setAttribute($attribute, $value);
+            $this->fail('The cast did not throw.');
+        } catch (MoneyException $exception) {
+            $casts = array_filter($exception->getTrace(), fn (array $frame): bool => isset($frame['class'])
+                && str_starts_with($frame['class'], 'JosefTraxler\\LaravelMoney\\Casts\\'));
+            $call = fn (array $frame): string => $frame['class'] . ($frame['type'] ?? '') . $frame['function'];
+
+            $this->assertSame($calls, array_values(array_map($call, $casts)));
+            $this->assertStringNotContainsString('@anonymous', $exception->getTraceAsString());
+        }
+    }
+
+    #[TestWith([MoneyCast::class])]
+    #[TestWith([DecimalSerializedMoneyCast::class])]
+    public function testCastIsFinalAndInternal(string $class): void
+    {
+        $reflection = new \ReflectionClass($class);
+
+        $this->assertTrue($reflection->isFinal());
+        $this->assertMatchesRegularExpression('~^\s*\*\s*@internal\b~m', (string) $reflection->getDocComment());
     }
 
     /**
