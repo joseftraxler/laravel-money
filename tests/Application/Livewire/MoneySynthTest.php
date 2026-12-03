@@ -32,6 +32,15 @@ final class MoneySynthTest extends TestCase
         $this->assertNotEmpty($this->app->getProviders(LivewireIntegrationServiceProvider::class));
     }
 
+    #[TestWith([MoneySynth::class])]
+    #[TestWith([LivewireIntegrationServiceProvider::class])]
+    public function testIntegrationClassIsInternal(string $class): void
+    {
+        $docComment = (string) (new \ReflectionClass($class))->getDocComment();
+
+        $this->assertMatchesRegularExpression('~^\s*\*\s*@internal\b~m', $docComment);
+    }
+
     public function testDehydratesMoneyToItsDecimalWithTheClassAndTheCurrency(): void
     {
         $test = Livewire::test(PriceComponent::class);

@@ -24,6 +24,8 @@ use Livewire\Mechanisms\HandleComponents\Synthesizers\Synth;
  *
  * Money is validated as it is, also as a property of a component (the synthesizer does not unwrap it to its decimal),
  * so the rule money checks its currency too.
+ *
+ * @internal registered by LivewireIntegrationServiceProvider, Livewire creates it by its class name
  */
 class MoneySynth extends Synth
 {
