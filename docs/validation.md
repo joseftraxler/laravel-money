@@ -389,6 +389,8 @@ $validator = Validator::make(
 $validator->errors()->first('price'); // => 'Enter the price in whole JPY.'
 ```
 
+See [customization](customization.md) for the other ways to customize the package.
+
 ---
 
 [Documentation](README.md) · Next: [Livewire](integrations/livewire.md)
