@@ -10,7 +10,6 @@
 /.php-cs-fixer.php  export-ignore
 /CODEOWNERS         export-ignore
 /Dockerfile         export-ignore
-/infection.json5    export-ignore
 /phpstan.neon       export-ignore
 /phpstan.app.neon   export-ignore
 /phpunit.xml        export-ignore

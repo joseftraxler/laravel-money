@@ -60,14 +60,6 @@
         "stan": "phpstan analyse -c phpstan.neon",
         "test": "phpunit",
         "coverage": "phpunit --coverage-text",
-        "mutation": [
-            "Composer\\Config::disableProcessTimeout",
-            "php -d memory_limit=-1 vendor/bin/infection --only-covering-test-cases --threads=max --git-diff-lines"
-        ],
-        "mutation-all": [
-            "Composer\\Config::disableProcessTimeout",
-            "php -d memory_limit=-1 vendor/bin/infection --only-covering-test-cases --threads=max"
-        ],
         "test-app": [
             "Composer\\Config::disableProcessTimeout",
             "bin/build-test-app",
