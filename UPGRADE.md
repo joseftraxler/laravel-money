@@ -277,8 +277,12 @@ Classes and methods marked `@internal` are meant only for the package and may ch
 
 - the named constructors of the exceptions ([renamed](#renamed-named-constructors) in 2.x) – to create an exception,
   e.g. in a test, use its constructor, e.g. `new InvalidNumberException('Invalid amount.')`,
-- the classes in `JosefTraxler\LaravelMoney\Support` (`Assert` and the classes in `Support\Assertions`,
-  `Calculator` and `Allocator`).
+- the classes in `JosefTraxler\LaravelMoney\Support` (`Assert` and the classes in `Support\Assertions`
+  and `Calculator`).
+
+The internal `Support\Allocator` of 1.x is replaced by the public `Allocators\Allocator`, the default implementation
+of the new contract `Contracts\Allocator`, which an application may replace (see
+[Custom allocator](docs/arithmetic.md#custom-allocator)). `allocate()` and `allocateTo()` give the same results.
 
 The exception classes and the interfaces `MoneyException` and `ZeroDivisorException` remain public API.
 
