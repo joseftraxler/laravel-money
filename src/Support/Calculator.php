@@ -95,6 +95,30 @@ final class Calculator
     }
 
     /**
+     * Converts cents of a currency with the given precision to cents of a currency with another precision
+     * by the rate of one major unit, rounded by the mode as the exact product.
+     *
+     * @param numeric-string $cents
+     * @param numeric-string $rate
+     * @param non-negative-int $fromPrecision
+     * @param non-negative-int $toPrecision
+     * @return numeric-string
+     */
+    public static function convert(string $cents, string $rate, int $fromPrecision, int $toPrecision, RoundMode $mode): string
+    {
+        /** @var numeric-string&non-falsy-string $toFactor */
+        $toFactor = '1' . str_repeat('0', $toPrecision);
+        /** @var numeric-string&non-falsy-string $fromFactor */
+        $fromFactor = '1' . str_repeat('0', $fromPrecision);
+        $multiplier = bcdiv(
+            bcmul($rate, $toFactor, self::decimalPlaces($rate)),
+            $fromFactor,
+            self::decimalPlaces($rate) + $fromPrecision,
+        );
+        return self::multiply($cents, $multiplier, $mode);
+    }
+
+    /**
      * @param numeric-string $cents
      * @param numeric-string $divisor must not be zero within the scale
      * @return numeric-string

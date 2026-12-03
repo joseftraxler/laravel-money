@@ -11,6 +11,8 @@ use Illuminate\Translation\Translator;
 use Illuminate\Validation\Factory;
 use JosefTraxler\LaravelMoney\Allocators\Allocator;
 use JosefTraxler\LaravelMoney\Contracts;
+use JosefTraxler\LaravelMoney\Currency;
+use JosefTraxler\LaravelMoney\Exceptions\ExchangeRateException;
 use JosefTraxler\LaravelMoney\Formatters\MoneyFormatter;
 use JosefTraxler\LaravelMoney\Integrations\Livewire\LivewireIntegrationServiceProvider;
 use JosefTraxler\LaravelMoney\Parsers\AmountParser;
@@ -18,6 +20,7 @@ use JosefTraxler\LaravelMoney\Providers\LaravelMoneyServiceProvider;
 use JosefTraxler\LaravelMoney\Providers\MoneyDataProvider;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use Tests\Stubs\FakeApplication;
+use Tests\Stubs\FakeExchangeRateProvider;
 use Tests\TestCase;
 
 final class LaravelMoneyServiceProviderTest extends TestCase
@@ -33,6 +36,23 @@ final class LaravelMoneyServiceProviderTest extends TestCase
         $this->assertInstanceOf(MoneyDataProvider::class, $app->make(Contracts\MoneyDataProvider::class));
         $this->assertInstanceOf(AmountParser::class, $app->make(Contracts\AmountParser::class));
         $this->assertInstanceOf(Allocator::class, $app->make(Contracts\Allocator::class));
+        $this->assertInstanceOf(Contracts\ExchangeRateProvider::class, $app->make(Contracts\ExchangeRateProvider::class));
+    }
+
+    public function testTheDefaultExchangeRateProviderThrowsThatAProviderMustBeBound(): void
+    {
+        $app = new FakeApplication();
+        (new LaravelMoneyServiceProvider($app))->register();
+        $provider = $app->make(Contracts\ExchangeRateProvider::class);
+
+        $this->expectException(ExchangeRateException::class);
+        $this->expectExceptionMessage(
+            'No exchange rate provider is bound to convert EUR to CZK. Bind an implementation of'
+            . ' JosefTraxler\LaravelMoney\Contracts\ExchangeRateProvider in the service container,'
+            . ' e.g. in the register() method of AppServiceProvider, or give the rate to convertWithRate().',
+        );
+
+        $provider->rate(Currency::of('EUR'), Currency::of('CZK'));
     }
 
     public function testDoesNotRegisterTheLivewireIntegrationWithoutLivewire(): void
@@ -65,15 +85,18 @@ final class LaravelMoneyServiceProviderTest extends TestCase
         $formatter = new MoneyFormatter();
         $parser = new AmountParser();
         $allocator = new Allocator();
+        $exchangeRateProvider = new FakeExchangeRateProvider('25.12');
         $app->singleton(Contracts\MoneyFormatter::class, static fn () => $formatter);
         $app->singleton(Contracts\AmountParser::class, static fn () => $parser);
         $app->singleton(Contracts\Allocator::class, static fn () => $allocator);
+        $app->singleton(Contracts\ExchangeRateProvider::class, static fn () => $exchangeRateProvider);
 
         (new LaravelMoneyServiceProvider($app))->register();
 
         $this->assertSame($formatter, $app->make(Contracts\MoneyFormatter::class));
         $this->assertSame($parser, $app->make(Contracts\AmountParser::class));
         $this->assertSame($allocator, $app->make(Contracts\Allocator::class));
+        $this->assertSame($exchangeRateProvider, $app->make(Contracts\ExchangeRateProvider::class));
     }
 
     public function testPublishesTheConfig(): void

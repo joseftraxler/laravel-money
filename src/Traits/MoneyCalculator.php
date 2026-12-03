@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace JosefTraxler\LaravelMoney\Traits;
 
+use JosefTraxler\LaravelMoney\Contracts\Currencyable;
 use JosefTraxler\LaravelMoney\Contracts\Money;
+use JosefTraxler\LaravelMoney\Currency;
 use JosefTraxler\LaravelMoney\Enums\RoundMode;
 use JosefTraxler\LaravelMoney\Enums\RoundUnit;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyAllocationException;
 use JosefTraxler\LaravelMoney\Facades\Allocator;
+use JosefTraxler\LaravelMoney\Facades\ExchangeRateProvider;
 use JosefTraxler\LaravelMoney\NullableMoney;
 use JosefTraxler\LaravelMoney\Support\Assert;
 use JosefTraxler\LaravelMoney\Support\Calculator;
@@ -149,6 +152,32 @@ trait MoneyCalculator
     {
         Assert::thatNumberOfParts($n)->isNonZero()->isNonNegative();
         return $this->allocateByAllocator(array_fill(0, $n, '1'));
+    }
+
+    public function convertWithRate(Currencyable|string $currency, string $rate, RoundMode $mode = RoundMode::HalfUp): static
+    {
+        $rate = Assert::thatRate($rate)->isPositive()->value();
+        $currency = Currency::of($currency);
+        if ($this->getCurrency()->equals($currency)) {
+            return $this;
+        }
+        return static::fromCents(
+            Calculator::convert($this->getCents(), $rate, $this->getCurrency()->getPrecision(), $currency->getPrecision(), $mode),
+            $currency,
+        );
+    }
+
+    public function convertTo(Currencyable|string $currency, ?\DateTimeInterface $date = null): static
+    {
+        $currency = Currency::of($currency);
+        if ($this->getCurrency()->equals($currency)) {
+            return $this;
+        }
+        // the rate is checked here, so that an invalid rate is reported as an error of the provider
+        $rate = Assert::thatRate(ExchangeRateProvider::rate($this->getCurrency(), $currency, $date))
+            ->isValidRateOfProvider($this->getCurrency(), $currency)
+            ->value();
+        return $this->convertWithRate($currency, $rate);
     }
 
     public function nullable(): NullableMoney
