@@ -332,6 +332,16 @@ final class MoneyAllocateTest extends TestCase
         $this->assertSame([['7', ['1', '0.5', '12.345']], ['7', ['1', '1', '1']]], $allocator->calls);
     }
 
+    public function testGivesTheBoundAllocatorTheRatiosUnpackedWithStringKeysAsAList(): void
+    {
+        $allocator = new FakeAllocator(['3', '7']);
+        $this->bindAllocator($allocator);
+        $ratios = ['alice' => 1, 'bob' => 2];
+
+        $this->assertSame(['0.03', '0.07'], self::decimals(Money::USD('0.10')->allocate(...$ratios)));
+        $this->assertSame([['10', ['1', '2']]], $allocator->calls);
+    }
+
     public function testAllocatesByASubclassOfTheDefaultAllocatorBoundByTheApplication(): void
     {
         // the leftover to the last parts
