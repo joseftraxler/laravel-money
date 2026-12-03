@@ -63,24 +63,26 @@ interface MoneyCalculator
     /**
      * The exact product is rounded to minor units by the mode. A float multiplier is used with 15 significant digits,
      * which a double carries reliably, without further rounding (e.g. 1.005, whose binary value is 1.00499…).
+     * A Multiplier, e.g. new Percent('21'), is used by its exact multiplier (0.21).
      *
-     * @param int|float|numeric-string $multiplier
+     * @param int|float|numeric-string|Multiplier $multiplier
      *
      * @throws InvalidNumberException when the multiplier is not in decimal notation (e.g. "1e2") or a float multiplier is NAN or INF
      */
-    public function multiply(int|float|string $multiplier, RoundMode $mode = RoundMode::HalfUp): static;
+    public function multiply(int|float|string|Multiplier $multiplier, RoundMode $mode = RoundMode::HalfUp): static;
 
     /**
      * The quotient is calculated with 14 decimal places and rounded to minor units by the mode, with further
      * non-zero digits it is rounded as the exact one (e.g. RoundMode::Up rounds any positive quotient up).
      * A float divisor is used with 15 significant digits without further rounding, as in multiply().
+     * A Multiplier, e.g. new Percent('121'), is used by its exact multiplier (1.21).
      *
-     * @param int|float|numeric-string $divisor
+     * @param int|float|numeric-string|Multiplier $divisor
      *
      * @throws InvalidNumberException when the divisor is not in decimal notation (e.g. "1e2") or a float divisor is NAN or INF
      * @throws DivisionByZeroException when the divisor is zero (digits beyond 14 decimal places are ignored)
      */
-    public function divide(int|float|string $divisor, RoundMode $mode = RoundMode::HalfUp): static;
+    public function divide(int|float|string|Multiplier $divisor, RoundMode $mode = RoundMode::HalfUp): static;
 
     /**
      * Remainder after dividing the amount by another amount in the same currency.

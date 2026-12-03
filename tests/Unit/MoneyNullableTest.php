@@ -10,6 +10,7 @@ use JosefTraxler\LaravelMoney\Exceptions\MoneyAllocationException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\Money;
 use JosefTraxler\LaravelMoney\NullableMoney;
+use JosefTraxler\LaravelMoney\Percent;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Examples\TestExampleMoney;
@@ -28,6 +29,7 @@ final class MoneyNullableTest extends TestCase
         $this->assertNull($money->nullable()->divide(0));
         $this->assertNull($money->nullable()->divide('0.000000000000001'));
         $this->assertNull($money->nullable()->divide(0.0));
+        $this->assertNull($money->nullable()->divide(new Percent('0')));
         $this->assertNull($money->nullable()->isRatioOf(Money::USD('20'), numerator: 1.0, denominator: -0.0));
         $this->assertNull($money->nullable()->allocate(0.0, -0.0));
         $this->assertNull($money->nullable()->mod(Money::USD('0')));
@@ -47,6 +49,7 @@ final class MoneyNullableTest extends TestCase
         $this->assertTrue($money->nullable()->isRatioOf(Money::USD('10'), 0.55, denominator: 1.0));
         $this->assertSame('2.75', $money->nullable()->divide(2)?->getDecimal());
         $this->assertSame('2.20', $money->nullable()->divide(2.5)?->getDecimal());
+        $this->assertSame('5.00', $money->nullable()->divide(new Percent('110'))?->getDecimal());
         $this->assertSame('1.50', $money->nullable()->mod(Money::USD('2'))?->getDecimal());
         $this->assertSame(['2.75', '0.00', '2.75'], self::decimals($money->nullable()->allocate(1, 0, 1) ?? []));
         $this->assertSame(['1.38', '4.12'], self::decimals($money->nullable()->allocate(0.25, 0.75) ?? []));
@@ -59,6 +62,7 @@ final class MoneyNullableTest extends TestCase
 
         $this->assertSame('0.03', $money->nullable()->divide(2)?->getDecimal());
         $this->assertSame('0.02', $money->nullable()->divide(2, RoundMode::HalfEven)?->getDecimal());
+        $this->assertSame('0.02', $money->nullable()->divide(new Percent('200'), RoundMode::HalfEven)?->getDecimal());
         $this->assertSame('-0.03', $money->negative()->nullable()->divide(2, RoundMode::Down)?->getDecimal());
         $this->assertNull($money->nullable()->divide(0, RoundMode::Up));
     }
@@ -70,6 +74,7 @@ final class MoneyNullableTest extends TestCase
     {
         yield 'divide' => [static fn (NullableMoney $money) => $money->divide(2)];
         yield 'divide by a float' => [static fn (NullableMoney $money) => $money->divide(2.5)];
+        yield 'divide by a percentage' => [static fn (NullableMoney $money) => $money->divide(new Percent('121'))];
         yield 'mod' => [static fn (NullableMoney $money) => $money->mod(Money::USD('3'))];
         yield 'allocate' => [static fn (NullableMoney $money) => $money->allocate(1, 2)];
         yield 'allocateTo' => [static fn (NullableMoney $money) => $money->allocateTo(3)];

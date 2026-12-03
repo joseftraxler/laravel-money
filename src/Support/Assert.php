@@ -62,6 +62,16 @@ final class Assert
 
     /**
      * @template T
+     * @param T&(int|string) $percent
+     * @return Assertions\Percent<T&(int|string)>
+     */
+    public static function thatPercent(int|string $percent): Assertions\Percent
+    {
+        return new Assertions\Percent($percent);
+    }
+
+    /**
+     * @template T
      * @param T&(int|string) $numerator
      * @return Assertions\Numerator<T&(int|string)>
      */
