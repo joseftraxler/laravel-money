@@ -7,6 +7,7 @@ namespace Tests\Unit;
 use JosefTraxler\LaravelMoney\Currency;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidConfigurationException;
 use JosefTraxler\LaravelMoney\Providers\MoneyDataProvider;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Stubs\FakeConfig;
 use Tests\TestCase;
@@ -60,6 +61,34 @@ final class MoneyDataProviderTest extends TestCase
 
         $this->provider->flushCache();
         $this->assertSame(4, $this->provider->precision(Currency::of('EUR')));
+    }
+
+    /**
+     * @return iterable<string, array{non-empty-string, int}>
+     */
+    public static function dataDetectsTheDefaultPrecisionByTheCurrencyProvider(): iterable
+    {
+        $zeroDecimal = [
+            'BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA',
+            'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF',
+        ];
+        foreach ($zeroDecimal as $code) {
+            yield $code => [$code, 0];
+        }
+        foreach (['BHD', 'IQD', 'JOD', 'KWD', 'LYD', 'OMR', 'TND'] as $code) {
+            yield $code => [$code, 3];
+        }
+        yield 'EUR' => ['EUR', 2];
+        yield 'CZK' => ['CZK', 2];
+    }
+
+    /**
+     * @param non-empty-string $code
+     */
+    #[DataProvider('dataDetectsTheDefaultPrecisionByTheCurrencyProvider')]
+    public function testDetectsTheDefaultPrecisionByTheCurrency(string $code, int $expected): void
+    {
+        $this->assertSame($expected, $this->provider->getDefaultPrecision(Currency::of($code)));
     }
 
     public function testUsesTheConfiguredDefaultPrecisionInsteadOfTheDetectedOne(): void
