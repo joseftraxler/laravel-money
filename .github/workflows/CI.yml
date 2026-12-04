@@ -224,6 +224,67 @@ jobs:
                         fi
                     } >> "$GITHUB_STEP_SUMMARY"
 
+    # informative check of the complexity of the code of a pull request by PHPMD, it never fails the checks:
+    # the findings in all of src are annotated on their lines (in "Files changed" for the changed files)
+    # and listed in the job summary
+    phpmd:
+        if: github.event_name == 'pull_request'
+        runs-on: ubuntu-latest
+        steps:
+            -   name: Checkout repository
+                uses: actions/checkout@v6
+                with:
+                    # the checked code does not need the token, so it is not left in the repository
+                    persist-credentials: false
+
+            # PHPMD only parses src, so the dependencies of the package are not installed; a failure of this
+            # and the following steps does not fail the job, the report then says that PHPMD did not finish
+            -   name: Setup PHP 8.5 with PHPMD 3
+                continue-on-error: true
+                uses: shivammathur/setup-php@v2
+                with:
+                    php-version: '8.5'
+                    coverage: none
+                    tools: phpmd:3
+
+            # the rules are in phpmd.xml; GitHub shows at most 10 annotations of a step, so all findings
+            # are also written for the job summary; the exit code tells the findings (2) from an error
+            # (e.g. a file that cannot be parsed)
+            -   name: Run PHPMD
+                id: phpmd
+                continue-on-error: true
+                run: |
+                    mkdir -p build/phpmd
+                    code=0
+                    phpmd analyze src --ruleset phpmd.xml --format github \
+                        --reportfile-text build/phpmd/result.txt --no-progress || code=$?
+                    echo "code=$code" >> "$GITHUB_OUTPUT"
+                    exit "$code"
+
+            -   name: Write the job summary
+                if: ${{ !cancelled() }}
+                continue-on-error: true
+                env:
+                    CODE: ${{ steps.phpmd.outputs.code }}
+                run: |
+                    result=build/phpmd/result.txt
+                    {
+                        echo '### PHPMD'
+                        echo
+                        if [ "$CODE" = 0 ]; then
+                            echo 'PHPMD found no issues.'
+                        elif [ "$CODE" = 2 ]; then
+                            echo 'PHPMD found issues, they are also annotated on their lines:'
+                            echo
+                            echo '```text'
+                            sed "s|^$GITHUB_WORKSPACE/||" "$result"
+                            echo '```'
+                        else
+                            # e.g. a failed installation
+                            echo 'PHPMD did not finish, see the log of the run.'
+                        fi
+                    } >> "$GITHUB_STEP_SUMMARY"
+
     # informative check of the dependencies of a pull request, it never fails the checks: the packages and extensions
     # used but not required (shadow), required but not used and required only for development but used in src
     # are listed in the job summary

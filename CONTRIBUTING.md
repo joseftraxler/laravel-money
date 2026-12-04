@@ -65,6 +65,20 @@ phive install --trust-gpg-keys C6D76C329EBADE2FB9C458CFC5095986493B4AA0
 docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev php tools/infection --only-covering-test-cases
 ```
 
+### Complexity
+
+In a pull request, [PHPMD](https://phpmd.org/) checks the complexity of `src` (e.g. the cyclomatic complexity
+of a method above 10 or its NPath complexity above 200) in the job `phpmd` in `CI.yml`. It is informative only,
+it does not fail the checks: the findings are annotated on their lines and listed in the job summary.
+Its rules are in `phpmd.xml`, it can be run also locally from the PHAR of PHPMD 3 (CI installs the latest 3.x):
+
+```bash
+curl -sSL --create-dirs -o build/phpmd/phpmd.phar \
+    https://github.com/phpmd/phpmd/releases/download/3.0.0/phpmd.phar
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev \
+    php build/phpmd/phpmd.phar analyze src --ruleset phpmd.xml
+```
+
 ### Dependencies
 
 In a pull request, [composer-dependency-analyser](https://github.com/shipmonk-rnd/composer-dependency-analyser)
