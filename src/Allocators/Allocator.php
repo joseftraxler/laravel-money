@@ -27,14 +27,7 @@ class Allocator implements \JosefTraxler\LaravelMoney\Contracts\Allocator
     {
         $ratios = self::integerRatios($ratios);
         $total = self::sum(...$ratios);
-        if (count($ratios) === 1) {
-            return [$cents];
-        }
-        if ($cents === '0') {
-            return array_fill(0, count($ratios), '0');
-        }
-
-        $negative = bccomp($cents, '0', scale: 0) < 0;
+        $negative = str_starts_with($cents, '-');
 
         if ($negative) {
             $cents = bcsub('0', $cents, scale: 0);
@@ -62,7 +55,8 @@ class Allocator implements \JosefTraxler\LaravelMoney\Contracts\Allocator
             );
         }
 
-        return array_values($parts);
+        /** @var non-empty-list<numeric-string> $parts in the order of the ratios, whose keys it keeps */
+        return $parts;
     }
 
     /**
@@ -74,10 +68,10 @@ class Allocator implements \JosefTraxler\LaravelMoney\Contracts\Allocator
      */
     private static function integerRatios(array $ratios): array
     {
-        $decimalPlaces = 0;
-        foreach ($ratios as $ratio) {
-            $decimalPlaces = max($decimalPlaces, strlen(explode('.', $ratio, limit: 2)[1] ?? ''));
-        }
+        $decimalPlaces = max(array_map(
+            static fn (string $ratio): int => strlen(explode('.', $ratio)[1] ?? ''),
+            $ratios,
+        ));
         $factor = bcpow('10', (string) $decimalPlaces, scale: 0);
         return array_map(static fn (string $ratio): string => bcmul($ratio, $factor, scale: 0), $ratios);
     }

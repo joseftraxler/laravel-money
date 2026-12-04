@@ -122,7 +122,7 @@ final class MoneyAmount implements DataAwareRule, ValidationRule, ValidatorAware
      * where a bound in decimal notation is a number and another one a field ("money:EUR,lte:price"), without
      * the currency parameter the currency is the default one ("money" or "money:gt:0").
      *
-     * @param array<array-key, string> $parameters
+     * @param list<string> $parameters
      *
      * @throws InvalidConfigurationException when there is no currency parameter and no default currency
      * @throws InvalidRuleException when a comparison is unknown, has no bound or a number not in decimal notation
@@ -131,7 +131,6 @@ final class MoneyAmount implements DataAwareRule, ValidationRule, ValidatorAware
      */
     public static function fromParameters(array $parameters): self
     {
-        $parameters = array_values($parameters);
         // a field name with a colon is not supported, a parameter with a colon is a comparison
         $currency = isset($parameters[0]) && ! str_contains($parameters[0], ':') ? array_shift($parameters) : null;
 
@@ -280,67 +279,125 @@ final class MoneyAmount implements DataAwareRule, ValidationRule, ValidatorAware
         $amount = $value instanceof Contracts\Money ? $value->getDecimal() : self::amountOf($value);
         $currency = $this->resolveCurrency($attribute);
         // the placeholders are empty when they are unknown, the invalid value of the currency from the input is not shown
-        $replace = $currency === null
-            ? ['currency' => '', 'precision' => '', 'value' => '', 'decimal' => '', 'other' => '']
-            : ['currency' => $currency->getCode(), 'precision' => (string) $currency->getPrecision(), 'value' => '', 'decimal' => '', 'other' => ''];
+        $replace = [
+            'currency' => (string) $currency?->getCode(),
+            'precision' => (string) $currency?->getPrecision(),
+            'value' => '',
+            'decimal' => '',
+            'other' => '',
+        ];
 
         if ($amount === null) {
-            return ['key' => 'money::validation.amount', 'number' => 0, 'replace' => $replace];
+            return self::failed('amount', $replace);
         }
         // money in another currency than the rule fails as an invalid currency, as money of a bound does
         if ($currency === null || ($value instanceof Contracts\Money && ! $value->getCurrency()->equals($currency))) {
-            return ['key' => 'money::validation.currency', 'number' => 0, 'replace' => $replace];
+            return self::failed('currency', $replace);
         }
 
         // the same check as Money::fromDecimal() does for a string, zeros beyond the precision do not change the amount
         $precision = $currency->getPrecision();
         if (Calculator::hasDigitsBeyond($amount, $precision)) {
-            return ['key' => 'money::validation.decimal_places', 'number' => $precision, 'replace' => $replace];
+            return self::failed('decimal_places', $replace, number: $precision);
         }
 
-        if ($this->comparisons === []) {
-            return null;
-        }
         $money = Money::fromDecimal($amount, $currency);
         foreach ($this->comparisons as [$comparison, $bound]) {
-            $other = '';
-            if ($bound instanceof FieldReference) {
-                $field = self::withKeysOf($bound->field, $attribute);
-                $other = $this->validator instanceof Validator ? $this->validator->getDisplayableAttribute($field) : $field;
-                // the value of the field is input in the currency of the amount with the same rules, a missing field
-                // (e.g. a typo in its name) fails instead of turning the comparison off
-                $bound = Arr::has($this->data, $field) ? self::otherAmount(Arr::get($this->data, $field), $currency) : false;
-                if ($bound === false) {
-                    return ['key' => 'money::validation.comparison_invalid', 'number' => 0, 'replace' => [...$replace, 'other' => $other]];
-                }
-            } elseif ($bound instanceof Closure) {
-                $result = $bound($money, $this->data);
-                // the bound may come from the input, e.g. from the state of another field in Filament
-                $bound = $result === null || $result === '' ? null : self::tryBound($result) ?? false;
-                if ($bound === false) {
-                    return ['key' => 'money::validation.bound_invalid', 'number' => 0, 'replace' => $replace];
-                }
-            }
-            // an empty field or callback leaves the comparison to the required rule of the bound
-            if ($bound === null) {
-                continue;
-            }
-
-            $decimal = self::boundOf($bound, $money);
-            // money in another currency is a bound for another currency than the one of the input
-            if ($decimal === null) {
-                return ['key' => 'money::validation.currency', 'number' => 0, 'replace' => $replace];
-            }
-            if (! self::holds($comparison, Calculator::compareDecimals($money->getDecimal(), $decimal))) {
-                return [
-                    'key' => 'money::validation.' . $comparison,
-                    'number' => 0,
-                    'replace' => [...$replace, 'value' => self::humanReadable($decimal, $currency), 'decimal' => $decimal, 'other' => $other],
-                ];
+            $failure = $this->comparisonFailure($comparison, $bound, $attribute, $money, $replace);
+            if ($failure !== null) {
+                return $failure;
             }
         }
 
         return null;
+    }
+
+    /**
+     * The failure of a comparison of the money with its bound, null when it holds or the bound is empty.
+     *
+     * @param TComparison $comparison
+     * @param numeric-string|Contracts\Money|FieldReference|TBoundCallback $bound
+     * @param TReplace $replace
+     * @return array{key: string, number: int, replace: TReplace}|null
+     */
+    private function comparisonFailure(
+        string $comparison,
+        string|Contracts\Money|FieldReference|Closure $bound,
+        string $attribute,
+        Money $money,
+        array $replace,
+    ): ?array {
+        $other = '';
+        if ($bound instanceof FieldReference) {
+            $field = self::withKeysOf($bound->field, $attribute);
+            $other = $this->validator instanceof Validator ? $this->validator->getDisplayableAttribute($field) : $field;
+            $bound = $this->fieldBound($field, $money->getCurrency());
+            if ($bound === false) {
+                return self::failed('comparison_invalid', [...$replace, 'other' => $other]);
+            }
+        } elseif ($bound instanceof Closure) {
+            $bound = $this->callbackBound($bound, $money);
+            if ($bound === false) {
+                return self::failed('bound_invalid', $replace);
+            }
+        }
+        // an empty field or callback leaves the comparison to the required rule of the bound
+        if ($bound === null) {
+            return null;
+        }
+
+        $decimal = self::boundOf($bound, $money);
+        // money in another currency is a bound for another currency than the one of the input
+        if ($decimal === null) {
+            return self::failed('currency', $replace);
+        }
+        if (self::holds($comparison, Calculator::compareDecimals($money->getDecimal(), $decimal))) {
+            return null;
+        }
+
+        return self::failed($comparison, [
+            ...$replace,
+            'value' => self::humanReadable($decimal, $money->getCurrency()),
+            'decimal' => $decimal,
+            'other' => $other,
+        ]);
+    }
+
+    /**
+     * The value of another field as a bound, input in the currency of the amount with the same rules; a missing field
+     * (e.g. a typo in its name) fails instead of turning the comparison off.
+     *
+     * @return numeric-string|false|null
+     */
+    private function fieldBound(string $field, Contracts\Currency $currency): string|false|null
+    {
+        return Arr::has($this->data, $field) ? self::otherAmount(Arr::get($this->data, $field), $currency) : false;
+    }
+
+    /**
+     * The bound returned by a callback, which may come from the input, e.g. from the state of another field
+     * in Filament; null for an empty bound and false for a bound that is neither money nor an amount.
+     *
+     * @param TBoundCallback $callback
+     * @return numeric-string|Contracts\Money|false|null
+     */
+    private function callbackBound(Closure $callback, Money $money): string|Contracts\Money|false|null
+    {
+        $result = $callback($money, $this->data);
+        return match (true) {
+            $result === null, $result === '' => null,
+            $result instanceof Contracts\Money => $result,
+            default => self::amountOf($result) ?? false,
+        };
+    }
+
+    /**
+     * @param TReplace $replace
+     * @return array{key: string, number: int, replace: TReplace}
+     */
+    private static function failed(string $key, array $replace, int $number = 0): array
+    {
+        return ['key' => 'money::validation.' . $key, 'number' => $number, 'replace' => $replace];
     }
 
     /**
@@ -374,16 +431,6 @@ final class MoneyAmount implements DataAwareRule, ValidationRule, ValidatorAware
             is_string($value) && Calculator::isAmountNotation($value) => $value,
             default => null,
         };
-    }
-
-    /**
-     * A bound returned by a callback, null when it is neither money nor an amount.
-     *
-     * @return numeric-string|Contracts\Money|null
-     */
-    private static function tryBound(mixed $bound): string|Contracts\Money|null
-    {
-        return $bound instanceof Contracts\Money ? $bound : self::amountOf($bound);
     }
 
     /**

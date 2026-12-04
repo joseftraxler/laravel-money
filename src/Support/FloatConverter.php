@@ -32,9 +32,6 @@ final class FloatConverter
     public static function toDecimal(float $number): string
     {
         Assert::thatFloat($number)->isFinite();
-        if ($number === 0.0) {
-            return '0';
-        }
 
         // the number is significant × 10^exponent, e.g. "1005" × 10^-3 for "1.00500000000000e+0"
         [$mantissa, $exponent] = explode('e', sprintf('%.14e', abs($number)));

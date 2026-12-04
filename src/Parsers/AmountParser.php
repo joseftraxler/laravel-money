@@ -49,7 +49,7 @@ class AmountParser implements \JosefTraxler\LaravelMoney\Contracts\AmountParser
      * The currency format and the number format by the locale and the currency code; the parser is bound
      * as a singleton, so they are created once per process.
      *
-     * @var array<string, array{Format, Format}>
+     * @var array<string, array<string, array{Format, Format}>>
      */
     private array $formats = [];
 
@@ -61,7 +61,8 @@ class AmountParser implements \JosefTraxler\LaravelMoney\Contracts\AmountParser
      */
     public function parse(string $amount, Currency $currency, string $locale): string
     {
-        [$currencyFormat, $numberFormat] = $this->formats[$locale . ':' . $currency->getCode()] ??= $this->formats($currency, $locale);
+        [$currencyFormat, $numberFormat] = $this->formats[$locale][$currency->getCode()]
+            ??= $this->formats($currency, $locale);
         // the currencies are not cached with the formats, the symbol of the bound formatter may change
         $currencies = self::alternatives(...array_map(self::withoutBidiMarks(...), $this->currencies($locale, $currency)));
 
@@ -286,12 +287,12 @@ class AmountParser implements \JosefTraxler\LaravelMoney\Contracts\AmountParser
         if (count($groups) === 1) {
             return true;
         }
-        [$primary, $secondary] = $groupSizes;
         $higherGroups = array_slice($groups, 0, -1);
 
-        return strlen($groups[count($groups) - 1]) === $primary
+        // a size of zero (no secondary size) never fits, as a group has at least one digit
+        return strlen($groups[count($groups) - 1]) === $groupSizes[0]
             && array_any(
-                array_unique(array_filter([$primary, $secondary])),
+                $groupSizes,
                 static fn (int $size): bool => strlen($higherGroups[0]) <= $size
                     && array_all(array_slice($higherGroups, 1), static fn (string $group): bool => strlen($group) === $size),
             );
@@ -314,9 +315,7 @@ class AmountParser implements \JosefTraxler\LaravelMoney\Contracts\AmountParser
 
     private static function alternatives(string ...$strings): string
     {
-        $strings = array_unique(array_filter($strings, static fn (string $string): bool => $string !== ''));
-        // longer strings first, so that e.g. "US$" is matched before "$"
-        usort($strings, static fn (string $a, string $b): int => strlen($b) <=> strlen($a));
+        $strings = array_filter($strings, static fn (string $string): bool => $string !== '');
         return implode('|', array_map(static fn (string $string): string => preg_quote($string, '/'), $strings));
     }
 

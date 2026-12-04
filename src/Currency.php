@@ -14,10 +14,10 @@ class Currency implements Contracts\Currency
     /** @var non-empty-string */
     private readonly string $code;
 
-    /** @param non-empty-string $code */
+    /** @param non-empty-string $code an uppercase code */
     final private function __construct(string $code)
     {
-        $this->code = strtoupper($code);
+        $this->code = $code;
     }
 
     /**

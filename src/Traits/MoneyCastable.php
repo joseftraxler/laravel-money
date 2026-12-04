@@ -22,7 +22,7 @@ trait MoneyCastable
      * is always built by AsMoney, so it does not depend on the class using the trait, and there are only as many casts
      * as the definitions in the models (times the default currencies used).
      *
-     * @var array<string, CastsAttributes<Contracts\Money, Contracts\Money>>
+     * @var array<string, array<string, CastsAttributes<Contracts\Money, Contracts\Money>>>
      */
     private static array $castsByDefinition = [];
 
@@ -38,7 +38,8 @@ trait MoneyCastable
 
         // an invalid definition is not stored, so it throws the exception again, the separator cannot be
         // in an argument (unlike a comma in an argument of a direct call)
-        return self::$castsByDefinition[$currency . "\0" . implode("\0", $arguments)] ??= self::createCast($currency, $arguments);
+        return self::$castsByDefinition[$currency ?? ''][implode("\0", $arguments)]
+            ??= self::createCast($currency, $arguments);
     }
 
     /**

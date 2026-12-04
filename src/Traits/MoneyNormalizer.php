@@ -66,10 +66,7 @@ trait MoneyNormalizer
             return $normalized;
         }
         $sign = $normalized[0] === '-' ? '-' : '';
-        $digits = ltrim($normalized, '-');
-        if (strlen($digits) < $precision + 1) {
-            $digits = str_pad($digits, $precision + 1, '0', STR_PAD_LEFT);
-        }
+        $digits = str_pad(ltrim($normalized, '-'), $precision + 1, '0', STR_PAD_LEFT);
 
         /** @var numeric-string */
         return $sign . substr_replace($digits, '.', strlen($digits) - $precision, length: 0);
@@ -114,11 +111,7 @@ trait MoneyNormalizer
         }
         $parts[1] ??= '0';
 
-        $parts[1] = match (true) {
-            strlen($parts[1]) === $precision => $parts[1],
-            strlen($parts[1]) > $precision => substr($parts[1], 0, $precision),
-            default => str_pad($parts[1], $precision, '0', STR_PAD_RIGHT),
-        };
+        $parts[1] = substr(str_pad($parts[1], $precision, '0', STR_PAD_RIGHT), 0, $precision);
 
         // converts negative zero to positive zero
         if (trim($parts[0] . $parts[1], '0') === '-') {
