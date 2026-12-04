@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<!--
+    PHPMD runs in CI (the job phpmd in .github/workflows/CI.yml) and locally (see CONTRIBUTING.md),
+    only the rules of the complexity useful for the package, with the default thresholds of PHPMD 3
+    (e.g. the cyclomatic complexity 10, the NPath complexity 200)
+-->
+<ruleset name="laravel-money" xmlns="https://phpmd.org/xml/ruleset/1.0.0">
+    <description>The complexity of the code</description>
+    <rule ref="rulesets/codesize.xml/CyclomaticComplexity"/>
+    <rule ref="rulesets/codesize.xml/NPathComplexity"/>
+    <rule ref="rulesets/codesize.xml/ExcessiveMethodLength"/>
+    <rule ref="rulesets/codesize.xml/ExcessiveParameterList"/>
+    <rule ref="rulesets/codesize.xml/ExcessiveClassComplexity"/>
+    <rule ref="rulesets/design.xml/EvalExpression"/>
+    <rule ref="rulesets/design.xml/ExitExpression"/>
+    <rule ref="rulesets/design.xml/GotoStatement"/>
+    <rule ref="rulesets/design.xml/DevelopmentCodeFragment"/>
+    <rule ref="rulesets/design.xml/DepthOfInheritance"/>
+</ruleset>
