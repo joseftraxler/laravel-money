@@ -397,7 +397,7 @@ Classes and methods marked `@internal` are meant only for the package and may ch
 - the named constructors of the exceptions ([renamed](#renamed-named-constructors) in 2.x) – to create an exception,
   e.g. in a test, use its constructor, e.g. `new InvalidNumberException('Invalid amount.')`,
 - the classes in `JosefTraxler\LaravelMoney\Support` (`Assert`, `Calculator`, `FloatConverter`, `Iso4217`,
-  `MoneyInstance` and the classes in `Support\Assertions` and `Support\Rules`),
+  `Messages`, `MoneyInstance` and the classes in `Support\Assertions` and `Support\Rules`),
 - the casts created by `MoneyCastBuilder` (`Casts\MoneyCast` and `Casts\DecimalSerializedMoneyCast`) and the classes
   of the Livewire integration registered by the package (`MoneySynth`, `LivewireIntegrationServiceProvider`
   and `Assertions\Meta`),
