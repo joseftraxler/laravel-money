@@ -105,6 +105,13 @@ final class MoneyHumanReadableTest extends TestCase
         return str_replace(' ', "\u{00A0}", $string);
     }
 
+    public function testFormatsMoneyWithThePrecisionOfTheConfiguration(): void
+    {
+        $this->app->make('config')->set('money.currencies.XAH.precision', 3);
+
+        $this->assertSame(self::nbsp('XAH 1,234.500'), Money::fromDecimal('1234.5', 'XAH')->toHumanReadable('en'));
+    }
+
     public function testConvertsToHumanReadableString(): void
     {
         $this->assertSame('€100.00', (string) Money::EUR(100));
@@ -140,5 +147,23 @@ final class MoneyHumanReadableTest extends TestCase
     {
         $this->assertSame('€0.001', Formatters\MoneyFormatter::humanReadableDecimal('0.001', Currency::of('EUR')));
         $this->assertSame('€0.0001', Formatters\MoneyFormatter::humanReadableDecimal('0.0001', Currency::of('EUR')));
+    }
+
+    public function testGivesTheFormattersOfTheLocaleAndTheCurrencyToASubclass(): void
+    {
+        $formatter = new class () extends Formatters\MoneyFormatter {
+            public function humanReadable(Contracts\Money $money, ?string $locale = null): string
+            {
+                return (string) self::currencyFormatter($locale, $money->getCurrency())->format(1234.5);
+            }
+
+            public function humanReadableAmount(Contracts\Money $money, ?string $locale = null): string
+            {
+                return (string) self::decimalFormatter($locale, $money->getCurrency())->format(1234.5);
+            }
+        };
+
+        $this->assertSame('€1,234.50', $formatter->humanReadable(Money::EUR(1), 'en'));
+        $this->assertSame('1,234.500', $formatter->humanReadableAmount(Money::BHD(1), 'en'));
     }
 }

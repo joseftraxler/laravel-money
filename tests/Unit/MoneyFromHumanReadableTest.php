@@ -473,6 +473,31 @@ final class MoneyFromHumanReadableTest extends TestCase
         $this->assertSame('-1234.56', Money::fromHumanReadable('1,234.56-', 'EUR', 'en_US')->getDecimal());
     }
 
+    public function testReadsTheFormatsOfANewParserWithoutATrailingSign(): void
+    {
+        // a new parser reads the formats of the locale again, which the bound one has cached
+        $this->bindParser(new AmountParser());
+
+        $this->expectException(InvalidNumberException::class);
+        $this->expectExceptionMessage('Amount must be a number in the format of the locale "en_US", "5-" given.');
+
+        Money::fromHumanReadable('5-', 'EUR', 'en_US');
+    }
+
+    public function testAcceptsAStraightApostropheForTheTypographicOneOfASubclass(): void
+    {
+        $this->bindParser(new class () extends AmountParser {
+            protected function decimalFormatter(string $locale, Contracts\Currency $currency): \NumberFormatter
+            {
+                $formatter = parent::decimalFormatter($locale, $currency);
+                $formatter->setSymbol(\NumberFormatter::GROUPING_SEPARATOR_SYMBOL, "\u{2019}");
+                return $formatter;
+            }
+        });
+
+        $this->assertSame('1234.50', Money::fromHumanReadable("1'234.50", 'EUR', 'en_US')->getDecimal());
+    }
+
     public function testIgnoresAnEmptyCurrencyOfASubclass(): void
     {
         $this->bindParser(new class () extends AmountParser {

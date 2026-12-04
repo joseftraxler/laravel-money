@@ -315,6 +315,14 @@ final class MoneyOperationsTest extends TestCase
         $this->assertSame($expected, Money::USD($amount)->multiply($multiplier, $mode)->getDecimal());
     }
 
+    public function testRoundsAProductBeyondTheRangeOfFloats(): void
+    {
+        // the product -10^-401 is zero as a float, but it is negative
+        $multiplier = '-0.' . str_repeat('0', 400) . '1';
+
+        $this->assertSame('-0.01', Money::USD('0.01')->multiply($multiplier, RoundMode::Down)->getDecimal());
+    }
+
     /**
      * @param numeric-string $amount
      * @param numeric-string $divisor
