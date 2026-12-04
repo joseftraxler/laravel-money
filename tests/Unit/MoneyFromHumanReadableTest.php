@@ -407,6 +407,60 @@ final class MoneyFromHumanReadableTest extends TestCase
         Money::fromHumanReadable('€1,234.56', 'EUR', 'en_US');
     }
 
+    public function testDoesNotReadTheGroupingDotOfTheCurrencyFormatOfASubclassAsTheDecimalSeparator(): void
+    {
+        $this->bindParser(new class () extends AmountParser {
+            protected function currencyFormatter(string $locale, Contracts\Currency $currency): \NumberFormatter
+            {
+                $formatter = parent::currencyFormatter($locale, $currency);
+                $formatter->setSymbol(\NumberFormatter::MONETARY_GROUPING_SEPARATOR_SYMBOL, '.');
+                return $formatter;
+            }
+        });
+
+        $this->assertSame('1234.00', Money::fromHumanReadable('1.234', 'CZK', 'cs_CZ')->getDecimal());
+    }
+
+    public function testDoesNotReadTheGroupingDotOfTheNumberFormatOfASubclassAsTheDecimalSeparator(): void
+    {
+        $this->bindParser(new class () extends AmountParser {
+            protected function decimalFormatter(string $locale, Contracts\Currency $currency): \NumberFormatter
+            {
+                $formatter = parent::decimalFormatter($locale, $currency);
+                $formatter->setSymbol(\NumberFormatter::GROUPING_SEPARATOR_SYMBOL, '.');
+                return $formatter;
+            }
+        });
+
+        $this->assertSame('1234.00', Money::fromHumanReadable('1.234 Kč', 'CZK', 'cs_CZ')->getDecimal());
+    }
+
+    public function testParsesTheTrailingMinusSignOfTheNumberFormatOfASubclass(): void
+    {
+        $this->bindParser(new class () extends AmountParser {
+            protected function decimalFormatter(string $locale, Contracts\Currency $currency): \NumberFormatter
+            {
+                $formatter = parent::decimalFormatter($locale, $currency);
+                $formatter->setPattern('#,##0.00;#,##0.00-');
+                return $formatter;
+            }
+        });
+
+        $this->assertSame('-1234.56', Money::fromHumanReadable('1,234.56-', 'EUR', 'en_US')->getDecimal());
+    }
+
+    public function testIgnoresAnEmptyCurrencyOfASubclass(): void
+    {
+        $this->bindParser(new class () extends AmountParser {
+            protected function currencies(string $locale, Contracts\Currency $currency): array
+            {
+                return [...parent::currencies($locale, $currency), ''];
+            }
+        });
+
+        $this->assertSame('1234.00', Money::fromHumanReadable('1.234', 'EUR', 'en_DE')->getDecimal());
+    }
+
     /**
      * Binds the parser in the container as an application does before the first use of the facade.
      */
