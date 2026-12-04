@@ -49,7 +49,7 @@ The amount passes as
 - a finite float, which is used with [15 significant digits](creating-money.md#numeric-strings-are-recommended)
   like by `Money::fromDecimal()`, e.g. from Filament's `TextInput::numeric()`. Unlike `Money::fromDecimal()`,
   the rule does not round it, `19.999` fails for EUR as `"19.999"` does,
-- money in the currency of the rule (e.g. the state of a Livewire component or a Filament form), which is compared
+- money in the currency of the rule (e.g. the state of a Livewire component), which is compared
   by its decimal, money in another currency fails as an invalid currency.
 
 It fails with a message for a value that is not a number in decimal notation (e.g. `"1e2"`, `"19,99"`, `" 12"`,
@@ -337,10 +337,10 @@ by the keys of the asterisks in order (`meta.currencies.0` for `lines.0.amount`)
 ## Livewire and Filament
 
 The rule accepts money, so it validates the state of a [Livewire](integrations/livewire.md#validation) component
-or a [Filament](integrations/filament.md) form with money as well as an amount. `numeric` fails for money and the size
-rules of Laravel compare the length of its text, so compare money in the rule. Filament validates its fields
-by the rules of Laravel, see [Filament](integrations/filament.md) for the currency from another field, comparisons
-with another field and a cast with a currency column.
+with money as well as an amount. `numeric` fails for money and the size rules of Laravel compare the length of its
+text, so compare money in the rule. Filament validates its fields by the rules of Laravel, see
+[Filament](integrations/filament.md) for forms of models with a money cast, the currency from another field,
+comparisons with another field and a cast with a currency column.
 
 ## Messages and translations
 

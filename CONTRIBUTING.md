@@ -97,17 +97,21 @@ Allowed findings (e.g. the optional Livewire) are ignored with a reason in its c
 The integrations with optional extensions (`src/Integrations`, e.g. Livewire) are not tested with the package
 itself, but in a Laravel application built from `laravel/laravel` in `build/app` (ignored by Git), which installs
 the package from this directory and registers it by the package discovery. Their tests are in `tests/Application`
-and require 100 % line coverage of `src/Integrations`:
+and require 100 % line coverage of `src/Integrations`. The forms of Filament (`tests/Application/Filament`) are tested
+only after the upgrade, which installs Filament 5, and they are skipped without it:
 
 ```bash
 composer test-app          # builds the application with Laravel 12 and Livewire 3 and runs the tests with coverage
-composer test-app-upgrade  # upgrades it to Laravel 13 and Livewire 4 and runs the tests again without coverage
+composer test-app-upgrade  # upgrades it to Laravel 13, Livewire 4 and Filament 5 and runs the tests again without
+                           # coverage, a skipped test fails
 composer stan-app          # static analysis of src/Integrations with the dependencies of the application
 ```
 
 The versions can be given to the scripts in `bin`, e.g. `bin/build-test-app '^13.0' '^4.0'` and then `bin/test-app`
-(`bin/test-app --no-coverage` runs the tests without a coverage driver). Laravel 12 does not support PHP 8.6,
-so build it with PHP 8.5 and upgrade it with PHP 8.6, as CI does, in the development images of both versions:
+(`bin/test-app --no-coverage` runs the tests without a coverage driver), `bin/upgrade-test-app '^13.0' '^4.0' '^5.0'`
+takes the version of Filament as the third one. Laravel 12 does not support PHP 8.6, so build it with PHP 8.5
+and upgrade it with PHP 8.6, as CI does, in the development images of both versions (Filament needs the extension
+zip, which images built before it was added to `Dockerfile` do not have):
 
 ```bash
 docker build --build-arg PHP_VERSION=8.5 -t laravel-money-dev:8.5 .

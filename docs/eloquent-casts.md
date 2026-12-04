@@ -257,8 +257,9 @@ gets the decimal too. Another value than `serialize` after the storage throws `I
 A cast [built by `AsMoney`](#building-the-cast) gets the option by `serializedAsDecimal()`.
 
 Filament fills a form by `attributesToArray()`, so a field of such an attribute gets the decimal as a string instead
-of `Money`. Saving the field into a cast with a currency column still needs `Money`, see
-[a currency column in Filament](integrations/filament.md#currency-column).
+of `Money`. Saving the field into a cast in cents or with a currency column still needs `Money`, see
+[forms of models with a money cast](integrations/filament.md#forms-of-models-with-a-money-cast) and
+[a currency column](integrations/filament.md#currency-column) in Filament.
 
 ## Building the cast
 

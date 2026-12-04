@@ -76,6 +76,7 @@ jobs:
 
     # the integrations are tested in a Laravel application built from laravel/laravel, which installs the package
     # from the checkout, first with Laravel 12 and Livewire 3, then upgraded to Laravel 13 and Livewire 4
+    # with Filament 5
     integrations:
         if: "!contains(github.event.head_commit.message, '[skip ci]')"
         runs-on: ubuntu-latest
@@ -106,19 +107,21 @@ jobs:
             -   name: Run static analysis
                 run: vendor/bin/phpstan analyse -c phpstan.app.neon --no-progress
 
-            # the coverage is measured on PHP 8.5, PCOV may not be released for PHP 8.6 yet
+            # the coverage is measured on PHP 8.5, PCOV may not be released for PHP 8.6 yet;
+            # zip is required by Filament
             -   name: Setup PHP 8.6
                 uses: shivammathur/setup-php@v2
                 with:
                     php-version: '8.6'
-                    extensions: bcmath, intl, mbstring, pdo_sqlite, sqlite3, fileinfo, dom, xml, curl
+                    extensions: bcmath, intl, mbstring, pdo_sqlite, sqlite3, fileinfo, dom, xml, curl, zip
                     coverage: none
 
-            -   name: Upgrade the test application to Laravel 13 and Livewire 4
-                run: bin/upgrade-test-app '^13.0' '^4.0'
+            -   name: Upgrade the test application to Laravel 13 and Livewire 4 with Filament 5
+                run: bin/upgrade-test-app '^13.0' '^4.0' '^5.0'
 
+            # the tests of Filament are skipped without it, so a skipped test fails the run after the upgrade
             -   name: Run tests after the upgrade
-                run: bin/test-app --no-coverage
+                run: bin/test-app --no-coverage --fail-on-skipped
 
             -   name: Run static analysis after the upgrade
                 run: vendor/bin/phpstan analyse -c phpstan.app.neon --no-progress
