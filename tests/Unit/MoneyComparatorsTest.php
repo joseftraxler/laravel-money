@@ -41,6 +41,13 @@ final class MoneyComparatorsTest extends TestCase
         $this->assertSame(-1, Money::EUR(1)->compare(Money::EUR(2)));
     }
 
+    public function testComparesAmountsBeyondTheIntRange(): void
+    {
+        // the cents differ by one, but they are equal as floats
+        $this->assertTrue(Money::USD('99999999999999999.99')->lessThan(Money::USD('100000000000000000.00')));
+        $this->assertSame(1, Money::USD('100000000000000000.00')->compare(Money::USD('99999999999999999.99')));
+    }
+
     public function testIsSameCurrencyWithoutArguments(): void
     {
         $this->assertTrue(Money::EUR(1)->isSameCurrency());

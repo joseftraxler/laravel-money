@@ -92,6 +92,16 @@ final class MoneyCastsTest extends TestCase
         $this->assertSame(Currency::of(TestExampleCurrencyEnum::USD), $money->getCurrency());
     }
 
+    public function testCastsCentsBeyondTheIntRangeFromTheDatabase(): void
+    {
+        $money = self::fromDatabase([
+            'paid_in_cents' => '100000000000000000000',
+            'paid_in_cents_currency' => TestExampleCurrencyEnum::USD->value,
+        ])->paid_in_cents;
+
+        $this->assertSame('1000000000000000000.00', $money->getDecimal());
+    }
+
     // e.g. MySQL returns a DECIMAL(10,2) column as a string with decimal places, cents belong in an integer column
     #[TestWith(['150.00'])]
     #[TestWith(['150.50'])]
