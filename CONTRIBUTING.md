@@ -21,7 +21,8 @@ CI requires 100 % line coverage:
 composer coverage
 ```
 
-Run static analysis:
+Run static analysis, which also reports the use of APIs marked `@deprecated` in PHP, Laravel and other dependencies
+(by [phpstan-deprecation-rules](https://github.com/phpstan/phpstan-deprecation-rules)):
 
 ```bash
 composer stan
@@ -57,6 +58,15 @@ In a pull request, [Infection](https://infection.github.io/) mutates the changed
 in the job `mutation-testing` in `CI.yml`. It is informative only, it does not fail the checks: escaped mutants
 (that no test kills) are annotated on their lines in "Files changed", the statistics are in the job summary.
 Equivalent mutants (that cannot change the behavior) are ignored in the configuration of Infection in `CI.yml`.
+
+### Dependencies
+
+In a pull request, [composer-dependency-analyser](https://github.com/shipmonk-rnd/composer-dependency-analyser)
+checks in the job `dependencies` in `CI.yml` that the code uses only the packages and extensions required
+in `composer.json` (those used in `src` in `require`, those used only in `tests` in `require-dev`) and that
+every package in `require` is used. It is informative only, it does not fail the checks, its findings are
+in the job summary.
+Allowed findings (e.g. the optional Livewire) are ignored with a reason in its configuration in `CI.yml`.
 
 ### Integrations
 

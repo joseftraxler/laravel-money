@@ -122,30 +122,27 @@ class LaravelMoneyServiceProvider extends ServiceProvider
      */
     private function registerRequestMacro(): void
     {
-        // illuminate/http is not a dependency of the package, but a part of every Laravel application
-        if (class_exists(Request::class)) {
-            Request::macro('money', function (string $key, string|Contracts\Currencyable|null $currency = null, ?string $currencyField = null): ?Money {
-                $amount = $this->input($key);
-                if ($amount === null || $amount === '') {
-                    return null;
-                }
-                if (! is_int($amount) && ! is_float($amount) && ! is_string($amount)) {
-                    throw InvalidNumberException::becauseAmountIsNotInDecimalNotation(get_debug_type($amount));
-                }
+        Request::macro('money', function (string $key, string|Contracts\Currencyable|null $currency = null, ?string $currencyField = null): ?Money {
+            $amount = $this->input($key);
+            if ($amount === null || $amount === '') {
+                return null;
+            }
+            if (! is_int($amount) && ! is_float($amount) && ! is_string($amount)) {
+                throw InvalidNumberException::becauseAmountIsNotInDecimalNotation(get_debug_type($amount));
+            }
 
-                $currency ??= $currencyField !== null
-                    ? $this->input($currencyField)
-                    : MoneyDataProviderFacade::defaultCurrency() ?? throw InvalidConfigurationException::becauseDefaultCurrencyIsMissing();
-                if (! is_string($currency) && ! $currency instanceof Contracts\Currencyable) {
-                    throw InvalidCurrencyException::becauseCurrencyIsNeitherCodeNorCurrencyable($currency);
-                }
-                if ($currency === '') {
-                    throw InvalidCurrencyException::becauseCodeIsNotIso4217($currency);
-                }
+            $currency ??= $currencyField !== null
+                ? $this->input($currencyField)
+                : MoneyDataProviderFacade::defaultCurrency() ?? throw InvalidConfigurationException::becauseDefaultCurrencyIsMissing();
+            if (! is_string($currency) && ! $currency instanceof Contracts\Currencyable) {
+                throw InvalidCurrencyException::becauseCurrencyIsNeitherCodeNorCurrencyable($currency);
+            }
+            if ($currency === '') {
+                throw InvalidCurrencyException::becauseCodeIsNotIso4217($currency);
+            }
 
-                return Money::fromDecimal(is_string($amount) ? Assert::thatAmount($amount)->isInDecimalNotation()->value() : $amount, $currency);
-            });
-        }
+            return Money::fromDecimal(is_string($amount) ? Assert::thatAmount($amount)->isInDecimalNotation()->value() : $amount, $currency);
+        });
     }
 
     private function registerCollectionMacros(): void
