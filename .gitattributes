@@ -8,6 +8,7 @@
 /.gitattributes     export-ignore
 /.gitignore         export-ignore
 /.php-cs-fixer.php  export-ignore
+/.phive             export-ignore
 /CODEOWNERS         export-ignore
 /Dockerfile         export-ignore
 /infection.json5    export-ignore

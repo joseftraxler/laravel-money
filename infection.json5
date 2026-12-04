@@ -1,5 +1,5 @@
-// Infection runs only in CI (the job mutation-testing in .github/workflows/CI.yml); equivalent mutants
-// (that cannot change the behavior) are ignored here with a reason
+// Infection runs in CI (the job mutation-testing in .github/workflows/CI.yml) and locally (see CONTRIBUTING.md),
+// equivalent mutants (that cannot change the behavior) are ignored here with a reason
 {
     "source": {
         "directories": ["src"],

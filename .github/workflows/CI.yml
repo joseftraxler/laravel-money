@@ -161,19 +161,22 @@ jobs:
                     php-version: '8.5'
                     extensions: bcmath, intl
                     coverage: pcov
+                    tools: phive
 
             -   name: Install composer
                 if: steps.changes.outputs.changed == 'true'
                 continue-on-error: true
                 run: composer install --prefer-dist --no-interaction --no-progress
 
-            # Infection is installed only here, it is not a dependency of the package
+            # Infection is not a dependency of the package, its PHAR is installed by Phive (.phive/phars.xml),
+            # verified by the GPG key of Infection
             -   name: Install Infection
                 if: steps.changes.outputs.changed == 'true'
                 continue-on-error: true
-                run: |
-                    composer config allow-plugins.infection/extension-installer true
-                    composer require --dev --no-interaction --no-progress "infection/infection:^0.35"
+                env:
+                    # the releases are looked up by the GitHub API, whose limit without a token is low
+                    GITHUB_AUTH_TOKEN: ${{ github.token }}
+                run: phive --no-progress install --trust-gpg-keys C6D76C329EBADE2FB9C458CFC5095986493B4AA0
 
             # every mutant of a changed line is to be killed, escaped mutants are annotated on their lines,
             # the step does not fail the job
@@ -183,7 +186,7 @@ jobs:
                 env:
                     BASE_REF: ${{ github.base_ref }}
                 run: >-
-                    php -d memory_limit=-1 vendor/bin/infection
+                    php -d memory_limit=-1 tools/infection
                     --only-covering-test-cases
                     --threads=max
                     --git-diff-lines
