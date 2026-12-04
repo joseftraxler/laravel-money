@@ -337,6 +337,7 @@ final class MoneyOperationsTest extends TestCase
     #[TestWith(['0.01', '1000000000000000', RoundMode::TowardsZero, '0.00'], 'towards zero')]
     #[TestWith(['-0.02', '0.9999999999999999', RoundMode::TowardsZero, '-0.02'], 'towards zero, negative')]
     #[TestWith(['0.01', '1000000000000000', RoundMode::HalfUp, '0.00'], 'half up, below half')]
+    #[TestWith(['0.01', '2.00000000000004', RoundMode::HalfUp, '0.00'], 'half up, just below half')]
     #[TestWith(['0.01', '1.999999999999999', RoundMode::HalfDown, '0.01'], 'half down, just above half')]
     #[TestWith(['-0.01', '1.999999999999999', RoundMode::HalfDown, '-0.01'], 'half down, negative just above half')]
     #[TestWith(['0.01', '1.999999999999999', RoundMode::HalfEven, '0.01'], 'half even, just above half')]

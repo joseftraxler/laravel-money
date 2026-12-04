@@ -51,6 +51,8 @@ final class MoneyAllocateTest extends TestCase
         // e.g. cubic metres of water read from meters
         $this->assertSame(['61.73', '38.27'], self::decimals(Money::USD('100')->allocate('12.345', '7.655')));
         $this->assertSame(['0.25', '0.75'], self::decimals(Money::USD('1')->allocate('0.000000000000000001', '0.000000000000000003')));
+        // scaled to integers by 10^19 beyond the int range, the second ratio is greater only beyond the float precision
+        $this->assertSame(['0.00', '0.01'], self::decimals(Money::USD('0.01')->allocate('1', '1.0000000000000000001')));
         $this->assertSame(['0.25', '0.50', '0.25'], self::decimals(Money::USD('1')->allocate('.5', '1.', '+0.5')));
     }
 
@@ -128,6 +130,23 @@ final class MoneyAllocateTest extends TestCase
         $this->assertSame(
             ['666666666666666666.67', '333333333333333333.34'],
             self::decimals(Money::USD('1000000000000000000.01')->allocate(2, 1)),
+        );
+        $this->assertSame(
+            ['-666666666666666666.67', '-333333333333333333.34'],
+            self::decimals(Money::USD('-1000000000000000000.01')->allocate(2, 1)),
+        );
+    }
+
+    public function testGivesTheLeftoverCentsByFractionsBeyondTheIntRange(): void
+    {
+        // the fractions differ by one, but they are equal as floats
+        $this->assertSame(
+            ['0.01', '0.00'],
+            self::decimals(Money::USD('0.01')->allocate('10000000000000000000', '9999999999999999999')),
+        );
+        $this->assertSame(
+            ['0.00', '0.01'],
+            self::decimals(Money::USD('0.01')->allocate('9999999999999999999', '10000000000000000000')),
         );
     }
 

@@ -176,4 +176,12 @@ final class MoneyRoundTest extends TestCase
         $this->assertSame('1.240', Money::BHD('1.235')->round(RoundMode::HalfUp, RoundUnit::TenCents)->getDecimal());
         $this->assertSame('1.000', Money::BHD('1.235')->round(RoundMode::HalfUp, RoundUnit::MajorUnit)->getDecimal());
     }
+
+    public function testRoundsToTheMajorUnitOfAPrecisionBeyondTheIntRange(): void
+    {
+        // the major unit of 10^19 cents is beyond the int range
+        $this->app->make('config')->set('money.currencies.XAE.precision', 19);
+
+        $this->assertSame('2.0000000000000000000', Money::fromDecimal('1.5', 'XAE')->round()->getDecimal());
+    }
 }

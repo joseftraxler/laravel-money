@@ -84,6 +84,20 @@ final class MoneyAmountFieldComparisonTest extends TestCase
         );
     }
 
+    public function testChecksTheComparisonsAfterAnEmptyField(): void
+    {
+        $data = ['price' => '150', 'limit' => ''];
+
+        $this->assertSame(
+            'The price field must not be greater than €100.00.',
+            self::error($data, ['price' => 'money:EUR,gt:limit,max:100']),
+        );
+        $this->assertSame(
+            'The price field must not be greater than €100.00.',
+            self::error($data, ['price' => [MoneyAmount::currency('EUR')->gt(MoneyAmount::field('limit'))->max(100)]]),
+        );
+    }
+
     #[TestWith(['max:1e4'])]
     #[TestWith(['max:1E4'])]
     #[TestWith(['gt:.5'])]

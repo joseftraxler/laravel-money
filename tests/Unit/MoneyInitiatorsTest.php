@@ -226,6 +226,14 @@ final class MoneyInitiatorsTest extends TestCase
         self::assertMoney('2.68', 'EUR', TestExampleMoney::EUR(2.675));
     }
 
+    public function testRoundsFloatsToAPrecisionBeyondTheIntRange(): void
+    {
+        // the float is rounded with a factor of 10^19, which is beyond the int range
+        $this->app->make('config')->set('money.currencies.XAE.precision', 19);
+
+        self::assertMoney('1.5000000000000000000', 'XAE', Money::fromDecimal(1.5, 'XAE'));
+    }
+
     #[TestWith([NAN, 'NAN'])]
     #[TestWith([INF, 'INF'])]
     #[TestWith([-INF, '-INF'])]

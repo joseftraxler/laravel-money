@@ -86,6 +86,7 @@ final class MoneyFromHumanReadableTest extends TestCase
     {
         yield 'symbol after the amount' => ['1 234,56 Kč', 'CZK', 'cs_CZ', '1234.56'];
         yield 'negative with a symbol after the amount' => ['-1 234,56 Kč', 'CZK', 'cs_CZ', '-1234.56'];
+        yield 'symbol with surrounding whitespace' => ['  1 234,56 Kč ', 'CZK', 'cs_CZ', '1234.56'];
         yield 'code before the amount' => ['CZK 10', 'CZK', 'cs_CZ', '10.00'];
         yield 'code after the amount' => ['10 CZK', 'CZK', 'cs_CZ', '10.00'];
         yield 'symbol before the amount' => ['$1,234.56', 'USD', 'en_US', '1234.56'];
@@ -353,6 +354,29 @@ final class MoneyFromHumanReadableTest extends TestCase
         $this->assertSame('1234.56', Money::fromHumanReadable('~1,234.56 euros', 'EUR', 'en_US')->getDecimal());
         $this->assertSame('1234.56', Money::fromHumanReadable('€1,234.56', 'EUR', 'en_US')->getDecimal());
         $this->assertSame('1234.56', Money::fromHumanReadable('1_234.56', 'EUR', 'en_US')->getDecimal());
+    }
+
+    public function testReadsTheMinusSignOfTheFormatsOfASubclassAsNegative(): void
+    {
+        $this->bindParser(new class () extends AmountParser {
+            protected function currencyFormatter(string $locale, Contracts\Currency $currency): \NumberFormatter
+            {
+                $formatter = parent::currencyFormatter($locale, $currency);
+                $formatter->setSymbol(\NumberFormatter::MINUS_SIGN_SYMBOL, "\u{2013}");
+                return $formatter;
+            }
+
+            protected function decimalFormatter(string $locale, Contracts\Currency $currency): \NumberFormatter
+            {
+                $formatter = parent::decimalFormatter($locale, $currency);
+                $formatter->setSymbol(\NumberFormatter::MINUS_SIGN_SYMBOL, "\u{2013}");
+                return $formatter;
+            }
+        });
+
+        $this->assertSame('-1234.56', Money::fromHumanReadable("\u{2013}1 234,56", 'CZK', 'cs_CZ')->getDecimal());
+        $this->assertSame('-1234.56', Money::fromHumanReadable("\u{2013}1 234,56 Kč", 'CZK', 'cs_CZ')->getDecimal());
+        $this->assertSame('-1234.56', Money::fromHumanReadable('-1 234,56', 'CZK', 'cs_CZ')->getDecimal());
     }
 
     #[TestWith(['12.3000', 'EUR', '12.30'], 'zeros beyond the precision')]
