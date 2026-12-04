@@ -58,6 +58,12 @@ In a pull request, [Infection](https://infection.github.io/) mutates the changed
 in the job `mutation-testing` in `CI.yml`. It is informative only, it does not fail the checks: escaped mutants
 (that no test kills) are annotated on their lines in "Files changed", the statistics are in the job summary.
 Equivalent mutants (that cannot change the behavior) are ignored with a reason in `infection.json5`.
+Infection is installed by [Phive](https://phar.io/) in the version of `.phive/phars.xml`, it can be run also locally:
+
+```bash
+phive install --trust-gpg-keys C6D76C329EBADE2FB9C458CFC5095986493B4AA0
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev php tools/infection --only-covering-test-cases
+```
 
 ### Dependencies
 
