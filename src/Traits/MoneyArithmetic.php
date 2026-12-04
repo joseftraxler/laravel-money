@@ -11,6 +11,7 @@ use JosefTraxler\LaravelMoney\Enums\RoundUnit;
 use JosefTraxler\LaravelMoney\Support\Assert;
 use JosefTraxler\LaravelMoney\Support\Calculator;
 use JosefTraxler\LaravelMoney\Support\FloatConverter;
+use JosefTraxler\LaravelMoney\Support\Messages;
 
 /**
  * @phpstan-require-implements \JosefTraxler\LaravelMoney\Contracts\MoneyGettable
@@ -19,7 +20,7 @@ use JosefTraxler\LaravelMoney\Support\FloatConverter;
  */
 trait MoneyArithmetic
 {
-    #[\NoDiscard('money is immutable, the operation returns the result')]
+    #[\NoDiscard(Messages::NO_DISCARD)]
     public function add(Money ...$money): static
     {
         Assert::that($this)->hasSameCurrencyAs(...$money);
@@ -29,7 +30,7 @@ trait MoneyArithmetic
         );
     }
 
-    #[\NoDiscard('money is immutable, the operation returns the result')]
+    #[\NoDiscard(Messages::NO_DISCARD)]
     public function subtract(Money ...$money): static
     {
         Assert::that($this)->hasSameCurrencyAs(...$money);
@@ -39,7 +40,7 @@ trait MoneyArithmetic
         );
     }
 
-    #[\NoDiscard('money is immutable, the operation returns the result')]
+    #[\NoDiscard(Messages::NO_DISCARD)]
     public function multiply(int|float|string|Multiplier $multiplier, RoundMode $mode = RoundMode::HalfUp): static
     {
         $multiplier = Assert::thatMultiplier(FloatConverter::multiplierToDecimal($multiplier))
@@ -51,7 +52,7 @@ trait MoneyArithmetic
         );
     }
 
-    #[\NoDiscard('money is immutable, the operation returns the result')]
+    #[\NoDiscard(Messages::NO_DISCARD)]
     public function divide(int|float|string|Multiplier $divisor, RoundMode $mode = RoundMode::HalfUp): static
     {
         $divisor = Assert::thatDivisor(FloatConverter::multiplierToDecimal($divisor))
@@ -64,7 +65,7 @@ trait MoneyArithmetic
         );
     }
 
-    #[\NoDiscard('money is immutable, the operation returns the result')]
+    #[\NoDiscard(Messages::NO_DISCARD)]
     public function mod(Money $divisor): static
     {
         Assert::that($this)->hasSameCurrencyAs($divisor);
@@ -97,7 +98,7 @@ trait MoneyArithmetic
         return Calculator::isRatio($this->getCents(), $total->getCents(), (string) $numerator, (string) $denominator);
     }
 
-    #[\NoDiscard('money is immutable, the operation returns the result')]
+    #[\NoDiscard(Messages::NO_DISCARD)]
     public function absolute(): static
     {
         return static::fromCents(
@@ -106,7 +107,7 @@ trait MoneyArithmetic
         );
     }
 
-    #[\NoDiscard('money is immutable, the operation returns the result')]
+    #[\NoDiscard(Messages::NO_DISCARD)]
     public function negative(): static
     {
         return static::fromCents(
@@ -115,7 +116,7 @@ trait MoneyArithmetic
         );
     }
 
-    #[\NoDiscard('money is immutable, the operation returns the result')]
+    #[\NoDiscard(Messages::NO_DISCARD)]
     public function round(RoundMode $mode = RoundMode::HalfUp, RoundUnit $unit = RoundUnit::MajorUnit): static
     {
         return static::fromCents(

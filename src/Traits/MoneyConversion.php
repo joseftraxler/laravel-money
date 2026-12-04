@@ -10,6 +10,7 @@ use JosefTraxler\LaravelMoney\Enums\RoundMode;
 use JosefTraxler\LaravelMoney\Facades\ExchangeRateProvider;
 use JosefTraxler\LaravelMoney\Support\Assert;
 use JosefTraxler\LaravelMoney\Support\Calculator;
+use JosefTraxler\LaravelMoney\Support\Messages;
 
 /**
  * @phpstan-require-implements \JosefTraxler\LaravelMoney\Contracts\MoneyGettable
@@ -18,7 +19,7 @@ use JosefTraxler\LaravelMoney\Support\Calculator;
  */
 trait MoneyConversion
 {
-    #[\NoDiscard('money is immutable, the operation returns the result')]
+    #[\NoDiscard(Messages::NO_DISCARD)]
     public function convertWithRate(Currencyable|string $currency, string $rate, RoundMode $mode = RoundMode::HalfUp): static
     {
         $rate = Assert::thatRate($rate)->isPositive()->value();
@@ -32,7 +33,7 @@ trait MoneyConversion
         );
     }
 
-    #[\NoDiscard('money is immutable, the operation returns the result')]
+    #[\NoDiscard(Messages::NO_DISCARD)]
     public function convertTo(Currencyable|string $currency, ?\DateTimeInterface $date = null): static
     {
         $currency = Currency::of($currency);

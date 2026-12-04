@@ -8,6 +8,7 @@ use JosefTraxler\LaravelMoney\Exceptions\MoneyAllocationException;
 use JosefTraxler\LaravelMoney\Facades\Allocator;
 use JosefTraxler\LaravelMoney\Support\Assert;
 use JosefTraxler\LaravelMoney\Support\FloatConverter;
+use JosefTraxler\LaravelMoney\Support\Messages;
 
 /**
  * @phpstan-require-implements \JosefTraxler\LaravelMoney\Contracts\MoneyGettable
@@ -16,7 +17,7 @@ use JosefTraxler\LaravelMoney\Support\FloatConverter;
  */
 trait MoneyAllocation
 {
-    #[\NoDiscard('money is immutable, the operation returns the result')]
+    #[\NoDiscard(Messages::NO_DISCARD)]
     public function allocate(int|float|string ...$ratios): array
     {
         $ratios = Assert::thatRatios(array_map(FloatConverter::floatToDecimal(...), array_values($ratios)))
@@ -30,7 +31,7 @@ trait MoneyAllocation
         return $this->allocateByAllocator($ratios);
     }
 
-    #[\NoDiscard('money is immutable, the operation returns the result')]
+    #[\NoDiscard(Messages::NO_DISCARD)]
     public function allocateTo(int $n): array
     {
         Assert::thatNumberOfParts($n)->isNonZero()->isNonNegative();
