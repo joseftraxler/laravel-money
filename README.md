@@ -63,6 +63,7 @@ Cast a column to `Money`, the amount from the database is `Money` and `Money` is
 
 ```php
 use Illuminate\Database\Eloquent\Model;
+use JosefTraxler\LaravelMoney\Casts\AsMoney;
 use JosefTraxler\LaravelMoney\Money;
 
 class Invoice extends Model
@@ -71,6 +72,9 @@ class Invoice extends Model
     {
         return [
             'total' => Money::class . ':EUR',
+            'paid' => Money::class . ':paid_currency', // the currency from another column
+            'paid_currency' => 'string',
+            'fee' => AsMoney::inCents('EUR'), // cents in an integer column
         ];
     }
 }
@@ -82,8 +86,12 @@ $invoice = Invoice::find(1);
 $invoice->total; // => 1229.60 EUR
 
 $invoice->total = $invoice->total->add(Money::EUR('4.90')); // shipping
-$invoice->save(); // stores "1234.50"
+$invoice->paid = Money::USD('1340.00'); // also sets paid_currency
+$invoice->save(); // stores "1234.50", "1340.00" and "USD"
 ```
+
+A cast with a currency column accepts only `Money`, which sets both columns. With the option `serialize`, the money
+is serialized to its decimal in `toArray()` and JSON, see [Eloquent casts](docs/eloquent-casts.md).
 
 ### Validation
 
@@ -110,16 +118,58 @@ $order->price = $request->money('price', 'EUR');
 $order->paid = $request->money('paid', currencyField: 'paid_currency');
 ```
 
-### Arithmetic and allocation
+### Localized input and JSON
 
-Calculate and split amounts without losing a cent:
+Parse an amount written for a locale exactly, without a float, and serialize money to JSON and back:
 
 ```php
+Money::fromHumanReadable('1 234,56', 'CZK', 'cs_CZ'); // => 1234.56 CZK
+Money::fromHumanReadable('1.234,56 €', 'EUR', 'de_DE'); // => 1234.56 EUR
+Money::EUR('19.99')->toJson(); // => '{"decimal":"19.99","currency":"EUR"}'
+Money::fromJson('{"decimal":"19.99","currency":"EUR"}'); // => 19.99 EUR
+```
+
+See [creating money values](docs/creating-money.md) for decimals, cents and custom currencies.
+
+### Arithmetic, rounding and allocation
+
+Calculate, round and split amounts without losing a cent, with a rounding mode wherever a result is rounded:
+
+```php
+use JosefTraxler\LaravelMoney\Enums\RoundMode;
+use JosefTraxler\LaravelMoney\Enums\RoundUnit;
+use JosefTraxler\LaravelMoney\Percent;
+
 $total = Money::EUR('100.00');
 $total->add(Money::EUR('20.50'))->subtract(Money::EUR('0.50')); // => 120.00 EUR
-$total->multiply('0.21'); // => 21.00 EUR
+$total->multiply(new Percent('21')); // => 21.00 EUR
+$total->divide(3, RoundMode::Down); // => 33.33 EUR
+Money::EUR('1234.56')->round(RoundMode::HalfEven, RoundUnit::Ten); // => 1230.00 EUR
 $total->allocateTo(3); // => [33.34 EUR, 33.33 EUR, 33.33 EUR]
 $total->allocate(70, 30); // => [70.00 EUR, 30.00 EUR]
+```
+
+### Conversion
+
+Bind an [exchange rate provider](docs/conversion.md#binding-a-provider) once, e.g. with the rates of your bank,
+and convert money just by the target currency, by the current or a historical rate:
+
+<!-- docs-example: skip -->
+```php
+use JosefTraxler\LaravelMoney\Contracts\ExchangeRateProvider;
+
+// AppServiceProvider::register()
+$this->app->singleton(ExchangeRateProvider::class, BankExchangeRateProvider::class);
+
+Money::EUR('100.00')->convertTo('CZK'); // e.g. 2512.00 CZK
+Money::EUR('100.00')->convertTo('CZK', $invoice->issued_at);
+```
+
+A known rate is given directly, the result is rounded to the precision of the target currency:
+
+```php
+Money::EUR('100.00')->convertWithRate('CZK', '25.12'); // => 2512.00 CZK
+Money::EUR('100.00')->convertWithRate('JPY', '161.235'); // => 16124 JPY
 ```
 
 ### Collections
@@ -150,10 +200,32 @@ $items->maxMoney('price'); // => 10.00 EUR
 | `cs`   | `1 234,50 €` |
 | `de`   | `1.234,50 €` |
 
+In PHP, `toHumanReadable()` formats it the same way, optionally for another locale,
+see [formatting](docs/formatting.md).
+
+### Livewire
+
+`Money` can be a property of a Livewire component, the package registers a synthesizer for it when Livewire
+is installed:
+
+<!-- docs-example: skip -->
+```php
+use JosefTraxler\LaravelMoney\Money;
+use Livewire\Component;
+
+class Checkout extends Component
+{
+    public Money $total;
+}
+```
+
+See [Livewire](docs/integrations/livewire.md) for editing and validating money
+and [Filament](docs/integrations/filament.md) for forms.
+
 ## Features
 
 - **[Creating money values](docs/creating-money.md)** – an immutable value object with strict ISO 4217-style
-  currency codes, created from decimals, cents or localized amounts
+  currency codes, created from decimals, cents, localized amounts or JSON
 - **[Currency precision](docs/getting-started.md)** – the number of decimal places of each currency from configuration
 - **[Arithmetic](docs/arithmetic.md)** – exact calculations with rounding modes, percentages and lossless allocation
 - **[Conversion](docs/conversion.md)** – exact conversion to another currency by a rate or by an exchange rate
@@ -176,20 +248,33 @@ $items->maxMoney('price'); // => 10.00 EUR
 The package is inspired by [`moneyphp/money`](https://github.com/moneyphp/money), but has no dependency on it
 and is designed for Laravel:
 
-|                                    | `moneyphp/money` | Laravel Money |
-|------------------------------------|:----------------:|:-------------:|
-| Exact arithmetic and allocation    |        ✓         |       ✓       |
-| Formatting for the locale          |        ✓         |       ✓       |
-| Eloquent casts                     |        –         |       ✓       |
-| Currency precision from the config |        –         |       ✓       |
-| Validation rule                    |        –         |       ✓       |
-| Collection macros                  |        –         |       ✓       |
-| Printing in Blade                  |        –         |       ✓       |
+|                                                   | `moneyphp/money` | Laravel Money |
+|---------------------------------------------------|:----------------:|:-------------:|
+| Exact arithmetic, rounding and allocation         |        ✓         |       ✓       |
+| Comparisons, sum, minimum, maximum and average    |        ✓         |       ✓       |
+| Conversion to another currency                    |        ✓         |       ✓       |
+| Formatting for the locale                         |        ✓         |       ✓       |
+| Parsing localized amounts                         |        ✓         |       ✓       |
+| JSON serialization                                |        ✓         |       ✓       |
+| Lists of known currencies, incl. cryptocurrencies |        ✓         |       –       |
+| Eloquent casts                                    |        –         |       ✓       |
+| Currency precision from the config                |        –         |       ✓       |
+| Validation rule                                   |        –         |       ✓       |
+| Collection macros                                 |        –         |       ✓       |
+| Printing in Blade                                 |        –         |       ✓       |
+| Livewire synthesizer                              |        –         |       ✓       |
 
 Addition, subtraction, multiplication, division, remainder, average, comparisons,
 the absolute value and the negative give the same results as `moneyphp/money` with `BcMathCalculator`, which
 [a test](tests/Unit/MoneyphpComparisonTest.php) checks on a generated set of amounts. Rounding by `round()`
 and allocation differ in some cases, see [arithmetic](docs/arithmetic.md).
+
+`moneyphp/money` converts by the exchanges of its `Converter`, including adapters for rate services, and ships lists
+of ISO 4217 currencies and cryptocurrencies with their subunits, also with codes longer than three letters.
+Laravel Money converts by the [exchange rate provider](docs/conversion.md) of the application, also by a historical
+rate, accepts any three-letter currency code with the precision from the [configuration](docs/getting-started.md)
+(e.g. 8 decimal places for `BTC`) and parses localized amounts exactly, while the `intl` parsers
+of `moneyphp/money` read them through a float.
 
 ## Documentation
 
