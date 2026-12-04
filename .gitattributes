@@ -15,5 +15,6 @@
 /phpmd.xml          export-ignore
 /phpstan.neon       export-ignore
 /phpstan.app.neon   export-ignore
+/phpstan.app.php    export-ignore
 /phpunit.xml        export-ignore
 /phpunit.app.xml    export-ignore

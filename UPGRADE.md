@@ -397,10 +397,11 @@ Classes and methods marked `@internal` are meant only for the package and may ch
 - the named constructors of the exceptions ([renamed](#renamed-named-constructors) in 2.x) – to create an exception,
   e.g. in a test, use its constructor, e.g. `new InvalidNumberException('Invalid amount.')`,
 - the classes in `JosefTraxler\LaravelMoney\Support` (`Assert`, `Calculator`, `FloatConverter`, `Iso4217`,
-  `Messages`, `MoneyInstance` and the classes in `Support\Assertions` and `Support\Rules`),
+  `Messages`, `MoneyCastDefinition`, `MoneyInstance` and the classes in `Support\Assertions` and `Support\Rules`),
 - the casts created by `MoneyCastBuilder` (`Casts\MoneyCast` and `Casts\DecimalSerializedMoneyCast`) and the classes
   of the Livewire integration registered by the package (`MoneySynth`, `LivewireIntegrationServiceProvider`
-  and `Assertions\Meta`),
+  and `Assertions\Meta`) and of the Filament integration used by `MoneyInput` (`MoneyStateCast`,
+  `MoneyInputModel`, `LocalizedMoneyAmount` and `CurrencyWithPrecision`),
 - the methods `NullableMoney::of()` (use `nullable()`), `MoneyFormatter::humanReadableDecimal()`,
   `MoneyAmount::fromParameters()` and `MoneyAmount::failure()` and the constructor of `FieldReference`
   (created by `MoneyAmount::field()`).
@@ -414,7 +415,7 @@ The exception classes and the interfaces `MoneyException` and `ZeroDivisorExcept
 The internal classes and `NullableMoney::of()` are found by:
 
 ```bash
-grep -rnE 'LaravelMoney\\(Support|Integrations|Casts\\(Money|DecimalSerializedMoney)Cast)\b|NullableMoney::of\(' app tests
+grep -rnE 'LaravelMoney\\(Support|Integrations\\(Livewire|Filament\\(MoneyStateCast|MoneyInputModel|LocalizedMoneyAmount|CurrencyWithPrecision)\b)|Casts\\(Money|DecimalSerializedMoney)Cast)\b|NullableMoney::of\(' app tests
 ```
 
 ### Other changes
@@ -433,8 +434,9 @@ grep -rn 'new MoneyCastBuilder' app
 - [Validation](docs/validation.md) – the `money` rule for amounts by the precision of their currency with exact
   comparisons and translated messages, and money from the request by
   [`$request->money()`](docs/validation.md#creating-money-from-the-request)
-- [Livewire](docs/integrations/livewire.md) – a synthesizer for money as a property of a component,
-  and recipes for [Filament](docs/integrations/filament.md) forms
+- [Livewire](docs/integrations/livewire.md) – a synthesizer for money as a property of a component
+- [Filament](docs/integrations/filament.md) – `MoneyInput`, a form field of money for Filament 5 with a localized
+  input, the currency of the model cast and comparisons, and recipes for a plain `TextInput`
 - [Conversion](docs/conversion.md) – `convertWithRate()` by a rate and `convertTo()` by an exchange rate provider
   of the application
 - [Percentages](docs/arithmetic.md#percentages) – `multiply()` and `divide()` by a `Percent`

@@ -55,7 +55,8 @@
         "symfony/translation": "^6.4.3 || ^7.1 || ^8.0"
     },
     "suggest": {
-        "livewire/livewire": "Money as a property of Livewire components and in the state of Filament forms (^3.0 || ^4.0)"
+        "livewire/livewire": "Money as a property of Livewire components and in the state of Filament forms (^3.0 || ^4.0)",
+        "filament/filament": "MoneyInput, a form field of money for Filament forms (^5.0)"
     },
     "scripts": {
         "cs-fix": "php-cs-fixer fix",
@@ -72,7 +73,7 @@
         "test-app-upgrade": [
             "Composer\\Config::disableProcessTimeout",
             "bin/upgrade-test-app",
-            "bin/test-app --no-coverage --fail-on-skipped"
+            "bin/test-app --fail-on-skipped"
         ]
     },
     "extra": {

@@ -219,8 +219,26 @@ class Checkout extends Component
 }
 ```
 
-See [Livewire](docs/integrations/livewire.md) for editing and validating money
-and [Filament](docs/integrations/filament.md) for forms.
+See [Livewire](docs/integrations/livewire.md) for editing and validating money.
+
+### Filament
+
+`MoneyInput` is a form field of money for Filament 5. It reads the input in the format of the locale (`1 234,56`
+in `cs`), takes the currency from the money cast of the model or another field, shows it and validates the amount
+by the `money` rule:
+
+<!-- docs-example: skip -->
+```php
+use JosefTraxler\LaravelMoney\Integrations\Filament\MoneyInput;
+
+MoneyInput::make('price')
+    ->required()
+    ->greaterThan(0)
+    ->maxValue(10000);
+```
+
+See [Filament](docs/integrations/filament.md) for the currency, the input and the bounds, and recipes
+for a plain `TextInput`.
 
 ## Features
 
@@ -237,8 +255,8 @@ and [Filament](docs/integrations/filament.md) for forms.
   optionally serialized to the decimal in arrays and JSON
 - **[Validation](docs/validation.md)** – a rule for amounts by the precision of their currency with exact comparisons,
   for Laravel and Filament, with translated messages, and money from the request
-- **Integrations** – a [Livewire](docs/integrations/livewire.md) synthesizer for money and recipes
-  for [Filament](docs/integrations/filament.md) forms
+- **Integrations** – a [Livewire](docs/integrations/livewire.md) synthesizer for money and a form field of money
+  for [Filament](docs/integrations/filament.md) 5 with a localized input
 - **[Customization](docs/customization.md)** – a replaceable formatter, parser, data provider, allocator
   and exchange rate provider, custom currencies and money classes
 - **[Exceptions](docs/exceptions.md)** – a common `MoneyException` interface for all exceptions

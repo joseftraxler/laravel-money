@@ -15,9 +15,10 @@
             <directory>tests/Application</directory>
         </testsuite>
     </testsuites>
+    <!-- the integration of Filament is added by bin/test-app when the application has Filament (bin/upgrade-test-app) -->
     <source>
         <include>
-            <directory>src/Integrations</directory>
+            <directory>src/Integrations/Livewire</directory>
         </include>
     </source>
     <php>
