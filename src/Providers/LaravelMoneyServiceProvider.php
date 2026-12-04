@@ -79,13 +79,14 @@ class LaravelMoneyServiceProvider extends ServiceProvider
     private function registerValidationRule(): void
     {
         $this->callAfterResolving('validator', function (ValidationFactory $factory): void {
-            // the placeholders of the failures by the validator and the attribute, to replace them in a custom message
-            // without checking the amount again; the entries are removed with their validators
+            // the placeholders of the last failure by the validator and the attribute, to replace them in a custom
+            // message without checking the amount again; the validator replaces them right after the failure,
+            // the entries are removed with their validators
             /** @var \WeakMap<Validator, array<string, array<string, string>>> $placeholders */
             $placeholders = new \WeakMap();
 
             $factory->extendDependent('money', function (string $attribute, mixed $value, array $parameters, Validator $validator) use ($placeholders): bool {
-                /** @var array<array-key, string> $parameters */
+                /** @var list<string> $parameters */
                 $failure = MoneyAmount::fromParameters($parameters)
                     ->setData($validator->getData())
                     ->setValidator($validator)
@@ -97,7 +98,7 @@ class LaravelMoneyServiceProvider extends ServiceProvider
                 // of the application (e.g. "price.money") still takes precedence
                 $validator->fallbackMessages['money'] = $validator->getTranslator()
                     ->choice($failure['key'], $failure['number'], $failure['replace']);
-                $placeholders[$validator] = [...$placeholders[$validator] ?? [], $attribute => $failure['replace']];
+                $placeholders[$validator] = [$attribute => $failure['replace']];
                 return false;
             });
 
@@ -122,27 +123,60 @@ class LaravelMoneyServiceProvider extends ServiceProvider
      */
     private function registerRequestMacro(): void
     {
-        Request::macro('money', function (string $key, string|Contracts\Currencyable|null $currency = null, ?string $currencyField = null): ?Money {
-            $amount = $this->input($key);
-            if ($amount === null || $amount === '') {
-                return null;
-            }
-            if (! is_int($amount) && ! is_float($amount) && ! is_string($amount)) {
-                throw InvalidNumberException::becauseAmountIsNotInDecimalNotation(get_debug_type($amount));
-            }
-
-            $currency ??= $currencyField !== null
-                ? $this->input($currencyField)
-                : MoneyDataProviderFacade::defaultCurrency() ?? throw InvalidConfigurationException::becauseDefaultCurrencyIsMissing();
-            if (! is_string($currency) && ! $currency instanceof Contracts\Currencyable) {
-                throw InvalidCurrencyException::becauseCurrencyIsNeitherCodeNorCurrencyable($currency);
-            }
-            if ($currency === '') {
-                throw InvalidCurrencyException::becauseCodeIsNotIso4217($currency);
-            }
-
-            return Money::fromDecimal(is_string($amount) ? Assert::thatAmount($amount)->isInDecimalNotation()->value() : $amount, $currency);
+        // the macro is bound to the request, so it calls the private method by a callable created here
+        $money = self::moneyFromRequest(...);
+        Request::macro('money', function (
+            string $key,
+            string|Contracts\Currencyable|null $currency = null,
+            ?string $currencyField = null,
+        ) use ($money): ?Money {
+            return $money($this, $key, $currency, $currencyField);
         });
+    }
+
+    private static function moneyFromRequest(
+        Request $request,
+        string $key,
+        string|Contracts\Currencyable|null $currency,
+        ?string $currencyField,
+    ): ?Money {
+        $amount = $request->input($key);
+        if ($amount === null || $amount === '') {
+            return null;
+        }
+        if (! is_int($amount) && ! is_float($amount) && ! is_string($amount)) {
+            throw InvalidNumberException::becauseAmountIsNotInDecimalNotation(get_debug_type($amount));
+        }
+        // the currency is checked before the notation of the amount
+        $currency = self::requestCurrency($request, $currency, $currencyField);
+
+        return Money::fromDecimal(
+            is_string($amount) ? Assert::thatAmount($amount)->isInDecimalNotation()->value() : $amount,
+            $currency,
+        );
+    }
+
+    /**
+     * The given currency, the currency read from the field of the request or the default one.
+     *
+     * @return non-empty-string|Contracts\Currencyable
+     */
+    private static function requestCurrency(
+        Request $request,
+        string|Contracts\Currencyable|null $currency,
+        ?string $currencyField,
+    ): string|Contracts\Currencyable {
+        $currency ??= $currencyField !== null
+            ? $request->input($currencyField)
+            : MoneyDataProviderFacade::defaultCurrency()
+                ?? throw InvalidConfigurationException::becauseDefaultCurrencyIsMissing();
+        if (! is_string($currency) && ! $currency instanceof Contracts\Currencyable) {
+            throw InvalidCurrencyException::becauseCurrencyIsNeitherCodeNorCurrencyable($currency);
+        }
+        if ($currency === '') {
+            throw InvalidCurrencyException::becauseCodeIsNotIso4217($currency);
+        }
+        return $currency;
     }
 
     private function registerCollectionMacros(): void

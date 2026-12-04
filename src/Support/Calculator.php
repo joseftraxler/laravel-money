@@ -54,7 +54,7 @@ final class Calculator
      */
     public static function hasDigitsBeyond(string $number, int $decimalPlaces): bool
     {
-        return trim(substr(explode('.', $number, limit: 2)[1] ?? '', $decimalPlaces), '0') !== '';
+        return trim(substr(explode('.', $number)[1] ?? '', $decimalPlaces), '0') !== '';
     }
 
     /**
@@ -156,11 +156,12 @@ final class Calculator
         }
         // the quotient is cut off to the scale, so a non-zero remainder is kept as a non-zero digit beyond it,
         // with which the quotient is rounded as the exact one (e.g. 1 / 10^15 up to 1 and not to 0)
-        $remainder = bcpow('10', (string) -(self::SCALE + 1), self::SCALE + 1);
+        $remainderScale = self::SCALE + 1;
+        $remainder = bcpow('10', (string) -$remainderScale, $remainderScale);
         return self::round(
             self::isNegative($cents) !== self::isNegative($divisor)
-                ? bcsub($quotient, $remainder, self::SCALE + 1)
-                : bcadd($quotient, $remainder, self::SCALE + 1),
+                ? bcsub($quotient, $remainder, $remainderScale)
+                : bcadd($quotient, $remainder, $remainderScale),
             $mode,
         );
     }
@@ -260,9 +261,6 @@ final class Calculator
      */
     public static function roundToUnit(string $cents, int $unit, RoundMode $mode): string
     {
-        if ($unit === 0) {
-            return $cents;
-        }
         $factor = bcpow('10', (string) $unit, scale: 0);
         return bcmul(self::round(bcdiv($cents, $factor, $unit), $mode), $factor, scale: 0);
     }
@@ -292,7 +290,7 @@ final class Calculator
         $negative = self::isNegative($number);
         // bcmath truncates towards zero
         $truncated = bcadd($number, '0', scale: 0);
-        $fraction = rtrim(explode('.', $number, limit: 2)[1] ?? '', '0');
+        $fraction = rtrim(explode('.', $number)[1] ?? '', '0');
 
         if ($fraction === '') {
             return $truncated;
@@ -307,17 +305,25 @@ final class Calculator
                 $fraction !== '5' => $fraction[0] >= '5',
                 $mode === RoundMode::HalfUp => true,
                 $mode === RoundMode::HalfDown => false,
-                $mode === RoundMode::HalfEven => (int) substr($truncated, -1) % 2 === 1,
-                $mode === RoundMode::HalfOdd => (int) substr($truncated, -1) % 2 === 0,
+                $mode === RoundMode::HalfEven => self::isOdd($truncated),
+                $mode === RoundMode::HalfOdd => ! self::isOdd($truncated),
             },
         };
 
         return $awayFromZero ? bcadd($truncated, $negative ? '-1' : '1', scale: 0) : $truncated;
     }
 
+    /**
+     * Whether the integer is odd by its last digit, also for a negative integer.
+     */
+    private static function isOdd(string $integer): bool
+    {
+        return (int) substr($integer, -1) % 2 === 1;
+    }
+
     private static function decimalPlaces(string $number): int
     {
-        return strlen(explode('.', $number, limit: 2)[1] ?? '');
+        return strlen(explode('.', $number)[1] ?? '');
     }
 
     /**

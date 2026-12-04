@@ -27,7 +27,7 @@ class MoneyFormatter implements \JosefTraxler\LaravelMoney\Contracts\MoneyFormat
 
     public function humanReadableCurrency(Currencyable|Money $currencyOrMoney, ?string $locale = null): string
     {
-        /** @var array<string, string> $cache */
+        /** @var array<string, array<string, string>> $cache */
         static $cache = [];
 
         $locale ??= App::getLocale();
@@ -36,7 +36,7 @@ class MoneyFormatter implements \JosefTraxler\LaravelMoney\Contracts\MoneyFormat
             ? $currencyOrMoney->getCurrency()
             : \JosefTraxler\LaravelMoney\Currency::of($currencyOrMoney);
 
-        return $cache[$locale . '-' . $currency->getCode()] ??= self::currencyFormatter(
+        return $cache[$locale][$currency->getCode()] ??= self::currencyFormatter(
             $locale,
             $currency,
         )->getSymbol(NumberFormatter::CURRENCY_SYMBOL) ?: $currency->getCode();
@@ -57,27 +57,24 @@ class MoneyFormatter implements \JosefTraxler\LaravelMoney\Contracts\MoneyFormat
 
     /**
      * Formats a decimal in the currency like humanReadable() formats money, but with all its decimal places,
-     * at least the precision of the currency, e.g. "€0.001" or "€1,000.00" in en, so that a decimal with more
-     * decimal places than the currency (e.g. a bound of the validation rule) is not shown rounded.
+     * e.g. "€0.001" in en, so that a decimal with more decimal places than the currency (e.g. a bound
+     * of the validation rule) is not shown rounded.
      *
-     * @param numeric-string $decimal
+     * @param numeric-string $decimal a decimal without a plus sign, with non-zero digits beyond the precision
+     *                                of the currency
      *
      * @internal used by the validation rule for its bounds, not a part of the MoneyFormatter contract
      */
     public static function humanReadableDecimal(string $decimal, Currency $currency, ?string $locale = null): string
     {
-        // the form formatExactly() formats without a float: without a plus sign and leading zeros,
-        // with the decimal places of the formatter, negative zero as zero
-        $negative = str_starts_with($decimal, '-');
-        [$integer, $fraction] = explode('.', ltrim($decimal, '+-') . '.');
-        $fractionDigits = max($currency->getPrecision(), strlen($fraction));
-        $integer = ltrim($integer, '0') ?: '0';
-        $fraction = str_pad($fraction, $fractionDigits, '0');
-        $sign = $negative && trim($integer . $fraction, '0') !== '' ? '-' : '';
-        /** @var numeric-string $normalized */
-        $normalized = $sign . $integer . ($fractionDigits > 0 ? '.' . $fraction : '');
+        // the form formatExactly() formats without a float: without leading zeros, the decimal places
+        // of the formatter are all decimal places of the decimal
+        $sign = str_starts_with($decimal, '-') ? '-' : '';
+        [$integer, $fraction] = explode('.', ltrim($decimal, '-'));
+        /** @var numeric-string&non-falsy-string $normalized */
+        $normalized = $sign . (ltrim($integer, '0') ?: '0') . '.' . $fraction;
 
-        $formatter = self::currencyFormatterWithFractionDigits($locale, $currency, $fractionDigits);
+        $formatter = self::currencyFormatterWithFractionDigits($locale ?? App::getLocale(), strlen($fraction));
 
         return self::formatExactly(
             $normalized,
@@ -126,12 +123,12 @@ class MoneyFormatter implements \JosefTraxler\LaravelMoney\Contracts\MoneyFormat
 
     protected static function currencyFormatter(?string $locale, Currency $currency): \NumberFormatter
     {
-        /** @var array<\NumberFormatter> $formatters */
+        /** @var array<string, array<string, array<int, \NumberFormatter>>> $formatters */
         static $formatters = [];
         $locale ??= App::getLocale();
         $precision = $currency->getPrecision();
 
-        return $formatters[$locale . ':' . $currency->getCode() . ':' . $precision] ??= tap(
+        return $formatters[$locale][$currency->getCode()][$precision] ??= tap(
             new \NumberFormatter($locale, \NumberFormatter::CURRENCY),
             function (\NumberFormatter $formatter) use ($currency, $precision) {
                 $formatter->setTextAttribute(
@@ -148,31 +145,30 @@ class MoneyFormatter implements \JosefTraxler\LaravelMoney\Contracts\MoneyFormat
 
     /**
      * A currency formatter with the given count of decimal places, which may be more than the precision
-     * of the currency.
+     * of the currency. The currency is given to formatCurrency(), which keeps the count of decimal places.
      */
-    private static function currencyFormatterWithFractionDigits(?string $locale, Currency $currency, int $fractionDigits): \NumberFormatter
+    private static function currencyFormatterWithFractionDigits(string $locale, int $fractionDigits): \NumberFormatter
     {
-        /** @var array<\NumberFormatter> $formatters */
+        /** @var array<string, array<int, \NumberFormatter>> $formatters */
         static $formatters = [];
-        $locale ??= App::getLocale();
 
-        return $formatters[$locale . ':' . $currency->getCode() . ':' . $fractionDigits] ??= tap(
+        return $formatters[$locale][$fractionDigits] ??= tap(
             new \NumberFormatter($locale, \NumberFormatter::CURRENCY),
-            function (\NumberFormatter $formatter) use ($currency, $fractionDigits) {
-                $formatter->setTextAttribute(\NumberFormatter::CURRENCY_CODE, $currency->getCode());
-                $formatter->setAttribute(\NumberFormatter::FRACTION_DIGITS, $fractionDigits);
-            }
+            fn (\NumberFormatter $formatter) => $formatter->setAttribute(
+                \NumberFormatter::FRACTION_DIGITS,
+                $fractionDigits,
+            ),
         );
     }
 
     protected static function decimalFormatter(?string $locale, Currency $currency): \NumberFormatter
     {
-        /** @var array<\NumberFormatter> $formatters */
+        /** @var array<string, array<int, \NumberFormatter>> $formatters */
         static $formatters = [];
         $locale ??= App::getLocale();
         $precision = $currency->getPrecision();
 
-        return $formatters[$locale . ':' . $precision] ??= tap(
+        return $formatters[$locale][$precision] ??= tap(
             new \NumberFormatter($locale, \NumberFormatter::DECIMAL),
             fn (\NumberFormatter $formatter) => $formatter->setAttribute(
                 \NumberFormatter::FRACTION_DIGITS,
