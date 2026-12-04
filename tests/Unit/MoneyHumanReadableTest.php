@@ -7,6 +7,7 @@ namespace Tests\Unit;
 use JosefTraxler\LaravelMoney\Contracts;
 use JosefTraxler\LaravelMoney\Currency;
 use JosefTraxler\LaravelMoney\Facades\MoneyFormatter;
+use JosefTraxler\LaravelMoney\Formatters;
 use JosefTraxler\LaravelMoney\Money;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Examples\TestExampleCurrencyEnum;
@@ -114,5 +115,30 @@ final class MoneyHumanReadableTest extends TestCase
     {
         $this->assertSame('€', MoneyFormatter::humanReadableCurrency(Currency::of('EUR')));
         $this->assertSame('Kč', MoneyFormatter::humanReadableCurrency(TestExampleCurrencyEnum::CZK, 'cs_CZ'));
+    }
+
+    #[TestWith(['0.001', 'EUR', '€0.001'], 'more decimal places than the currency')]
+    #[TestWith(['-1.005', 'EUR', '-€1.005'], 'negative')]
+    #[TestWith(['-0.001', 'EUR', '-€0.001'], 'negative below one')]
+    #[TestWith(['0012345678901234567.891', 'EUR', '€12,345,678,901,234,567.891'], 'large with leading zeros')]
+    #[TestWith(['9223372036854775809.5', 'JPY', '¥9,223,372,036,854,775,809.5'], 'zero precision beyond 2^63')]
+    public function testFormatsDecimalWithAllItsDecimalPlaces(string $decimal, string $currency, string $expected): void
+    {
+        $formatted = Formatters\MoneyFormatter::humanReadableDecimal($decimal, Currency::of($currency));
+
+        $this->assertSame($expected, $formatted);
+    }
+
+    public function testFormatsDecimalWithAllItsDecimalPlacesInGivenLocale(): void
+    {
+        $formatted = Formatters\MoneyFormatter::humanReadableDecimal('0.001', Currency::of('EUR'), 'cs');
+
+        $this->assertSame(self::nbsp('0,001 €'), $formatted);
+    }
+
+    public function testFormatsDecimalsWithDifferentCountsOfDecimalPlaces(): void
+    {
+        $this->assertSame('€0.001', Formatters\MoneyFormatter::humanReadableDecimal('0.001', Currency::of('EUR')));
+        $this->assertSame('€0.0001', Formatters\MoneyFormatter::humanReadableDecimal('0.0001', Currency::of('EUR')));
     }
 }

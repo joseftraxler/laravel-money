@@ -359,6 +359,32 @@ final class MoneyAmountRuleTest extends TestCase
     }
 
     /**
+     * @param array<string, mixed> $expected
+     */
+    #[DataProvider('dataReturnsFailureWithAllPlaceholdersProvider')]
+    public function testReturnsFailureWithAllPlaceholders(string $currency, string $amount, array $expected): void
+    {
+        $this->assertSame($expected, MoneyAmount::currency($currency)->failure('price', $amount));
+    }
+
+    /**
+     * @return iterable<string, array{string, string, array<string, mixed>}>
+     */
+    public static function dataReturnsFailureWithAllPlaceholdersProvider(): iterable
+    {
+        yield 'not a number' => ['EUR', 'abc', [
+            'key' => 'money::validation.amount',
+            'number' => 0,
+            'replace' => ['currency' => 'EUR', 'precision' => '2', 'value' => '', 'decimal' => '', 'other' => ''],
+        ]];
+        yield 'invalid currency' => ['EURO', '1', [
+            'key' => 'money::validation.currency',
+            'number' => 0,
+            'replace' => ['currency' => '', 'precision' => '', 'value' => '', 'decimal' => '', 'other' => ''],
+        ]];
+    }
+
+    /**
      * @param array<array-key, mixed> $data
      * @param array<string, mixed> $rules
      * @param array<string, string> $messages

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Translation\FileLoader;
 use Illuminate\Translation\Translator;
@@ -134,6 +136,20 @@ final class LaravelMoneyServiceProviderTest extends TestCase
             ['price' => ['The price field must be a number.']],
             $validator->make(['price' => 'abc'], ['price' => 'money:EUR'])->errors()->toArray(),
         );
+    }
+
+    public function testRegistersTheRequestAndCollectionMacros(): void
+    {
+        Request::flushMacros();
+        Collection::flushMacros();
+
+        (new LaravelMoneyServiceProvider(new FakeApplication()))->boot();
+
+        $this->assertTrue(Request::hasMacro('money'));
+        $this->assertTrue(Collection::hasMacro('sumMoney'));
+        $this->assertTrue(Collection::hasMacro('minMoney'));
+        $this->assertTrue(Collection::hasMacro('maxMoney'));
+        $this->assertTrue(Collection::hasMacro('avgMoney'));
     }
 
     public function testTranslationsHaveTheSameKeysInAllLanguages(): void

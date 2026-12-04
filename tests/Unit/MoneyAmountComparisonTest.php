@@ -378,6 +378,65 @@ final class MoneyAmountComparisonTest extends TestCase
     }
 
     /**
+     * @param \Closure(): MoneyAmount $rule
+     * @param array<string, mixed> $expected
+     */
+    #[DataProvider('dataReturnsFailedComparisonWithAllPlaceholdersProvider')]
+    public function testReturnsFailedComparisonWithAllPlaceholders(\Closure $rule, array $expected): void
+    {
+        $this->assertSame($expected, $rule()->failure('price', '5'));
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(): MoneyAmount, array<string, mixed>}>
+     */
+    public static function dataReturnsFailedComparisonWithAllPlaceholdersProvider(): iterable
+    {
+        $replace = ['currency' => 'EUR', 'precision' => '2', 'value' => '', 'decimal' => '', 'other' => ''];
+
+        yield 'failed comparison with a plus sign' => [
+            static fn (): MoneyAmount => MoneyAmount::currency('EUR')->gt('+5'),
+            [
+                'key' => 'money::validation.gt',
+                'number' => 0,
+                'replace' => [...$replace, 'value' => '€5.00', 'decimal' => '5'],
+            ],
+        ];
+        yield 'missing field' => [
+            static fn (): MoneyAmount => MoneyAmount::currency('EUR')->gt(MoneyAmount::field('limit')),
+            [
+                'key' => 'money::validation.comparison_invalid',
+                'number' => 0,
+                'replace' => [...$replace, 'other' => 'limit'],
+            ],
+        ];
+        yield 'field with a colon' => [
+            static fn (): MoneyAmount => MoneyAmount::fromParameters(['EUR', 'gt:1:2']),
+            [
+                'key' => 'money::validation.comparison_invalid',
+                'number' => 0,
+                'replace' => [...$replace, 'other' => '1:2'],
+            ],
+        ];
+        yield 'invalid bound of callback' => [
+            static fn (): MoneyAmount => MoneyAmount::currency('EUR')->gt(static fn (): string => 'abc'),
+            [
+                'key' => 'money::validation.bound_invalid',
+                'number' => 0,
+                'replace' => $replace,
+            ],
+        ];
+        yield 'money in another currency' => [
+            static fn (): MoneyAmount => MoneyAmount::currency('EUR')->gt(Money::USD('1')),
+            [
+                'key' => 'money::validation.currency',
+                'number' => 0,
+                'replace' => $replace,
+            ],
+        ];
+    }
+
+    /**
      * @param array<array-key, mixed> $data
      * @param array<string, mixed> $rules
      * @param array<string, string> $messages

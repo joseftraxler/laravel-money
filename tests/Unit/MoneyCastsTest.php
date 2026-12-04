@@ -977,6 +977,12 @@ final class MoneyCastsTest extends TestCase
         $this->assertSame(['amount' => '1500', 'currency' => 'JPY'], $model->getAttributes());
     }
 
+    public function testCreatesEachBuilderOnce(): void
+    {
+        $this->assertSame(AsMoney::inDecimal(), AsMoney::inDecimal());
+        $this->assertSame(AsMoney::inCents(), AsMoney::inCents());
+    }
+
     /**
      * A model read from the database, whose attributes are not assigned through the casts.
      *
