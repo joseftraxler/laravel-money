@@ -342,6 +342,14 @@ final class AssertTest extends TestCase
         Assert::thatDenominator($denominator)->isNonZero();
     }
 
+    public function testPassesForNonZeroDenominatorBeyondTheRangeOfFloats(): void
+    {
+        // smaller than the smallest positive float (about 4.9e-324), so it would be zero as a float
+        $denominator = '0.' . str_repeat('0', 400) . '1';
+
+        $this->assertSame($denominator, Assert::thatDenominator($denominator)->isNonZero()->value());
+    }
+
     public function testThrowsExceptionForDenominatorNotInDecimalNotationBeforeCheckingZero(): void
     {
         $this->expectException(InvalidNumberException::class);
@@ -385,6 +393,17 @@ final class AssertTest extends TestCase
     {
         $this->expectException(MoneyAllocationException::class);
         $this->expectExceptionMessage(sprintf('Ratios must be zero or positive, %s given.', $given));
+
+        Assert::thatRatio($ratio)->isNonNegative();
+    }
+
+    public function testThrowsExceptionForNegativeRatioBeyondTheRangeOfFloats(): void
+    {
+        // greater than the largest negative float (about -4.9e-324), so it would be zero as a float
+        $ratio = '-0.' . str_repeat('0', 400) . '1';
+
+        $this->expectException(MoneyAllocationException::class);
+        $this->expectExceptionMessage(sprintf('Ratios must be zero or positive, %s given.', $ratio));
 
         Assert::thatRatio($ratio)->isNonNegative();
     }
@@ -530,6 +549,14 @@ final class AssertTest extends TestCase
     #[TestWith([['0', 'abc']], 'ratio not in decimal notation, which is checked by Assertions\Ratio')]
     public function testPassesForRatiosThatAreNotAllZero(array $ratios): void
     {
+        $this->assertSame($ratios, Assert::thatRatios($ratios)->areNotAllZero()->value());
+    }
+
+    public function testPassesForRatiosWithANonZeroRatioBeyondTheRangeOfFloats(): void
+    {
+        // smaller than the smallest positive float (about 4.9e-324), so it would be zero as a float
+        $ratios = [0, '0.' . str_repeat('0', 400) . '1'];
+
         $this->assertSame($ratios, Assert::thatRatios($ratios)->areNotAllZero()->value());
     }
 

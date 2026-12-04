@@ -86,6 +86,7 @@ final class MoneyFromHumanReadableTest extends TestCase
     {
         yield 'symbol after the amount' => ['1 234,56 Kč', 'CZK', 'cs_CZ', '1234.56'];
         yield 'negative with a symbol after the amount' => ['-1 234,56 Kč', 'CZK', 'cs_CZ', '-1234.56'];
+        yield 'symbol with surrounding whitespace' => ['  1 234,56 Kč ', 'CZK', 'cs_CZ', '1234.56'];
         yield 'code before the amount' => ['CZK 10', 'CZK', 'cs_CZ', '10.00'];
         yield 'code after the amount' => ['10 CZK', 'CZK', 'cs_CZ', '10.00'];
         yield 'symbol before the amount' => ['$1,234.56', 'USD', 'en_US', '1234.56'];
