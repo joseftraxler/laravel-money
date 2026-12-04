@@ -251,6 +251,104 @@ jobs:
                         fi
                     } >> "$GITHUB_STEP_SUMMARY"
 
+    # informative check of the dependencies of a pull request, it never fails the checks: the packages and extensions
+    # used but not required (shadow), required but not used and required only for development but used in src
+    # are listed in the job summary
+    dependencies:
+        if: github.event_name == 'pull_request'
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+        steps:
+            -   name: Checkout repository
+                uses: actions/checkout@v6
+                with:
+                    # the checked code does not need the token, so it is not left in the repository
+                    persist-credentials: false
+
+            # a failure of this and the following steps does not fail the job, the report then says that the analyser
+            # did not finish
+            -   name: Setup PHP 8.5
+                continue-on-error: true
+                uses: shivammathur/setup-php@v2
+                with:
+                    php-version: '8.5'
+                    extensions: bcmath, intl
+                    coverage: none
+
+            -   name: Install composer
+                id: install
+                continue-on-error: true
+                run: composer install --prefer-dist --no-interaction --no-progress
+
+            # the analyser is installed only here into its own directory, it is not a dependency of the package
+            # and the checked composer.json stays as in the repository
+            -   name: Install the composer dependency analyser
+                id: install-analyser
+                continue-on-error: true
+                run: |
+                    mkdir -p build/composer-dependency-analyser
+                    composer require --working-dir=build/composer-dependency-analyser --no-interaction --no-progress \
+                        "shipmonk/composer-dependency-analyser:^1.8"
+
+            # the allowed findings are ignored here with a reason, an ignore that matches nothing is reported
+            -   name: Configure the composer dependency analyser
+                continue-on-error: true
+                run: |
+                    mkdir -p build/composer-dependency-analyser
+                    cat > build/composer-dependency-analyser/config.php <<'EOF'
+                    <?php
+
+                    use ShipMonk\ComposerDependencyAnalyser\Config\Configuration;
+
+                    return (new Configuration())
+                        // Livewire is an optional extension (suggest), installed only in the test application;
+                        // its integration is registered only when it is installed
+                        ->ignoreUnknownClassesRegex('~^Livewire\\\\~')
+                        // declared in the PHAR of phpstan/phpstan, so it cannot be autoloaded
+                        ->ignoreUnknownFunctions(['PHPStan\\Testing\\assertType']);
+                    EOF
+
+            # the analyser has no output format for GitHub, its console output goes to the job summary
+            -   name: Run the composer dependency analyser
+                id: analyser
+                continue-on-error: true
+                shell: bash
+                env:
+                    NO_COLOR: 1
+                run: >-
+                    build/composer-dependency-analyser/vendor/bin/composer-dependency-analyser
+                    --config=build/composer-dependency-analyser/config.php
+                    2>&1 | tee build/composer-dependency-analyser/result.txt
+
+            -   name: Write the job summary
+                if: ${{ !cancelled() }}
+                continue-on-error: true
+                env:
+                    # without the installed project or analyser, a failure of the analyser is not a finding
+                    INSTALLED: ${{ steps.install.outcome == 'success' && steps.install-analyser.outcome == 'success' }}
+                    OUTCOME: ${{ steps.analyser.outcome }}
+                run: |
+                    result=build/composer-dependency-analyser/result.txt
+                    {
+                        echo '### Composer dependencies'
+                        echo
+                        if [ "$INSTALLED" != true ]; then
+                            # e.g. a failed installation
+                            echo 'The analyser did not finish, see the log of the run.'
+                        elif [ "$OUTCOME" = success ]; then
+                            echo 'The analyser found no issues.'
+                        elif [ "$OUTCOME" = failure ] && [ -s "$result" ]; then
+                            echo 'The analyser found issues (a finding to be allowed is ignored with a reason in its configuration in CI.yml):'
+                            echo
+                            echo '```text'
+                            cat "$result"
+                            echo '```'
+                        else
+                            echo 'The analyser did not finish, see the log of the run.'
+                        fi
+                    } >> "$GITHUB_STEP_SUMMARY"
+
     release:
         if: github.event_name == 'push'
         needs: [check-code, tests, locale, integrations]
