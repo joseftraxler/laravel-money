@@ -6,8 +6,10 @@ namespace JosefTraxler\LaravelMoney\Integrations\Filament;
 
 use Closure;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\TextInput\Actions\CopyAction;
 use Filament\Schemas\Components\StateCasts\Contracts\StateCast;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Js;
 use JosefTraxler\LaravelMoney\Contracts;
 use JosefTraxler\LaravelMoney\Currency;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidCastException;
@@ -105,6 +107,35 @@ class MoneyInput extends TextInput
         $this->isCurrencyCodeShown = $condition;
 
         return $this;
+    }
+
+    /**
+     * The button copies the decimal of the money (e.g. "1234.56"), the action of Filament would copy the object
+     * of the state as "[object Object]". An input that is not an amount in the currency is copied as it is.
+     */
+    public function copyable(
+        bool|Closure $condition = true,
+        string|Closure|null $copyMessage = null,
+        int|Closure|null $copyMessageDuration = null,
+    ): static {
+        $this->isCopyable = $condition;
+
+        return $this->suffixAction(
+            CopyAction::make()
+                ->copyMessage($copyMessage)
+                ->copyMessageDuration($copyMessageDuration)
+                ->visible($condition)
+                ->alpineClickHandler(static function (CopyAction $action, mixed $state): string {
+                    $text = Js::from($state instanceof Contracts\Money ? $state->getDecimal() : $state ?? '');
+                    $message = Js::from($action->getCopyMessage($state));
+                    $duration = Js::from($action->getCopyMessageDuration($state));
+
+                    return <<<JS
+                        window.navigator.clipboard.writeText({$text})
+                        \$tooltip({$message}, { theme: \$store.theme, timeout: {$duration} })
+                        JS;
+                }),
+        );
     }
 
     /**

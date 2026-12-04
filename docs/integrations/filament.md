@@ -113,6 +113,9 @@ Text::make(fn (Get $get): string => ($total = $get('total')) instanceof Money
     : '');
 ```
 
+The button of `copyable()` copies the decimal of the money (`1234.56`) in any locale, an input that is not an amount
+in the currency is copied as it is.
+
 ### Validating the amount
 
 The field is validated by `MoneyAmount` in its currency with the input read as it is saved, so the messages are those
