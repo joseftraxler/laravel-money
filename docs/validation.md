@@ -110,7 +110,7 @@ parameter is a field (`'money:eur'` takes the currency from the field `eur`), as
 The rule `money` checks the amount, not whether the currency is one your application supports. Validate
 the currency field together with the amount, e.g. by an enum of the supported currencies and the rule `enum`
 of Laravel. Implement `Currencyable` in the enum, so that its cases can be given to `Money` and to the rule
-(e.g. from a select in [Filament](integrations/filament.md#currency-from-another-field)):
+(e.g. from a select in [Filament](integrations/filament.md#the-currency)):
 
 ```php
 use Illuminate\Support\Facades\Validator;
@@ -246,7 +246,7 @@ $request->validate([
 ```
 
 In Filament, a reference to another field does not work, return the state of the other field from a callback,
-see [comparing with another field in Filament](integrations/filament.md#comparing-with-another-field).
+see [another field in Filament](integrations/filament.md#another-field).
 
 ## Required and nullable
 
@@ -339,9 +339,7 @@ by the keys of the asterisks in order (`meta.currencies.0` for `lines.0.amount`)
 The rule accepts money, so it validates the state of a [Livewire](integrations/livewire.md#validation) component
 with money as well as an amount. `numeric` fails for money and the size rules of Laravel compare the length of its
 text, so compare money in the rule. Filament validates its fields by the rules of Laravel, its field
-[`MoneyInput`](integrations/filament.md#moneyinput) validates a localized input by the rule, see
-[Filament](integrations/filament.md) also for the recipes for a plain `TextInput`: forms of models with a money cast,
-the currency from another field, comparisons with another field and a cast with a currency column.
+[`MoneyInput`](integrations/filament.md#moneyinput) validates a localized input by the rule, see [Filament](integrations/filament.md).
 
 ## Messages and translations
 

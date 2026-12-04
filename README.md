@@ -237,8 +237,7 @@ MoneyInput::make('price')
     ->maxValue(10000);
 ```
 
-See [Filament](docs/integrations/filament.md) for the currency, the input and the bounds, and recipes
-for a plain `TextInput`.
+See [Filament](docs/integrations/filament.md) for the currency, the input and the bounds.
 
 ## Features
 

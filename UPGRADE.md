@@ -436,7 +436,7 @@ grep -rn 'new MoneyCastBuilder' app
   [`$request->money()`](docs/validation.md#creating-money-from-the-request)
 - [Livewire](docs/integrations/livewire.md) – a synthesizer for money as a property of a component
 - [Filament](docs/integrations/filament.md) – `MoneyInput`, a form field of money for Filament 5 with a localized
-  input, the currency of the model cast and comparisons, and recipes for a plain `TextInput`
+  input, the currency of the model cast and comparisons
 - [Conversion](docs/conversion.md) – `convertWithRate()` by a rate and `convertTo()` by an exchange rate provider
   of the application
 - [Percentages](docs/arithmetic.md#percentages) – `multiply()` and `divide()` by a `Percent`
