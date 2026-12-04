@@ -11,6 +11,7 @@ use JosefTraxler\LaravelMoney\Currency;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Money;
 use JosefTraxler\LaravelMoney\Support\Assert;
+use JosefTraxler\LaravelMoney\Support\MoneyCastDefinition;
 
 /**
  * The money cast built by MoneyCastBuilder with a fixed currency or a currency column. Laravel creates the cast
@@ -50,6 +51,16 @@ final class MoneyCast implements CastsAttributes, \Stringable
         $storage = Assert::thatCastStorage($this->storage)->isGiven()->value();
 
         return Money::class . ':' . $this->currencyArgument() . ',' . $storage;
+    }
+
+    /**
+     * The fixed currency or the currency column of the cast.
+     *
+     * @internal read by MoneyCastDefinition
+     */
+    public function definition(): MoneyCastDefinition
+    {
+        return new MoneyCastDefinition($this->currency, $this->currencyColumn);
     }
 
     public function get($model, string $key, $value, array $attributes)

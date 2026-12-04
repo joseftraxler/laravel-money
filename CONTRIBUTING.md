@@ -98,20 +98,23 @@ The integrations with optional extensions (`src/Integrations`, e.g. Livewire) ar
 itself, but in a Laravel application built from `laravel/laravel` in `build/app` (ignored by Git), which installs
 the package from this directory and registers it by the package discovery. Their tests are in `tests/Application`
 and require 100 % line coverage of `src/Integrations`. The forms of Filament (`tests/Application/Filament`) are tested
-only after the upgrade, which installs Filament 5, and they are skipped without it:
+only after the upgrade, which installs Filament 5, and they are skipped without it, so the integration of Filament
+(`src/Integrations/Filament`) is measured by `bin/test-app` (`phpunit.app.xml`) and analysed by `composer stan-app`
+(`phpstan.app.php`) only in the application with Filament:
 
 ```bash
 composer test-app          # builds the application with Laravel 12 and Livewire 3 and runs the tests with coverage
-composer test-app-upgrade  # upgrades it to Laravel 13, Livewire 4 and Filament 5 and runs the tests again without
-                           # coverage, a skipped test fails
+composer test-app-upgrade  # upgrades it to Laravel 13, Livewire 4 and Filament 5 and runs the tests again
+                           # with coverage, a skipped test fails
 composer stan-app          # static analysis of src/Integrations with the dependencies of the application
 ```
 
 The versions can be given to the scripts in `bin`, e.g. `bin/build-test-app '^13.0' '^4.0'` and then `bin/test-app`
 (`bin/test-app --no-coverage` runs the tests without a coverage driver), `bin/upgrade-test-app '^13.0' '^4.0' '^5.0'`
 takes the version of Filament as the third one. Laravel 12 does not support PHP 8.6, so build it with PHP 8.5
-and upgrade it with PHP 8.6, as CI does, in the development images of both versions (Filament needs the extension
-zip, which images built before it was added to `Dockerfile` do not have):
+and upgrade it with PHP 8.6, as CI does (CI measures the coverage after the upgrade on PHP 8.5, as PCOV may not
+be released for PHP 8.6 yet), in the development images of both versions (Filament needs the extension zip, which
+images built before it was added to `Dockerfile` do not have):
 
 ```bash
 docker build --build-arg PHP_VERSION=8.5 -t laravel-money-dev:8.5 .
@@ -132,7 +135,7 @@ Before opening a pull request, please ensure:
 
 - tests pass: `composer test` (they also run the PHP examples in the documentation and check the results after `// =>`)
 - code coverage stays at 100 %: `composer coverage`
-- the tests of the integrations pass: `composer test-app` (with 100 % coverage) and `composer test-app-upgrade`
+- the tests of the integrations pass: `composer test-app` and `composer test-app-upgrade` (both with 100 % coverage)
 - code style passes: `composer cs`
 - static analysis passes: `composer stan`
 - commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) (e.g. `feat: …`, `fix: …`,

@@ -7,6 +7,7 @@ namespace JosefTraxler\LaravelMoney\Casts;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Contracts\Database\Eloquent\SerializesCastableAttributes;
 use JosefTraxler\LaravelMoney\Contracts;
+use JosefTraxler\LaravelMoney\Support\MoneyCastDefinition;
 
 /**
  * The money cast built by MoneyCastBuilder::serializedAsDecimal(). Laravel serializes by a cast that has the method
@@ -26,6 +27,14 @@ final class DecimalSerializedMoneyCast implements CastsAttributes, SerializesCas
     public function __toString(): string
     {
         return $this->cast . ',serialize';
+    }
+
+    /**
+     * @internal read by MoneyCastDefinition
+     */
+    public function definition(): MoneyCastDefinition
+    {
+        return $this->cast->definition();
     }
 
     public function get($model, string $key, $value, array $attributes)

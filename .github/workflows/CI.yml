@@ -76,7 +76,7 @@ jobs:
 
     # the integrations are tested in a Laravel application built from laravel/laravel, which installs the package
     # from the checkout, first with Laravel 12 and Livewire 3, then upgraded to Laravel 13 and Livewire 4
-    # with Filament 5
+    # with Filament 5, whose integration is measured and analysed only after the upgrade
     integrations:
         if: "!contains(github.event.head_commit.message, '[skip ci]')"
         runs-on: ubuntu-latest
@@ -125,6 +125,18 @@ jobs:
 
             -   name: Run static analysis after the upgrade
                 run: vendor/bin/phpstan analyse -c phpstan.app.neon --no-progress
+
+            # the coverage of the integration of Filament, whose tests run only after the upgrade,
+            # is measured on PHP 8.5 as the coverage before it
+            -   name: Setup PHP 8.5 for the coverage after the upgrade
+                uses: shivammathur/setup-php@v2
+                with:
+                    php-version: '8.5'
+                    extensions: bcmath, intl, mbstring, pdo_sqlite, sqlite3, fileinfo, dom, xml, curl, zip
+                    coverage: pcov
+
+            -   name: Run tests with coverage after the upgrade
+                run: bin/test-app --fail-on-skipped
 
     # informative mutation testing of the changed lines of a pull request, it never fails the checks: escaped mutants
     # are annotated on their lines in "Files changed" and summarized in the job summary
@@ -348,9 +360,10 @@ jobs:
                     use ShipMonk\ComposerDependencyAnalyser\Config\Configuration;
 
                     return (new Configuration())
-                        // Livewire is an optional extension (suggest), installed only in the test application;
-                        // its integration is registered only when it is installed
-                        ->ignoreUnknownClassesRegex('~^Livewire\\\\~')
+                        // Livewire and Filament are optional extensions (suggest), installed only in the test
+                        // application; the integration of Livewire is registered only when it is installed,
+                        // MoneyInput of Filament is used only by an application with Filament
+                        ->ignoreUnknownClassesRegex('~^(Livewire|Filament)\\\\~')
                         // declared in the PHAR of phpstan/phpstan, so it cannot be autoloaded
                         ->ignoreUnknownFunctions(['PHPStan\\Testing\\assertType']);
                     EOF

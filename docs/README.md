@@ -10,8 +10,9 @@
 8. [Validation](validation.md) – the `money` rule for amounts by the precision of their currency with comparisons and money from the request
 9. Integrations
    - [Livewire](integrations/livewire.md) – money as a property of a component, editing and validating it
-   - [Filament](integrations/filament.md) – forms of models with a money cast, the `money` rule with the currency
-     or a bound from another field and a cast with a currency column
+   - [Filament](integrations/filament.md) – the form field `MoneyInput` with a localized input and the currency
+     of the model cast, and recipes for a plain `TextInput`: forms of models with a money cast, the `money` rule
+     with the currency or a bound from another field and a cast with a currency column
 10. [Customization](customization.md) – replacing the formatter, the parser, the data provider, the allocator
     and the exchange rate provider, custom currencies and money classes, casts and translations
 11. [Exceptions](exceptions.md) – which exceptions are thrown and how to catch them

@@ -1,5 +1,10 @@
 # Filament
 
+- [MoneyInput](#moneyinput)
+  - [The currency](#the-currency)
+  - [Showing the currency](#showing-the-currency)
+  - [The input and the state](#the-input-and-the-state)
+  - [Validating the amount](#validating-the-amount)
 - [Forms of models with a money cast](#forms-of-models-with-a-money-cast)
 - [Validation](#validation)
 - [Currency from another field](#currency-from-another-field)
@@ -8,11 +13,134 @@
 
 Filament forms are Livewire components that validate their fields by the rules of Laravel, so the
 [`money` rule](../validation.md) works in them and the [Livewire synthesizer](livewire.md) of the package keeps money
-in their state. The recipes are written and tested for Filament 5, older versions are not supported and the recipes
-may not work in them.
+in their state. The recommended way to edit money in a form is the field [`MoneyInput`](#moneyinput), the recipes
+for a plain `TextInput` that follow it show what it solves and fit a field it does not cover. `MoneyInput`
+and the recipes are written and tested for Filament 5, older versions are not supported (they may use a plain
+`TextInput` with the recipes or their own component), the recipes may not work in them.
+
+## MoneyInput
+
+`JosefTraxler\LaravelMoney\Integrations\Filament\MoneyInput` is a `TextInput` for an amount of money: it reads
+the input in the format of the locale, takes the currency from the model cast, another field or its own setting,
+shows the currency and validates the amount by the [`money` rule](../validation.md) with exact comparisons.
+Filament is not a dependency of the package, the field needs Filament 5 installed:
+
+<!-- docs-example: skip -->
+```php
+use Filament\Forms\Components\Select;
+use Filament\Schemas\Components\Utilities\Get;
+use JosefTraxler\LaravelMoney\Integrations\Filament\MoneyInput;
+
+$schema->components([
+    // in the currency of the money cast of the attribute, e.g. Money::class . ':EUR'
+    MoneyInput::make('price')
+        ->required()
+        ->greaterThan(0)
+        ->maxValue(10000),
+    Select::make('currency')
+        ->options(['EUR' => 'Euro', 'JPY' => 'Japanese yen', 'BHD' => 'Bahraini dinar'])
+        ->required()
+        ->live(),
+    MoneyInput::make('total')
+        ->currencyField('currency')
+        ->required(),
+    MoneyInput::make('paid')
+        ->currencyField('currency')
+        ->greaterThanOrEqual(0)
+        ->lessThanOrEqual(fn (Get $get): mixed => $get('total')),
+]);
+```
+
+### The currency
+
+The currency of the field is
+
+- given by `currency()`: a code, a `Currencyable` (e.g. a case of an [enum of the supported
+  currencies](../validation.md#validating-the-currency)) or a closure evaluated by Filament,
+- the state of another field given by `currencyField()`, relative to the field as for `$get()`, so in a repeater
+  it is the field of the same item; the other field has to be `live()` for the shown currency to follow it,
+  the validation reads it when the form is validated; a case of an enum (e.g. of a select with
+  `options(SupportedCurrency::class)`) is read as a `Currencyable` or by its value,
+- otherwise taken from the [money cast](../eloquent-casts.md) of the attribute of the field in the model
+  of the form: a fixed currency (`Money::class . ':EUR'` or `AsMoney::inDecimal('EUR')`), or for a
+  [currency column](../eloquent-casts.md#dynamic-currency-column) the column as the currency field when it is
+  a field of the form, otherwise the currency of the record (only for an attribute of the model, not for a field
+  of an item of a repeater without a relationship, which is stored in an attribute of the model); a new record (e.g. a form creating it) has no currency
+  yet, so add the field of the currency column to the form or give the currency by `currency()`,
+- otherwise the default currency of the configuration (`default_currency`).
+
+A missing currency (e.g. no currency selected yet) or a value that is not a currency code fails the validation
+("The price field has an invalid currency."), it does not throw. `getCurrency()` returns the currency of the field
+or `null`.
+
+### Showing the currency
+
+The symbol of the currency is shown as a prefix or a suffix on the side where the locale of the application writes it,
+before the amount in `en` (`€`), after it in `cs`. `showCurrencyCode()` shows the code instead of the symbol
+(`EUR`), `showCurrency(condition: false)` hides the currency. A prefix or a suffix given by `prefix()`
+or `suffix()` replaces the currency on its side.
+
+### The input and the state
+
+The field is a text input with the decimal keyboard (`inputmode="decimal"`), not `type="number"`, which would reject
+a decimal comma. The input is read by [`Money::fromHumanReadable()`](../creating-money.md#from-a-localized-amount)
+in the currency of the field and the locale of the application, e.g. `1 234,56` or `1234,56` in `cs` (a grouping
+space may also be a non-breaking one) and `1,234.56` in `en`. Do not add `numeric()`, which makes it a number input
+and casts the state to a float.
+
+Money and a number set to the state (filling the form, e.g. by `attributesToArray()`, a default or `$set()`)
+are shown as the amount for the locale without the currency (`toHumanReadableAmount()`, `1 234,56` in `cs`),
+a number with more decimal places than the currency with all of them (`19,999` for EUR in `de`), so that
+the validation reports them. A string is always an input in the format of the locale and is kept as it is
+(`"1.500"` is 1500 in `de`), so give a default or `$set()` money or a number, not a decimal string. The decimal
+of a cast [serialized to the decimal](../eloquent-casts.md#serializing-to-the-decimal), which
+`attributesToArray()` gives instead of money, is replaced by the money of the record when the form is filled.
+Money saved in an attribute cast to an array (e.g. by a repeater without a relationship) is stored as serialized
+by `jsonSerialize()` (`{"decimal": "12.50", "currency": "EUR"}`), which is read back as money; invalid serialized
+money is reported by the validation.
+Money in another currency than the field throws `MoneyMismatchCurrencyException`, it would be saved
+in the currency of the field.
+
+`$get()` and the saved state of the form (`getState()`) give `Money` in the currency of the field, or `null`
+for an empty field, so unchanged money is saved as it was. It is `JosefTraxler\LaravelMoney\Money`, not a class
+of a custom cast, any money cast accepts it, also in cents or with a currency column, which is set to its currency.
+An input that is not an amount in the currency (e.g. while it is typed or invalid) stays the string of the input,
+which the validation reports, so check the state in a callback before using it as money:
+
+<!-- docs-example: skip -->
+```php
+use Filament\Schemas\Components\Text;
+use Filament\Schemas\Components\Utilities\Get;
+use JosefTraxler\LaravelMoney\Money;
+
+Text::make(fn (Get $get): string => ($total = $get('total')) instanceof Money
+    ? 'Total: ' . $total->toHumanReadable()
+    : '');
+```
+
+### Validating the amount
+
+The field is validated by `MoneyAmount` in its currency with the input read as it is saved, so the messages are those
+of the [`money` rule](../validation.md#messages-and-translations) with the label of the field, e.g. "The price field
+must have at most 2 decimal places in EUR." for `7.255`, and an amount that passes is saved without rounding.
+The amount is compared exactly with the bounds of `greaterThan()`, `greaterThanOrEqual()`, `lessThan()`,
+`lessThanOrEqual()`, `minValue()` and `maxValue()` (as `greaterThanOrEqual()` and `lessThanOrEqual()` with the messages
+of `min` and `max`; unlike in a `TextInput`, they compare the amount, not the length of the input). A bound is
+
+- a number (a string is always a number), which may have more decimal places than the currency,
+- money in the currency of the field, money in another currency fails as an invalid currency,
+- another field of the form by `MoneyAmount::field('total')`, relative to the field as for `$get()`,
+- a closure evaluated by Filament when the field is validated, e.g. `fn (Get $get): mixed => $get('total')`.
+
+The state of another field (money of another `MoneyInput`, an amount or the decimal of a `numeric()` field)
+or the result of a closure that is empty skips the comparison, an invalid one fails it ("The paid field cannot
+be compared with an invalid limit."). `null` removes a bound. The methods `gt()`, `gte()`, `lt()` and `lte()`
+of Filament compare with another field by the rules of Laravel, which do not read money or a localized amount,
+do not use them for money.
 
 ## Forms of models with a money cast
 
+The following recipes are for a plain `TextInput`, [`MoneyInput`](#moneyinput) does the same by itself.
 Filament fills a form of a record by `attributesToArray()`, where a [money cast](../eloquent-casts.md) keeps `Money`.
 The synthesizer keeps it in the state of the form, but a `TextInput` does not accept money: without `numeric()`
 it validates its state by the rule `string`, which fails for money that the user did not change ("The price field

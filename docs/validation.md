@@ -338,9 +338,10 @@ by the keys of the asterisks in order (`meta.currencies.0` for `lines.0.amount`)
 
 The rule accepts money, so it validates the state of a [Livewire](integrations/livewire.md#validation) component
 with money as well as an amount. `numeric` fails for money and the size rules of Laravel compare the length of its
-text, so compare money in the rule. Filament validates its fields by the rules of Laravel, see
-[Filament](integrations/filament.md) for forms of models with a money cast, the currency from another field,
-comparisons with another field and a cast with a currency column.
+text, so compare money in the rule. Filament validates its fields by the rules of Laravel, its field
+[`MoneyInput`](integrations/filament.md#moneyinput) validates a localized input by the rule, see
+[Filament](integrations/filament.md) also for the recipes for a plain `TextInput`: forms of models with a money cast,
+the currency from another field, comparisons with another field and a cast with a currency column.
 
 ## Messages and translations
 
