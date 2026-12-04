@@ -248,33 +248,25 @@ and [Filament](docs/integrations/filament.md) for forms.
 The package is inspired by [`moneyphp/money`](https://github.com/moneyphp/money), but has no dependency on it
 and is designed for Laravel:
 
-|                                                   | `moneyphp/money` | Laravel Money |
-|---------------------------------------------------|:----------------:|:-------------:|
-| Exact arithmetic, rounding and allocation         |        ✓         |       ✓       |
-| Comparisons, sum, minimum, maximum and average    |        ✓         |       ✓       |
-| Conversion to another currency                    |        ✓         |       ✓       |
-| Formatting for the locale                         |        ✓         |       ✓       |
-| Parsing localized amounts                         |        ✓         |       ✓       |
-| JSON serialization                                |        ✓         |       ✓       |
-| Lists of known currencies, incl. cryptocurrencies |        ✓         |       –       |
-| Eloquent casts                                    |        –         |       ✓       |
-| Currency precision from the config                |        –         |       ✓       |
-| Validation rule                                   |        –         |       ✓       |
-| Collection macros                                 |        –         |       ✓       |
-| Printing in Blade                                 |        –         |       ✓       |
-| Livewire synthesizer                              |        –         |       ✓       |
+|                                                | `moneyphp/money` | Laravel Money |
+|------------------------------------------------|:----------------:|:-------------:|
+| Exact arithmetic, rounding and allocation      |        ✓         |       ✓       |
+| Comparisons, sum, minimum, maximum and average |        ✓         |       ✓       |
+| Conversion to another currency                 |        ✓         |       ✓       |
+| Formatting for the locale                      |        ✓         |       ✓       |
+| Parsing localized amounts                      |        ✓         |       ✓       |
+| JSON serialization                             |        ✓         |       ✓       |
+| Eloquent casts                                 |        –         |       ✓       |
+| Currency precision from the config             |        –         |       ✓       |
+| Validation rule                                |        –         |       ✓       |
+| Collection macros                              |        –         |       ✓       |
+| Printing in Blade                              |        –         |       ✓       |
+| Livewire synthesizer                           |        –         |       ✓       |
 
 Addition, subtraction, multiplication, division, remainder, average, comparisons,
 the absolute value and the negative give the same results as `moneyphp/money` with `BcMathCalculator`, which
 [a test](tests/Unit/MoneyphpComparisonTest.php) checks on a generated set of amounts. Rounding by `round()`
 and allocation differ in some cases, see [arithmetic](docs/arithmetic.md).
-
-`moneyphp/money` converts by the exchanges of its `Converter`, including adapters for rate services, and ships lists
-of ISO 4217 currencies and cryptocurrencies with their subunits, also with codes longer than three letters.
-Laravel Money converts by the [exchange rate provider](docs/conversion.md) of the application, also by a historical
-rate, accepts any three-letter currency code with the precision from the [configuration](docs/getting-started.md)
-(e.g. 8 decimal places for `BTC`) and parses localized amounts exactly, while the `intl` parsers
-of `moneyphp/money` read them through a float.
 
 ## Documentation
 
