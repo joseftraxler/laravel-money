@@ -126,7 +126,7 @@ final class MoneyConversionTest extends TestCase
         $this->expectException(InvalidNumberException::class);
         $this->expectExceptionMessage(sprintf('Rate must be a number in decimal notation, "%s" given.', $rate));
 
-        Money::EUR('10.00')->convertWithRate('USD', $rate);
+        $_ = Money::EUR('10.00')->convertWithRate('USD', $rate);
     }
 
     #[TestWith(['0'])]
@@ -139,7 +139,7 @@ final class MoneyConversionTest extends TestCase
         $this->expectException(InvalidNumberException::class);
         $this->expectExceptionMessage(sprintf('Rate must be positive, "%s" given.', $rate));
 
-        Money::EUR('10.00')->convertWithRate('USD', $rate);
+        $_ = Money::EUR('10.00')->convertWithRate('USD', $rate);
     }
 
     public function testAcceptsAVerySmallPositiveRate(): void
@@ -162,14 +162,14 @@ final class MoneyConversionTest extends TestCase
         $this->expectException(InvalidNumberException::class);
         $this->expectExceptionMessage('Rate must be positive, "0" given.');
 
-        Money::EUR('10.00')->convertWithRate('EUR', '0');
+        $_ = Money::EUR('10.00')->convertWithRate('EUR', '0');
     }
 
     public function testThrowsExceptionForAnInvalidCurrency(): void
     {
         $this->expectException(InvalidCurrencyException::class);
 
-        Money::EUR('10.00')->convertWithRate('EURO', '1');
+        $_ = Money::EUR('10.00')->convertWithRate('EURO', '1');
     }
 
     public function testAcceptsACurrencyable(): void
@@ -203,8 +203,9 @@ final class MoneyConversionTest extends TestCase
         ExchangeRateProviderFacade::swap($provider);
         $date = new \DateTimeImmutable('2026-01-02');
 
-        Money::EUR('100.00')->convertTo('CZK', $date);
+        $money = Money::EUR('100.00')->convertTo('CZK', $date);
 
+        $this->assertSame('2512.00', $money->getDecimal());
         $this->assertSame([['EUR', 'CZK', $date]], $provider->calls);
     }
 
@@ -233,7 +234,7 @@ final class MoneyConversionTest extends TestCase
         ExchangeRateProviderFacade::swap($provider);
 
         try {
-            Money::EUR('10.00')->convertTo('EURO');
+            $_ = Money::EUR('10.00')->convertTo('EURO');
             $this->fail('An invalid currency must throw.');
         } catch (InvalidCurrencyException) {
             $this->assertSame([], $provider->calls);
@@ -253,7 +254,7 @@ final class MoneyConversionTest extends TestCase
         $this->expectException(ExchangeRateException::class);
         $this->expectExceptionMessage(sprintf('Exchange rate provider must return a positive number in decimal notation, "%s" given for EUR to CZK.', $rate));
 
-        Money::EUR('100.00')->convertTo('CZK');
+        $_ = Money::EUR('100.00')->convertTo('CZK');
     }
 
     public function testThrowsThatAProviderMustBeBoundWithoutAProviderOfTheApplication(): void
@@ -265,7 +266,7 @@ final class MoneyConversionTest extends TestCase
             . ' e.g. in the register() method of AppServiceProvider, or give the rate to convertWithRate().',
         );
 
-        Money::EUR('100.00')->convertTo('CZK');
+        $_ = Money::EUR('100.00')->convertTo('CZK');
     }
 
     public function testPassesTheExceptionOfTheProviderThrough(): void
@@ -283,7 +284,7 @@ final class MoneyConversionTest extends TestCase
         });
 
         try {
-            Money::EUR('100.00')->convertTo('CZK', new \DateTimeImmutable('2026-01-02', new \DateTimeZone('UTC')));
+            $_ = Money::EUR('100.00')->convertTo('CZK', new \DateTimeImmutable('2026-01-02', new \DateTimeZone('UTC')));
             $this->fail('The exception of the provider was not thrown.');
         } catch (\RuntimeException $e) {
             $this->assertSame($exception, $e);

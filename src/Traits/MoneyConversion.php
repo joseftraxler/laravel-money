@@ -18,6 +18,7 @@ use JosefTraxler\LaravelMoney\Support\Calculator;
  */
 trait MoneyConversion
 {
+    #[\NoDiscard('money is immutable, the operation returns the result')]
     public function convertWithRate(Currencyable|string $currency, string $rate, RoundMode $mode = RoundMode::HalfUp): static
     {
         $rate = Assert::thatRate($rate)->isPositive()->value();
@@ -31,6 +32,7 @@ trait MoneyConversion
         );
     }
 
+    #[\NoDiscard('money is immutable, the operation returns the result')]
     public function convertTo(Currencyable|string $currency, ?\DateTimeInterface $date = null): static
     {
         $currency = Currency::of($currency);

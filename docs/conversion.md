@@ -47,7 +47,7 @@ of a historical rate can be given as the second argument:
 <!-- docs-example: skip -->
 ```php
 Money::EUR('100.00')->convertTo('CZK'); // e.g. 2512.00 CZK
-Money::EUR('100.00')->convertTo('CZK', $invoice->issued_at);
+$total = Money::EUR('100.00')->convertTo('CZK', $invoice->issued_at);
 ```
 
 For another rounding mode, get the rate from the provider through the facade
@@ -60,7 +60,7 @@ use JosefTraxler\LaravelMoney\Enums\RoundMode;
 use JosefTraxler\LaravelMoney\Facades\ExchangeRateProvider;
 
 $rate = ExchangeRateProvider::rate(Currency::of('EUR'), Currency::of('CZK'), $invoice->issued_at);
-Money::EUR('100.00')->convertWithRate('CZK', $rate, RoundMode::Down);
+$total = Money::EUR('100.00')->convertWithRate('CZK', $rate, RoundMode::Down);
 ```
 
 Money in the target currency is returned as it is without asking the provider. The rate of the provider

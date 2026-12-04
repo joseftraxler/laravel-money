@@ -72,6 +72,7 @@ final class NullableMoney
      *
      * @throws InvalidNumberException when the divisor is not in decimal notation or a float divisor is NAN or INF
      */
+    #[\NoDiscard('money is immutable, the operation returns the result')]
     public function divide(int|float|string|Multiplier $divisor, RoundMode $mode = RoundMode::HalfUp): ?MoneyContract
     {
         return self::nullOnZeroDivisor(fn (): MoneyContract => $this->money->divide($divisor, $mode));
@@ -82,6 +83,7 @@ final class NullableMoney
      *
      * @throws MoneyMismatchCurrencyException
      */
+    #[\NoDiscard('money is immutable, the operation returns the result')]
     public function mod(MoneyContract $divisor): ?MoneyContract
     {
         return self::nullOnZeroDivisor(fn (): MoneyContract => $this->money->mod($divisor));
@@ -94,6 +96,7 @@ final class NullableMoney
      * @throws InvalidNumberException when a ratio is not in decimal notation or a float ratio is NAN or INF
      * @throws MoneyAllocationException when a ratio is negative or the bound allocator returns invalid parts
      */
+    #[\NoDiscard('money is immutable, the operation returns the result')]
     public function allocate(int|float|string ...$ratios): ?array
     {
         return self::nullOnZeroDivisor(fn (): array => $this->money->allocate(...$ratios));
@@ -105,6 +108,7 @@ final class NullableMoney
      *
      * @throws MoneyAllocationException when the number of parts is negative or the bound allocator returns invalid parts
      */
+    #[\NoDiscard('money is immutable, the operation returns the result')]
     public function allocateTo(int $n): ?array
     {
         // the contract accepts only a positive number of parts, zero parts is the undefined result here

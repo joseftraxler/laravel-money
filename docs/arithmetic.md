@@ -19,6 +19,13 @@ Money::EUR('-10.00')->absolute(); // => 10.00 EUR
 $ten->negative(); // => -10.00 EUR
 ```
 
+Money is immutable, an operation returns a new value and keeps the original one. The operations returning a new value
+(the arithmetic operations, `round()`, the [conversion](conversion.md) and the [allocation](#allocation), also through
+`nullable()`) are marked by the attribute `#[\NoDiscard]`, so on PHP 8.5+ a discarded result, e.g. `$total->add($fee);`
+instead of `$total = $total->add($fee);`, triggers a warning ending with "money is immutable, the operation returns
+the result", which Laravel turns into an `ErrorException`.
+PHPStan reports it on any PHP version (from level 2).
+
 Arithmetic operations are currency-aware and calculated exactly with `bcmath` on amounts in minor units.
 `multiply()` and `divide()` round the exact result half up to minor units (`divide()` calculates with 14 decimal
 places, but rounds a quotient with further non-zero digits as the exact one, so e.g. `RoundMode::Up` rounds

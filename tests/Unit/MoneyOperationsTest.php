@@ -68,7 +68,7 @@ final class MoneyOperationsTest extends TestCase
         $this->expectException(DivisionByZeroException::class);
         $this->expectExceptionMessage('Cannot divide money by zero.');
 
-        Money::USD(6)->divide($divisor);
+        $_ = Money::USD(6)->divide($divisor);
     }
 
     #[TestWith(['2.5', '25.00'])]
@@ -96,7 +96,7 @@ final class MoneyOperationsTest extends TestCase
         $this->expectException(InvalidNumberException::class);
         $this->expectExceptionMessage("Multiplier must be an integer or a number in decimal notation, \"{$multiplier}\" given.");
 
-        Money::USD(10)->multiply($multiplier);
+        $_ = Money::USD(10)->multiply($multiplier);
     }
 
     #[TestWith(['1e2'], 'exponent')]
@@ -109,7 +109,7 @@ final class MoneyOperationsTest extends TestCase
         $this->expectException(InvalidNumberException::class);
         $this->expectExceptionMessage("Divisor must be an integer or a number in decimal notation, \"{$divisor}\" given.");
 
-        Money::USD(10)->divide($divisor);
+        $_ = Money::USD(10)->divide($divisor);
     }
 
     /**
@@ -447,7 +447,7 @@ final class MoneyOperationsTest extends TestCase
         $this->expectException(DivisionByZeroException::class);
         $this->expectExceptionMessage('Cannot calculate the remainder of money divided by a zero amount.');
 
-        Money::USD('10')->mod(Money::USD('0'));
+        $_ = Money::USD('10')->mod(Money::USD('0'));
     }
 
     #[TestWith(['25', '100', '0.25'], 'exact ratio without trailing zeros')]

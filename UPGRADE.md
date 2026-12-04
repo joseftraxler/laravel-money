@@ -14,6 +14,7 @@ The other changes affect less common usage, custom implementations of the contra
 | [Changed results](#changed-results)                                           | `equals()`, `ratioOf()`, `round()` up or down, floats and large amounts        | Medium               |
 | [Exceptions](#exceptions)                                                     | catching `\JsonException` or `\ValueError`, named constructors of exceptions   | Low                  |
 | [Rounding enums](#rounding-enums)                                             | stored `RoundMode` values, `match` over `RoundMode`, renamed `RoundUnit` cases | Low                  |
+| [Discarded results](#discarded-results)                                       | operations whose result is discarded, on PHP 8.5+                              | Low                  |
 | [Contracts and custom implementations](#contracts-and-custom-implementations) | implementations of the contracts and subclasses of `Money`                     | Low                  |
 | [Internal API](#internal-api)                                                 | code using classes and methods marked `@internal`                              | Low                  |
 | [Other changes](#other-changes)                                               | code calling the constructor of `MoneyCastBuilder`                             | Low                  |
@@ -313,6 +314,28 @@ and a `match` have to be checked by hand or by static analysis):
 grep -rnE 'RoundMode::(from|tryFrom)\(|RoundUnit::(TenThousandsCents|TenThousands|HundredThousands)\b' app
 ```
 
+### Discarded results
+
+**Likelihood of impact: Low.** Affects code that calls an operation without using its result, on PHP 8.5+.
+
+The operations returning a new value (`add()`, `subtract()`, `multiply()`, `divide()`, `mod()`, `absolute()`,
+`negative()`, `round()`, `convertTo()`, `convertWithRate()`, `allocate()` and `allocateTo()`, also through
+`nullable()`) are marked by `#[\NoDiscard]`. Money is immutable, so such code was always a bug, the result was silently
+lost. On PHP 8.5+, a discarded result triggers a warning, which Laravel turns into an `ErrorException` in every
+environment including production:
+
+```diff
+-$total->add($fee);
++$total = $total->add($fee);
+```
+
+A grep cannot tell a discarded result from a used one, but PHPStan reports it on any PHP version from level 2
+(`method.resultDiscarded`). A test that calls an operation only to expect an exception has to use its result,
+e.g. assign it to a variable (the cast `(void)` is a syntax error on PHP 8.4).
+
+Attributes are not inherited, so a subclass of `Money` overriding an operation has to declare `#[\NoDiscard]` itself,
+see [custom money class](docs/customization.md#custom-money-class).
+
 ### Contracts and custom implementations
 
 **Likelihood of impact: Low.** Affects classes that implement the contracts of the package or extend `Money`.
@@ -418,6 +441,8 @@ grep -rn 'new MoneyCastBuilder' app
 - [Rounding](docs/arithmetic.md) – a rounding mode for `multiply()` and `divide()`, the new modes `TowardsZero`,
   `AwayFromZero` and `HalfOdd` and `RoundMode::fromNative()`, float multipliers and divisors and `isRatioOf()`
 - [Allocation](docs/arithmetic.md#allocation) – decimal and float ratios
+- [Discarded results](docs/arithmetic.md) – PHP 8.5+ and PHPStan report a discarded result of an operation
+  by `#[\NoDiscard]`
 - [Creating money](docs/creating-money.md) – from [localized amounts](docs/creating-money.md#from-a-localized-amount)
   by `Money::fromHumanReadable()` and [zero](docs/creating-money.md#zero) by `Money::zero()`
 - [Aggregation](docs/comparisons-and-aggregation.md#aggregation) – `Money::sum()`, `min()`, `max()`, `avg()`,
