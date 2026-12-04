@@ -21,7 +21,8 @@ CI requires 100 % line coverage:
 composer coverage
 ```
 
-Run static analysis:
+Run static analysis, which also reports the use of APIs marked `@deprecated` in PHP, Laravel and other dependencies
+(by [phpstan-deprecation-rules](https://github.com/phpstan/phpstan-deprecation-rules)):
 
 ```bash
 composer stan

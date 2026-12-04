@@ -1,4 +1,7 @@
 # the integrations analysed with the dependencies of the test application built by bin/build-test-app
+includes:
+	- vendor/phpstan/phpstan-deprecation-rules/rules.neon
+
 parameters:
 	level: max
 	paths:
