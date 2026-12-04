@@ -23,8 +23,6 @@ final readonly class MoneyCastDefinition
     /**
      * @param non-empty-string|Contracts\Currencyable|null $currency the fixed currency, null for a currency column
      * @param non-empty-string|null $currencyColumn the column with the currency, null for a fixed currency
-     *
-     * @internal created by MoneyCast
      */
     public function __construct(
         public string|Contracts\Currencyable|null $currency,
