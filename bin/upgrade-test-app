@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 # Upgrades the test application built by bin/build-test-app to another major version of Laravel and Livewire,
 # with the dependencies of the skeleton that the upgrade guide of Laravel 13 requires (laravel/tinker ^3.0
-# and phpunit/phpunit ^12.0).
+# and phpunit/phpunit ^12.0), and installs Filament, whose forms are tested only in the upgraded application
+# (tests/Application/Filament, skipped without Filament).
 #
-# Usage: bin/upgrade-test-app [laravel/framework version] [livewire/livewire version], by default ^13.0 and ^4.0
+# Usage: bin/upgrade-test-app [laravel/framework version] [livewire/livewire version] [filament/filament version],
+# by default ^13.0, ^4.0 and ^5.0
 set -euo pipefail
 
 laravel="${1:-^13.0}"
 livewire="${2:-^4.0}"
+filament="${3:-^5.0}"
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 app="$root/build/app"
 
@@ -17,6 +20,7 @@ if [ ! -f "$app/artisan" ]; then
 fi
 
 cd -- "$app"
-composer require --no-interaction --no-update "laravel/framework:$laravel" "laravel/tinker:^3.0" "livewire/livewire:$livewire"
+composer require --no-interaction --no-update "laravel/framework:$laravel" "laravel/tinker:^3.0" "livewire/livewire:$livewire" \
+    "filament/filament:$filament"
 composer require --dev --no-interaction --no-update "phpunit/phpunit:^12.0"
 composer update --no-interaction --no-progress --with-all-dependencies

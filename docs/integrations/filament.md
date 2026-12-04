@@ -8,32 +8,42 @@
 
 Filament forms are Livewire components that validate their fields by the rules of Laravel, so the
 [`money` rule](../validation.md) works in them and the [Livewire synthesizer](livewire.md) of the package keeps money
-in their state. The examples are written for Filament 4 and 5, see the notes for Filament 3.
+in their state. The recipes are written and tested for Filament 5, older versions are not supported and the recipes
+may not work in them.
 
 ## Forms of models with a money cast
 
 Filament fills a form of a record by `attributesToArray()`, where a [money cast](../eloquent-casts.md) keeps `Money`.
-The synthesizer keeps it in the state of the form, the field shows its decimal and an edited amount is money again
-or the input kept for the validation, see [editing money](livewire.md#editing-money). A cast with a fixed currency
-accepts both when the form is saved.
-
-Money is validated as it is (see [validation in Livewire](livewire.md#validation)), so `numeric()` fails for money
-that the user did not change ("The data.price field must be a number.") and `minValue()` and `maxValue()` without
-`numeric()` silently compare the length of its text, not the amount. Do not use them for such a field, validate it
-by the `money` rule, which accepts money in its currency, and give the bounds there:
+The synthesizer keeps it in the state of the form, but a `TextInput` does not accept money: without `numeric()`
+it validates its state by the rule `string`, which fails for money that the user did not change ("The price field
+must be a string."), and `numeric()` casts the state to a float already when the form is filled, which throws
+for money. Show the decimal of the money in the field and create the money from the field when the form is saved.
+Validate the field by the `money` rule and give the bounds there (`minValue()` and `maxValue()` without `numeric()`
+compare the length of the text, not the amount), the rule validates the amount by the precision of the currency
+before, so `Money::fromDecimal()` does not throw:
 
 <!-- docs-example: skip -->
 ```php
 use Filament\Forms\Components\TextInput;
+use JosefTraxler\LaravelMoney\Money;
 
 TextInput::make('price')
     ->required()
-    ->rules(['money:EUR,gt:0,max:10000']);
+    ->rules(['money:EUR,gt:0,max:10000'])
+    ->formatStateUsing(fn ($state) => $state instanceof Money ? $state->getDecimal() : $state)
+    ->dehydrateStateUsing(fn (int|float|string|null $state): ?Money => filled($state)
+        ? Money::fromDecimal($state, 'EUR')
+        : null);
 ```
 
+A cast in decimal would accept the decimal as well, but a cast in cents reads a number as cents (an edited `"2"`
+would be saved as €0.02) and does not accept a decimal point, so give it money.
+
 A cast that [serializes the money to its decimal](../eloquent-casts.md#serializing-to-the-decimal) gives the form
-the decimal as a string instead of `Money`, then the field is validated as any number (e.g. by `numeric()`
-in the examples below). A cast with a [currency column](#currency-column) needs a recipe in both cases.
+the decimal as a string instead of `Money`, then the field can be validated as any number (e.g. by `numeric()`
+in the examples below, which casts the state to a float). A cast in decimal accepts it as it is, a cast in cents
+needs the money from `dehydrateStateUsing()` as above. A cast with a [currency column](#currency-column) needs
+a recipe in both cases.
 
 ## Validation
 
@@ -49,9 +59,10 @@ TextInput::make('price')
     ->rules(['money:EUR,gt:0,max:10000']);
 ```
 
-`numeric()` adds the rule `numeric`, so Filament's `minValue()` and `maxValue()` compare the value too, the comparisons
-of the rule `money` give the messages with the currency. Without `numeric()`, `maxLength()` adds `max`, which then
-limits the length of the input, see [comparing the amount](../validation.md#comparing-the-amount).
+`numeric()` adds the rule `numeric` and casts the state to a float, so Filament's `minValue()` and `maxValue()`
+compare the value too, the comparisons of the rule `money` give the messages with the currency. Without `numeric()`,
+`maxLength()` adds `max`, which then limits the length of the input, see
+[comparing the amount](../validation.md#comparing-the-amount).
 
 ## Currency from another field
 
@@ -59,8 +70,7 @@ A reference to another field (`'money:currency'` or `MoneyAmount::currencyField(
 in Filament as it is: Filament validates the field as e.g. `data.price` in the state of the whole form and does not
 rewrite the references of rules, so the field would have to be the full path in the state (e.g. `data.currency`,
 which differs in actions or repeaters). For a currency chosen in another field, give its state
-to `MoneyAmount::currency()` by `Get` instead
-(`Filament\Schemas\Components\Utilities\Get` in Filament 4 and 5, `Filament\Forms\Get` in Filament 3). The rules
+to `MoneyAmount::currency()` by `Filament\Schemas\Components\Utilities\Get` instead. The rules
 are evaluated when the form is validated, so the currency field does not need to be `live()` for the validation,
 only when the form shows something by the currency (e.g. a prefix). A missing currency or a value that is
 not a currency code (e.g. a state modified in the browser) fails the rule instead of throwing, the `required`
@@ -109,9 +119,8 @@ $schema->components([
 ]);
 ```
 
-In Filament 4 and 5 `$get()` returns the case of the enum, so an enum without `Currencyable` fails the rule
-as an invalid currency, give its value instead (`MoneyAmount::currency($get('currency')?->value)`). Filament 3 returns
-the value itself, so pass it as it is.
+`$get()` returns the case of the enum, so an enum without `Currencyable` fails the rule as an invalid currency,
+give its value instead (`MoneyAmount::currency($get('currency')?->value)`).
 
 ## Comparing with another field
 
@@ -119,8 +128,10 @@ A reference to another field as a bound (`'money:EUR,lte:total'` or `MoneyAmount
 either, because the fields are validated with the prefix of their state (e.g. `data.`). Return the state of the other
 field from a callback instead, a callback without parameters is accepted. Always give the state by a callback,
 not directly (`->lte($get('total'))`): a bound given directly is checked when the rule is created and throws
-`InvalidNumberException` for an invalid state, a callback is evaluated during the validation and an invalid
-state fails it with a message:
+`InvalidNumberException` for an invalid state (e.g. `"abc"` in a field without `numeric()`), a callback is evaluated
+during the validation and an invalid state fails it with a message. `$get()` returns the state cast by the other
+field, for a `numeric()` field a float, where an input that is not a number is `0`, so the other field fails as not
+a number and this one is compared with zero:
 
 <!-- docs-example: skip -->
 ```php
@@ -137,12 +148,11 @@ TextInput::make('paid')
 
 ## Currency column
 
-An attribute cast with a [currency column](../eloquent-casts.md#currency-column) accepts only `Money`. Money
-in the state of the form keeps the currency it was loaded with, so when the user changes the currency in a select,
-the amount would be saved in the old currency (and its currency would overwrite the selected one or the other way
-round, by the order of the fields). Show the decimal of the money in the field and create the money from the field
-and the selected currency when the form is saved. The rule validates the amount before,
-so `Money::fromDecimal()` does not throw:
+An attribute cast with a [currency column](../eloquent-casts.md#currency-column) accepts only `Money`. As for a cast
+with a fixed currency (see [forms of models with a money cast](#forms-of-models-with-a-money-cast)), show the decimal
+of the money in the field and create the money from the field and the selected currency when the form is saved,
+money kept in the state would also keep the currency it was loaded with. The rule validates the amount
+in the selected currency before (an unchanged amount too), so `Money::fromDecimal()` does not throw:
 
 <!-- docs-example: skip -->
 ```php

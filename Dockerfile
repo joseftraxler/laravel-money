@@ -4,11 +4,12 @@ ARG PHP_VERSION=8.5
 
 FROM php:${PHP_VERSION}-cli
 
-# mbstring needed by PHPUnit is not built into the PHP 8.6+ images,
-# the locale with a decimal comma is needed by FloatConverterTest::testDoesNotDependOnTheLocale()
+# mbstring needed by PHPUnit is not built into the PHP 8.6+ images, zip is required by Filament installed
+# in the test application (bin/upgrade-test-app), the locale with a decimal comma is needed
+# by FloatConverterTest::testDoesNotDependOnTheLocale()
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git libgmp-dev libicu-dev libonig-dev locales unzip \
-    && docker-php-ext-install bcmath gmp intl \
+    && apt-get install -y --no-install-recommends git libgmp-dev libicu-dev libonig-dev libzip-dev locales unzip \
+    && docker-php-ext-install bcmath gmp intl zip \
     && if ! php -m | grep -qx mbstring; then docker-php-ext-install mbstring; fi \
     && sed -i 's/^# *de_DE.UTF-8 UTF-8/de_DE.UTF-8 UTF-8/' /etc/locale.gen \
     && locale-gen \

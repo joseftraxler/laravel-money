@@ -72,7 +72,7 @@
         "test-app-upgrade": [
             "Composer\\Config::disableProcessTimeout",
             "bin/upgrade-test-app",
-            "bin/test-app --no-coverage"
+            "bin/test-app --no-coverage --fail-on-skipped"
         ]
     },
     "extra": {
