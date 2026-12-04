@@ -24,13 +24,22 @@ jobs:
 
     tests:
         if: "!contains(github.event.head_commit.message, '[skip ci]')"
+        # the jobs with the highest versions keep the names "tests (<php>)" required by the protection of the branches
+        name: tests (${{ matrix.php }}${{ matrix.dependencies == 'lowest' && ', lowest' || '' }})
         strategy:
             fail-fast: false
             matrix:
                 php: ['8.4', '8.5', '8.6']
+                dependencies: ['highest']
+                # the highest versions would not reveal a too low minimal constraint in composer.json
+                # (e.g. Laravel 12.26.1), so the lowest versions are tested once, on the lowest PHP version
+                include:
+                    -   php: '8.4'
+                        dependencies: 'lowest'
         uses: joseftraxler/.github/.github/workflows/phpunit.yml@main
         with:
             php: ${{ matrix.php }}
+            dependencies: ${{ matrix.dependencies }}
             # coverage is the same on all versions, it is measured once
             min-coverage: ${{ matrix.php == '8.5' && 100 || 0 }}
 

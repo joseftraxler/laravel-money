@@ -26,8 +26,8 @@
 composer require joseftraxler/laravel-money
 ```
 
-Requires PHP 8.4+ with the `bcmath` and `intl` extensions and Laravel 12 or 13. The service provider is registered
-automatically through package discovery.
+Requires PHP 8.4+ with the `bcmath` and `intl` extensions and Laravel 12.26.1+ or 13. The service provider is
+registered automatically through package discovery.
 
 Optionally publish the configuration to set the default currency or the precision of currencies:
 

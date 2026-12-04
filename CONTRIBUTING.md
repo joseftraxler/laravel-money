@@ -10,6 +10,10 @@ Run the test suite:
 composer test
 ```
 
+CI runs the tests on PHP 8.4, 8.5 and 8.6 with the highest versions of the dependencies and once on PHP 8.4
+with the lowest versions allowed by `composer.json` (`composer update --prefer-lowest --prefer-stable`), which
+reveals a too low minimal constraint.
+
 `FloatConverterTest::testDoesNotDependOnTheLocale()` needs a locale with a decimal comma (`de_DE.UTF-8`
 or `cs_CZ.UTF-8`) and is skipped without it. CI and the development image below install `de_DE.UTF-8` and set
 `LARAVEL_MONEY_REQUIRE_LOCALE=1`, which makes the test fail instead when the locale is missing.

@@ -13,8 +13,8 @@
 
 ### Requirements
 
-The package requires PHP 8.4+ with the `bcmath` and `intl` extensions and Laravel 12 or 13
-(the constraints are `^8.4` and `^12.0 || ^13.0` instead of `>=8.4` and `>=12`).
+The package requires PHP 8.4+ with the `bcmath` and `intl` extensions and Laravel 12.26.1+ or 13
+(the constraints are `^8.4` and `^12.26.1 || ^13.0` instead of `>=8.4` and `>=12`).
 
 `moneyphp/money` is no longer installed with the package, the arithmetic is implemented with `bcmath` directly.
 If your application uses `moneyphp/money` itself, require it:
