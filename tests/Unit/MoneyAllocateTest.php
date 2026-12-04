@@ -91,7 +91,7 @@ final class MoneyAllocateTest extends TestCase
         $this->expectException(MoneyAllocationException::class);
         $this->expectExceptionMessage('Ratios must be zero or positive, -0.5 given.');
 
-        Money::USD('10')->allocate(1, -0.5);
+        $_ = Money::USD('10')->allocate(1, -0.5);
     }
 
     #[TestWith(['1e2'], 'exponent')]
@@ -103,7 +103,7 @@ final class MoneyAllocateTest extends TestCase
         $this->expectException(InvalidNumberException::class);
         $this->expectExceptionMessage("Ratio must be an integer or a number in decimal notation, \"{$ratio}\" given.");
 
-        Money::USD('10')->allocate(1, $ratio);
+        $_ = Money::USD('10')->allocate(1, $ratio);
     }
 
     public function testThrowsExceptionForANegativeDecimalRatio(): void
@@ -111,7 +111,7 @@ final class MoneyAllocateTest extends TestCase
         $this->expectException(MoneyAllocationException::class);
         $this->expectExceptionMessage('Ratios must be zero or positive, -0.5 given.');
 
-        Money::USD('10')->allocate('1', '-0.5');
+        $_ = Money::USD('10')->allocate('1', '-0.5');
     }
 
     public function testTreatsANegativeZeroRatioAsZero(): void
@@ -248,7 +248,7 @@ final class MoneyAllocateTest extends TestCase
         $this->expectException(ZeroRatiosSumException::class);
         $this->expectExceptionMessage('Cannot allocate money when all ratios are zero.');
 
-        Money::USD($amount)->allocate(...$ratios);
+        $_ = Money::USD($amount)->allocate(...$ratios);
     }
 
     /**
@@ -261,7 +261,7 @@ final class MoneyAllocateTest extends TestCase
         $this->expectException(MoneyAllocationException::class);
         $this->expectExceptionMessage('Ratios must be zero or positive, -1 given.');
 
-        Money::USD('10')->allocate(...$ratios);
+        $_ = Money::USD('10')->allocate(...$ratios);
     }
 
     public function testThrowsExceptionWhenCalledWithoutRatios(): void
@@ -269,7 +269,7 @@ final class MoneyAllocateTest extends TestCase
         $this->expectException(NoRatiosException::class);
         $this->expectExceptionMessage('Cannot allocate money without any ratios.');
 
-        Money::USD('10')->allocate(...[]);
+        $_ = Money::USD('10')->allocate(...[]);
     }
 
     public function testThrowsExceptionForZeroParts(): void
@@ -277,7 +277,7 @@ final class MoneyAllocateTest extends TestCase
         $this->expectException(ZeroPartsException::class);
         $this->expectExceptionMessage('Cannot allocate money into zero parts.');
 
-        Money::USD('10')->allocateTo(0);
+        $_ = Money::USD('10')->allocateTo(0);
     }
 
     #[TestWith([-1])]
@@ -287,7 +287,7 @@ final class MoneyAllocateTest extends TestCase
         $this->expectException(MoneyAllocationException::class);
         $this->expectExceptionMessage("Number of parts must be zero or positive, {$n} given.");
 
-        Money::USD('10')->allocateTo($n);
+        $_ = Money::USD('10')->allocateTo($n);
     }
 
     /**
@@ -441,7 +441,7 @@ final class MoneyAllocateTest extends TestCase
         $this->expectException(MoneyAllocationException::class);
         $this->expectExceptionMessage($message);
 
-        Money::USD('1.00')->allocate(1, 1, 1);
+        $_ = Money::USD('1.00')->allocate(1, 1, 1);
     }
 
     public function testThrowsExceptionForAnInvalidResultOfTheBoundAllocatorInAllocateTo(): void
@@ -451,7 +451,7 @@ final class MoneyAllocateTest extends TestCase
         $this->expectException(MoneyAllocationException::class);
         $this->expectExceptionMessage('Allocated parts must add up to the amount of 100 cents, 99 given.');
 
-        Money::USD('1.00')->allocateTo(2);
+        $_ = Money::USD('1.00')->allocateTo(2);
     }
 
     public function testThrowsExceptionForAnInvalidResultOfTheBoundAllocatorThroughNullable(): void
@@ -460,7 +460,7 @@ final class MoneyAllocateTest extends TestCase
 
         $this->expectException(MoneyAllocationException::class);
 
-        Money::USD('1.00')->nullable()->allocate(1, 1);
+        $_ = Money::USD('1.00')->nullable()->allocate(1, 1);
     }
 
     /**

@@ -100,7 +100,7 @@ final class MoneyNullableTest extends TestCase
         $this->expectException(MoneyMismatchCurrencyException::class);
 
         // a zero amount in another currency also checks that the currency is checked before the zero
-        Money::USD('10')->nullable()->{$method}(Money::EUR('0'));
+        $_ = Money::USD('10')->nullable()->{$method}(Money::EUR('0'));
     }
 
     public function testStillThrowsOnACurrencyMismatchOfIsRatioOf(): void
@@ -128,7 +128,7 @@ final class MoneyNullableTest extends TestCase
     {
         $this->expectException(InvalidNumberException::class);
 
-        Money::USD('10')->nullable()->allocate($ratio);
+        $_ = Money::USD('10')->nullable()->allocate($ratio);
     }
 
     #[TestWith(['0e0'])]
@@ -137,7 +137,7 @@ final class MoneyNullableTest extends TestCase
     {
         $this->expectException(InvalidNumberException::class);
 
-        Money::USD('10')->nullable()->divide($divisor);
+        $_ = Money::USD('10')->nullable()->divide($divisor);
     }
 
     public function testStillThrowsOnANegativeRatio(): void
@@ -145,7 +145,7 @@ final class MoneyNullableTest extends TestCase
         $this->expectException(MoneyAllocationException::class);
         $this->expectExceptionMessage('Ratios must be zero or positive, -1 given.');
 
-        Money::USD('10')->nullable()->allocate(1, -1);
+        $_ = Money::USD('10')->nullable()->allocate(1, -1);
     }
 
     public function testStillThrowsOnANegativeNumberOfParts(): void
@@ -153,7 +153,7 @@ final class MoneyNullableTest extends TestCase
         $this->expectException(MoneyAllocationException::class);
         $this->expectExceptionMessage('Number of parts must be zero or positive, -1 given.');
 
-        Money::USD('10')->nullable()->allocateTo(-1);
+        $_ = Money::USD('10')->nullable()->allocateTo(-1);
     }
 
     public function testCannotBeInstantiatedDirectly(): void

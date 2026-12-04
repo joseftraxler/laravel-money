@@ -257,6 +257,9 @@ Price::CHF('8.95')->withVat('8.1'); // => 9.67 CHF
 Price::EUR('100.00')->withVat() instanceof Price; // => true
 ```
 
+The operations returning a new value are marked by `#[\NoDiscard]` (see [Arithmetic](arithmetic.md)). Attributes are
+not inherited, so a method overriding such an operation has to declare `#[\NoDiscard]` itself.
+
 The constructor of `Money` is final. A method added to a contract breaks its implementations, so it is added only
 in major versions, the traits bring it with the update. The [casts](eloquent-casts.md) create `Money` when they read
 the attribute from the database (an assigned subclass is kept until the model is reloaded).

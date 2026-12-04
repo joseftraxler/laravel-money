@@ -16,6 +16,7 @@ use JosefTraxler\LaravelMoney\Support\FloatConverter;
  */
 trait MoneyAllocation
 {
+    #[\NoDiscard('money is immutable, the operation returns the result')]
     public function allocate(int|float|string ...$ratios): array
     {
         $ratios = Assert::thatRatios(array_map(FloatConverter::floatToDecimal(...), array_values($ratios)))
@@ -29,6 +30,7 @@ trait MoneyAllocation
         return $this->allocateByAllocator($ratios);
     }
 
+    #[\NoDiscard('money is immutable, the operation returns the result')]
     public function allocateTo(int $n): array
     {
         Assert::thatNumberOfParts($n)->isNonZero()->isNonNegative();

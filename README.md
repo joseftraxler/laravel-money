@@ -162,7 +162,7 @@ use JosefTraxler\LaravelMoney\Contracts\ExchangeRateProvider;
 $this->app->singleton(ExchangeRateProvider::class, BankExchangeRateProvider::class);
 
 Money::EUR('100.00')->convertTo('CZK'); // e.g. 2512.00 CZK
-Money::EUR('100.00')->convertTo('CZK', $invoice->issued_at);
+$total = Money::EUR('100.00')->convertTo('CZK', $invoice->issued_at);
 ```
 
 A known rate is given directly, the result is rounded to the precision of the target currency:

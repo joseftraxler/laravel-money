@@ -183,7 +183,7 @@ final class MoneyPercentTest extends TestCase
         $this->expectException(DivisionByZeroException::class);
         $this->expectExceptionMessage('Cannot divide money by zero.');
 
-        Money::EUR('10.00')->divide(new Percent($percent));
+        $_ = Money::EUR('10.00')->divide(new Percent($percent));
     }
 
     public function testMultipliesAndDividesByAnotherMultiplier(): void
