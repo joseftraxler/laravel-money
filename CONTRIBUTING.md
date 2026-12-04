@@ -92,6 +92,12 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev:8.5 comp
 docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/app laravel-money-dev:8.6 composer test-app-upgrade
 ```
 
+## Dependencies
+
+Dependabot (`.github/dependabot.yml`) updates the GitHub Actions used by the workflows once a week in one pull request
+with the commit type `ci`, so it does not release a version. The Composer dependencies are not updated by it:
+the lock file is not committed and the constraints in `composer.json` are maintained by hand.
+
 ## Pull requests
 
 Before opening a pull request, please ensure:
