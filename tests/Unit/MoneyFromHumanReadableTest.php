@@ -355,6 +355,29 @@ final class MoneyFromHumanReadableTest extends TestCase
         $this->assertSame('1234.56', Money::fromHumanReadable('1_234.56', 'EUR', 'en_US')->getDecimal());
     }
 
+    public function testReadsTheMinusSignOfTheFormatsOfASubclassAsNegative(): void
+    {
+        $this->bindParser(new class () extends AmountParser {
+            protected function currencyFormatter(string $locale, Contracts\Currency $currency): \NumberFormatter
+            {
+                $formatter = parent::currencyFormatter($locale, $currency);
+                $formatter->setSymbol(\NumberFormatter::MINUS_SIGN_SYMBOL, "\u{2013}");
+                return $formatter;
+            }
+
+            protected function decimalFormatter(string $locale, Contracts\Currency $currency): \NumberFormatter
+            {
+                $formatter = parent::decimalFormatter($locale, $currency);
+                $formatter->setSymbol(\NumberFormatter::MINUS_SIGN_SYMBOL, "\u{2013}");
+                return $formatter;
+            }
+        });
+
+        $this->assertSame('-1234.56', Money::fromHumanReadable("\u{2013}1 234,56", 'CZK', 'cs_CZ')->getDecimal());
+        $this->assertSame('-1234.56', Money::fromHumanReadable("\u{2013}1 234,56 Kč", 'CZK', 'cs_CZ')->getDecimal());
+        $this->assertSame('-1234.56', Money::fromHumanReadable('-1 234,56', 'CZK', 'cs_CZ')->getDecimal());
+    }
+
     #[TestWith(['12.3000', 'EUR', '12.30'], 'zeros beyond the precision')]
     #[TestWith(['-12', 'JPY', '-12'], 'integer')]
     public function testNormalizesTheDecimalOfTheBoundParser(string $decimal, string $currency, string $expected): void

@@ -29,6 +29,7 @@ use JosefTraxler\LaravelMoney\Support\Assert;
  *     groupingSeparators: list<string>,
  *     groupSizes: array{int, int},
  *     signs: string,
+ *     minusSigns: list<string>,
  *     trailingSign: bool,
  * }
  * @phpstan-type Parsed array{
@@ -41,7 +42,6 @@ use JosefTraxler\LaravelMoney\Support\Assert;
 class AmountParser implements \JosefTraxler\LaravelMoney\Contracts\AmountParser
 {
     private const string SPACES = '\s\x{00A0}\x{202F}';
-    private const string MINUS_SIGNS = '-\x{2212}';
     // directional marks that ICU adds around numbers in right-to-left locales
     private const string BIDI_MARKS = '/[\x{061C}\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u';
 
@@ -203,7 +203,11 @@ class AmountParser implements \JosefTraxler\LaravelMoney\Contracts\AmountParser
             'groups' => $groups,
             'separator' => $matches['separator'],
             'fraction' => self::asciiDigits($matches['fraction'] ?? ''),
-            'negative' => preg_match('/[' . self::MINUS_SIGNS . ']/u', $matches['sign1'] ?? $matches['sign2'] ?? $matches['sign3'] ?? '') === 1,
+            'negative' => in_array(
+                $matches['sign1'] ?? $matches['sign2'] ?? $matches['sign3'],
+                $format['minusSigns'],
+                strict: true,
+            ),
         ];
     }
 
@@ -245,13 +249,13 @@ class AmountParser implements \JosefTraxler\LaravelMoney\Contracts\AmountParser
     private static function format(\NumberFormatter $formatter, int $decimalSeparatorSymbol, int $groupingSeparatorSymbol, string $negativeSample): array
     {
         $grouping = $formatter->getSymbol($groupingSeparatorSymbol);
-        $signs = self::alternatives(...array_map(self::withoutBidiMarks(...), [
-            $formatter->getSymbol(\NumberFormatter::MINUS_SIGN_SYMBOL),
-            $formatter->getSymbol(\NumberFormatter::PLUS_SIGN_SYMBOL),
+        $minusSigns = [
+            self::withoutBidiMarks($formatter->getSymbol(\NumberFormatter::MINUS_SIGN_SYMBOL)),
             '-',
-            '+',
             "\u{2212}",
-        ]));
+        ];
+        $plusSign = self::withoutBidiMarks($formatter->getSymbol(\NumberFormatter::PLUS_SIGN_SYMBOL));
+        $signs = self::alternatives($plusSign, '+', ...$minusSigns);
 
         return [
             'decimalSeparator' => $formatter->getSymbol($decimalSeparatorSymbol),
@@ -261,6 +265,8 @@ class AmountParser implements \JosefTraxler\LaravelMoney\Contracts\AmountParser
                 (int) $formatter->getAttribute(\NumberFormatter::SECONDARY_GROUPING_SIZE),
             ],
             'signs' => $signs,
+            // the minus sign of the format makes the amount negative as well, e.g. an en dash set by a subclass
+            'minusSigns' => $minusSigns,
             // e.g. "€ 1,00-" in fy
             'trailingSign' => preg_match('/\p{Nd}(?:' . $signs . ')/u', self::withoutBidiMarks($negativeSample)) === 1,
         ];
