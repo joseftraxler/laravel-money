@@ -4,6 +4,7 @@
 - [From cents](#from-cents)
 - [Zero](#zero)
 - [From a localized amount](#from-a-localized-amount)
+- [Null for an invalid amount](#null-for-an-invalid-amount)
 - [From JSON](#from-json)
 - [Numeric strings are recommended](#numeric-strings-are-recommended)
 - [Using custom currency class/enum](#using-custom-currency-classenum)
@@ -98,6 +99,28 @@ which would be lost, throws `InvalidNumberException`, which extends `\InvalidArg
 The amount is parsed by the parser bound to `JosefTraxler\LaravelMoney\Contracts\AmountParser`. An application
 may bind its own parser or extend the default one, see [customization](customization.md#parser). The decimal of any
 parser is checked by the currency precision as in `fromDecimal()`.
+
+## Null for an invalid amount
+
+`tryFromDecimal()` and `tryFromHumanReadable()` take the same arguments as `fromDecimal()` and `fromHumanReadable()`,
+but return `null` instead of throwing `InvalidNumberException` when the amount is not valid in the currency:
+an input that is not a number (or not in the format of the locale), a string with non-zero digits beyond
+the currency precision, or a float that is `NAN` or `INF`. A float is still rounded to the precision
+as in [`fromDecimal()`](#from-decimal). A default is given by `??`, so it is created only when it is needed:
+
+```php
+Money::tryFromHumanReadable('1 234,56', 'CZK', 'cs_CZ'); // => 1234.56 CZK
+Money::tryFromHumanReadable('12,345', 'CZK', 'cs_CZ'); // => null
+Money::tryFromDecimal('19.995', 'EUR'); // => null
+Money::tryFromDecimal(1.005, 'EUR'); // => 1.01 EUR
+
+$input = 'abc';
+Money::tryFromHumanReadable($input, 'CZK') ?? Money::zero('CZK'); // => 0.00 CZK
+```
+
+An invalid currency still throws `InvalidCurrencyException`, it is an error of the program, not of the amount,
+and so does any exception of a [custom parser](#custom-parser) other than `InvalidNumberException`. To tell the user
+why an amount from a form is invalid, validate it by the [`money` rule](validation.md) instead.
 
 ## From JSON
 

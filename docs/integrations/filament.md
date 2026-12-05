@@ -4,6 +4,7 @@
   - [The currency](#the-currency)
   - [Showing the currency](#showing-the-currency)
   - [The input and the state](#the-input-and-the-state)
+  - [Computed fields](#computed-fields)
   - [Validating the amount](#validating-the-amount)
 - [Another field](#another-field)
 
@@ -112,6 +113,45 @@ Text::make(fn (Get $get): string => ($total = $get('total')) instanceof Money
     ? 'Total: ' . $total->toHumanReadable()
     : '');
 ```
+
+### Computed fields
+
+A field computed from a `MoneyInput` on every change (e.g. a tax from a tax base) needs money also while the input
+is typed or invalid. `MoneyInput::moneyOf()` reads the state of the field (e.g. by `$get()`) as money
+in the given currency, or returns `null` for an empty state and one that is not an amount in the currency
+(e.g. `-`, `abc` or `12,345` in CZK), so a default is given by `??` and created only when it is needed. It accepts
+money, a number (read as the field reads it) and the input, which it reads by
+[`Money::tryFromHumanReadable()`](../creating-money.md#null-for-an-invalid-amount) in the locale of the application
+as the field does:
+
+<!-- docs-example: skip -->
+```php
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
+use JosefTraxler\LaravelMoney\Integrations\Filament\MoneyInput;
+use JosefTraxler\LaravelMoney\Money;
+use JosefTraxler\LaravelMoney\Percent;
+
+$schema->components([
+    MoneyInput::make('tax_base')
+        ->currency('CZK')
+        ->live(onBlur: true)
+        ->afterStateUpdated(fn (Get $get, Set $set) => $set(
+            'tax',
+            (MoneyInput::moneyOf($get('tax_base'), 'CZK') ?? Money::zero('CZK'))->multiply(new Percent('21')),
+        )),
+    MoneyInput::make('tax')
+        ->currency('CZK')
+        ->readOnly(),
+]);
+```
+
+The result is meant only for showing intermediate results, the saved state is still validated by the field.
+Money in another currency than the given one throws `MoneyMismatchCurrencyException` and an invalid currency
+throws `InvalidCurrencyException` even for an empty state, as they are errors of the form, not of the input.
+`$get()` gives money already for a valid input in the currency of the field, the currency of `moneyOf()` is needed
+for an input that is not valid yet and for the default, give the same one as to the field (e.g. `$get('currency')`
+of its `currencyField()` once a currency is selected).
 
 ### Validating the amount
 

@@ -8,17 +8,29 @@ use JosefTraxler\LaravelMoney\Contracts\Money;
 
 /**
  * Code typed only to the contract, analysed by PHPStan, so that it fails when the contract
- * stops providing the JSON serialization or the conversion to a string or accepting floats
- * as multipliers, divisors and ratios.
+ * stops providing the static factories the package creates any implementation by, the JSON serialization
+ * or the conversion to a string or accepting floats as multipliers, divisors and ratios.
  */
 final class TestExampleMoneyContractUsage
 {
     /**
      * @param class-string<Money> $class
+     * @param numeric-string $decimal
+     * @param non-empty-string $currency
      */
-    public static function fromJson(string $class, string $json): Money
+    public static function fromDecimal(string $class, string $decimal, string $currency): Money
     {
-        return $class::fromJson($json);
+        return $class::fromDecimal($decimal, $currency);
+    }
+
+    /**
+     * @param class-string<Money> $class
+     * @param numeric-string $cents
+     * @param non-empty-string $currency
+     */
+    public static function fromCents(string $class, string $cents, string $currency): Money
+    {
+        return $class::fromCents($cents, $currency);
     }
 
     public static function toJson(Money $money): string

@@ -260,8 +260,17 @@ Price::EUR('100.00')->withVat() instanceof Price; // => true
 The operations returning a new value are marked by `#[\NoDiscard]` (see [Arithmetic](arithmetic.md)). Attributes are
 not inherited, so a method overriding such an operation has to declare `#[\NoDiscard]` itself.
 
+The contracts declare only the static methods the package needs to create any implementation by its class name,
+`fromDecimal()` and `fromCents()` of `MoneyFactory` (and `castUsing()` of `MoneyCastable`, which `Castable` requires).
+The other static methods of `Money` (`fromHumanReadable()`, `tryFromDecimal()`, `tryFromHumanReadable()`, `zero()`,
+`fromJson()`, `sum()`, `min()`, `max()`, `avg()` and the methods of the currency codes such as `Money::EUR()`)
+are provided only by the traits, so an implementation of the contracts does not have to have them. Code that gets
+any implementation, e.g. a `class-string<Contracts\Money>`, creates the money by `fromDecimal()` or `fromCents()`
+and calls the other static methods on `Money` or its own class.
+
 The constructor of `Money` is final. A method added to a contract breaks its implementations, so it is added only
-in major versions, the traits bring it with the update. The [casts](eloquent-casts.md) create `Money` when they read
+in major versions, the traits bring it with the update. A new static method is added only to the traits, so it does
+not break the implementations. The [casts](eloquent-casts.md) create `Money` when they read
 the attribute from the database (an assigned subclass is kept until the model is reloaded).
 
 ## Casts

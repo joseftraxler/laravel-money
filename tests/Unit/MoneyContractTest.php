@@ -47,13 +47,57 @@ final class MoneyContractTest extends TestCase
      */
     #[TestWith([Money::class])]
     #[TestWith([TestExampleMoney::class])]
+    public function testCreatesThroughContract(string $class): void
+    {
+        $fromDecimal = TestExampleMoneyContractUsage::fromDecimal($class, '100.50', 'USD');
+        $fromCents = TestExampleMoneyContractUsage::fromCents($class, '10050', 'USD');
+
+        $this->assertInstanceOf($class, $fromDecimal);
+        $this->assertInstanceOf($class, $fromCents);
+        $this->assertTrue($fromDecimal->equals($fromCents));
+    }
+
+    /**
+     * @param class-string<MoneyContract> $class
+     */
+    #[TestWith([Money::class])]
+    #[TestWith([TestExampleMoney::class])]
     public function testSerializesAndCastsToStringThroughContract(string $class): void
     {
-        $money = TestExampleMoneyContractUsage::fromJson($class, '{"decimal":"100.50","currency":"USD"}');
+        $money = TestExampleMoneyContractUsage::fromDecimal($class, '100.50', 'USD');
 
-        $this->assertInstanceOf($class, $money);
         $this->assertSame('{"decimal":"100.50","currency":"USD"}', TestExampleMoneyContractUsage::toJson($money));
         $this->assertSame(['decimal' => '100.50', 'currency' => 'USD'], TestExampleMoneyContractUsage::jsonSerialize($money));
         $this->assertSame($money->toHumanReadable(), TestExampleMoneyContractUsage::toString($money));
+    }
+
+    /**
+     * The contracts declare only the static methods the package needs to create any implementation, the others
+     * are provided by the traits, so an implementation does not have to have them.
+     */
+    #[TestWith(['fromHumanReadable'])]
+    #[TestWith(['tryFromHumanReadable'])]
+    #[TestWith(['tryFromDecimal'])]
+    #[TestWith(['zero'])]
+    #[TestWith(['sum'])]
+    #[TestWith(['min'])]
+    #[TestWith(['max'])]
+    #[TestWith(['avg'])]
+    #[TestWith(['fromJson'])]
+    public function testContractDoesNotDeclareConvenienceStaticMethod(string $method): void
+    {
+        $this->assertFalse((new \ReflectionClass(MoneyContract::class))->hasMethod($method));
+        $this->assertTrue((new \ReflectionMethod(Money::class, $method))->isStatic());
+    }
+
+    public function testContractDeclaresOnlyTheStaticMethodsOfTheFactoryAndTheCast(): void
+    {
+        $static = static fn (string $interface): array => array_values(array_map(
+            static fn (\ReflectionMethod $method): string => $method->getName(),
+            (new \ReflectionClass($interface))->getMethods(\ReflectionMethod::IS_STATIC),
+        ));
+
+        $this->assertEqualsCanonicalizing(['fromDecimal', 'fromCents'], $static(MoneyContract::class));
+        $this->assertSame(['castUsing'], $static(Contracts\MoneyCastable::class));
     }
 }
