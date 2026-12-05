@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JosefTraxler\LaravelMoney\Traits;
 
 use JosefTraxler\LaravelMoney\Contracts\Money;
+use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\Support\Assert;
 use JosefTraxler\LaravelMoney\Support\Calculator;
 use JosefTraxler\LaravelMoney\Support\MoneyInstance;
@@ -19,11 +20,22 @@ use JosefTraxler\LaravelMoney\Support\MoneyInstance;
  */
 trait MoneyComparison
 {
+    /**
+     * Sum of the amounts in the same currency. A list that may be empty can be summed
+     * with zero(), e.g. Money::zero($currency)->add(...$amounts).
+     *
+     * @throws MoneyMismatchCurrencyException
+     */
     public static function sum(Money $first, Money ...$money): static
     {
         return MoneyInstance::of(static::class, $first)->add(...$money);
     }
 
+    /**
+     * The smallest of the amounts in the same currency, the first one of equal amounts.
+     *
+     * @throws MoneyMismatchCurrencyException
+     */
     public static function min(Money $first, Money ...$money): static
     {
         $min = $first;
@@ -36,6 +48,11 @@ trait MoneyComparison
         return MoneyInstance::of(static::class, $min);
     }
 
+    /**
+     * The largest of the amounts in the same currency, the first one of equal amounts.
+     *
+     * @throws MoneyMismatchCurrencyException
+     */
     public static function max(Money $first, Money ...$money): static
     {
         $max = $first;
@@ -47,6 +64,13 @@ trait MoneyComparison
         return MoneyInstance::of(static::class, $max);
     }
 
+    /**
+     * Average of the amounts in the same currency. The sum is divided by the number of amounts
+     * as by divide(), so the result is rounded half up to minor units; another mode can be used
+     * by Money::sum(...$amounts)->divide(count($amounts), $mode), which gives the same result.
+     *
+     * @throws MoneyMismatchCurrencyException
+     */
     public static function avg(Money $first, Money ...$money): static
     {
         return self::sum($first, ...$money)->divide(count($money) + 1);

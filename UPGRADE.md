@@ -16,6 +16,7 @@ The other changes affect less common usage, custom implementations of the contra
 | [Rounding enums](#rounding-enums)                                             | stored `RoundMode` values, `match` over `RoundMode`, renamed `RoundUnit` cases | Low                  |
 | [Discarded results](#discarded-results)                                       | operations whose result is discarded, on PHP 8.5+                              | Low                  |
 | [Contracts and custom implementations](#contracts-and-custom-implementations) | implementations of the contracts and subclasses of `Money`                     | Low                  |
+| [Static methods of the contracts](#static-methods-of-the-contracts)           | static methods called through a contract, implementations of the contracts     | Low                  |
 | [Internal API](#internal-api)                                                 | code using classes and methods marked `@internal`                              | Low                  |
 | [Other changes](#other-changes)                                               | code calling the constructor of `MoneyCastBuilder`                             | Low                  |
 
@@ -348,10 +349,11 @@ by the imports of the money contracts and the traits of the package and by the s
 grep -rnE 'LaravelMoney\\(Contracts\\Money[A-Za-z]*|Traits\\)|extends Money\b' app
 ```
 
-The methods of `MoneyCalculator`, `MoneyFactory` and `MoneyJsonSerializable` that return money declare the native
-return type `static` instead of `Money` (`add()`, `subtract()`, `multiply()`, `divide()`, `mod()`, `absolute()`,
-`negative()`, `round()`, `fromDecimal()`, `fromCents()` and `fromJson()`). Change the return type in custom
-implementations and in subclasses of `Money` that override these methods:
+The methods of `MoneyCalculator` and `MoneyFactory` that return money declare the native return type `static`
+instead of `Money` (`add()`, `subtract()`, `multiply()`, `divide()`, `mod()`, `absolute()`, `negative()`, `round()`,
+`fromDecimal()` and `fromCents()`), as does `fromJson()` of `Traits\MoneySerializable`, which is no longer
+in the contract (see [static methods of the contracts](#static-methods-of-the-contracts)). Change the return type
+in custom implementations and in subclasses of `Money` that override these methods:
 
 ```diff
 -public function add(Money ...$money): Money
@@ -362,8 +364,6 @@ implementations and in subclasses of `Money` that override these methods:
 
 | Contract          | Change                                                                             | Provided by                                       |
 |-------------------|------------------------------------------------------------------------------------|---------------------------------------------------|
-| `MoneyFactory`    | new `zero()` and `fromHumanReadable()`                                             | `Traits\MoneyFactory`                             |
-| `MoneyCalculator` | new static `sum()`, `min()`, `max()` and `avg()`                                   | `Traits\MoneyCalculator`                          |
 | `MoneyCalculator` | new `isRatioOf()` and `isSameCurrency()`                                           | `Traits\MoneyCalculator`                          |
 | `MoneyCalculator` | `multiply()` and `divide()` have a parameter `RoundMode $mode = RoundMode::HalfUp` | `Traits\MoneyCalculator`                          |
 | `MoneyCalculator` | `multiply()` and `divide()` accept `int\|float\|string` instead of `int\|string`   | `Traits\MoneyCalculator`                          |
@@ -387,6 +387,39 @@ and `MoneyComparison`, which it extends, and `Traits\MoneyCalculator` into the t
 Implementations of `MoneyCalculator` and classes using its trait need no change, others can implement and use only
 a part of it. Each of the traits requires `MoneyGettable` and `MoneyFactory`, `Traits\MoneyComparison` also
 `MoneyArithmetic` for `sum()` and `avg()`.
+
+### Static methods of the contracts
+
+**Likelihood of impact: Low.** Affects code that calls a static method of money other than `fromDecimal()`
+and `fromCents()` on a class given by the type of a contract and implementations of the contracts.
+
+The contracts declare only the static methods the package needs to create any implementation by its class name:
+`MoneyFactory::fromDecimal()` and `fromCents()` (and `MoneyCastable::castUsing()`, which `Castable` requires).
+`MoneyJsonSerializable::fromJson()` of 1.x is removed from the contract, as are `zero()` and `fromHumanReadable()`
+of `MoneyFactory` and the static `sum()`, `min()`, `max()` and `avg()` of `MoneyComparison`, which the pre-releases
+of 2.0 added. They stay in the traits of the package (`Traits\MoneySerializable`, `Traits\MoneyFactory`
+and `Traits\MoneyComparison`), so calling them on `Money`, its subclasses and classes using the traits does not change.
+New static methods (e.g. [`tryFromDecimal()` and `tryFromHumanReadable()`](docs/creating-money.md#null-for-an-invalid-amount))
+are added only to the traits, so that they do not break custom implementations.
+
+Code that calls them on a class given by a contract type, e.g. `$class::fromJson($json)` with
+`class-string<MoneyJsonSerializable>` or `$class::zero($currency)` with `class-string<Contracts\Money>`, fails
+for an implementation without them, PHPStan reports it as a call to an undefined method. Call them on `Money`
+(or narrow the type to your class), or create the money by `fromDecimal()` or `fromCents()` of the class:
+
+```diff
+ /** @param class-string<Contracts\Money> $class */
+-$zero = $class::zero($currency);
++$zero = $class::fromDecimal('0', $currency);
+```
+
+The calls on a class in a variable are found by:
+
+```bash
+grep -rnE '\$[A-Za-z_]+::(fromJson|fromHumanReadable|zero|sum|min|max|avg)\(' app
+```
+
+Custom implementations of the contracts do not have to implement these methods any more, they may keep them.
 
 ### Internal API
 
@@ -437,7 +470,8 @@ grep -rn 'new MoneyCastBuilder' app
   [`$request->money()`](docs/validation.md#creating-money-from-the-request)
 - [Livewire](docs/integrations/livewire.md) – a synthesizer for money as a property of a component
 - [Filament](docs/integrations/filament.md) – `MoneyInput`, a form field of money for Filament 5 with a localized
-  input, the currency of the model cast and comparisons
+  input, the currency of the model cast and comparisons, and `MoneyInput::moneyOf()` for
+  [computed fields](docs/integrations/filament.md#computed-fields)
 - [Conversion](docs/conversion.md) – `convertWithRate()` by a rate and `convertTo()` by an exchange rate provider
   of the application
 - [Percentages](docs/arithmetic.md#percentages) – `multiply()` and `divide()` by a `Percent`
@@ -447,7 +481,9 @@ grep -rn 'new MoneyCastBuilder' app
 - [Discarded results](docs/arithmetic.md) – PHP 8.5+ and PHPStan report a discarded result of an operation
   by `#[\NoDiscard]`
 - [Creating money](docs/creating-money.md) – from [localized amounts](docs/creating-money.md#from-a-localized-amount)
-  by `Money::fromHumanReadable()` and [zero](docs/creating-money.md#zero) by `Money::zero()`
+  by `Money::fromHumanReadable()`, [zero](docs/creating-money.md#zero) by `Money::zero()` and
+  [`null` for an invalid amount](docs/creating-money.md#null-for-an-invalid-amount) by `Money::tryFromDecimal()`
+  and `Money::tryFromHumanReadable()`
 - [Aggregation](docs/comparisons-and-aggregation.md#aggregation) – `Money::sum()`, `min()`, `max()`, `avg()`,
   `isSameCurrency()` and the [collection macros](docs/comparisons-and-aggregation.md#collections) `sumMoney()`,
   `minMoney()`, `maxMoney()` and `avgMoney()`

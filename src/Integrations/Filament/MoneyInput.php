@@ -13,9 +13,14 @@ use JosefTraxler\LaravelMoney\Currency;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidCastException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidCurrencyException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
+use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\Facades\MoneyFormatter;
+use JosefTraxler\LaravelMoney\Money;
 use JosefTraxler\LaravelMoney\Rules\FieldReference;
 use JosefTraxler\LaravelMoney\Rules\MoneyAmount;
+use JosefTraxler\LaravelMoney\Support\Assert;
+use JosefTraxler\LaravelMoney\Support\MoneyInstance;
+use JosefTraxler\LaravelMoney\Support\Rules\ValidatedInput;
 
 /**
  * A form field of money for Filament 5. The input is an amount in the format of the locale of the application
@@ -245,6 +250,35 @@ class MoneyInput extends TextInput
     public function getDefaultStateCasts(): array
     {
         return [...parent::getDefaultStateCasts(), new MoneyStateCast($this)];
+    }
+
+    /**
+     * The state of a MoneyInput as money in the currency, e.g. $get('price') in a field computed from it, null
+     * for an empty state or one that is not an amount in the currency (e.g. an input being typed or invalid),
+     * which the validation reports when the form is saved. Money is returned as it is (as Money when it does not
+     * extend it), a string is read as the input of the field by Money::tryFromHumanReadable() in the locale
+     * of the application, a number as by the state cast (a float with 15 significant digits). A default is given
+     * by ??, e.g. MoneyInput::moneyOf($get('price'), 'CZK') ?? Money::zero('CZK'). It is meant for intermediate
+     * results, the saved state is validated by the field.
+     *
+     * @param non-empty-string|Contracts\Currencyable $currency
+     *
+     * @throws InvalidCurrencyException when the currency code is not a three-letter code
+     * @throws MoneyMismatchCurrencyException when the state is money in another currency
+     */
+    public static function moneyOf(mixed $state, string|Contracts\Currencyable $currency): ?Money
+    {
+        $currency = Currency::of($currency);
+        if ($state instanceof Contracts\Money) {
+            return MoneyInstance::of(Money::class, Assert::that($state)->hasCurrency($currency)->value());
+        }
+
+        $decimal = is_string($state) ? null : ValidatedInput::amountOf($state);
+        return match (true) {
+            is_string($state) => Money::tryFromHumanReadable($state, $currency),
+            $decimal !== null => Money::tryFromDecimal($decimal, $currency),
+            default => null,
+        };
     }
 
     /**

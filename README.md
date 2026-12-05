@@ -120,11 +120,13 @@ $order->paid = $request->money('paid', currencyField: 'paid_currency');
 
 ### Localized input and JSON
 
-Parse an amount written for a locale exactly, without a float, and serialize money to JSON and back:
+Parse an amount written for a locale exactly, without a float (or get `null` for an invalid one), and serialize money
+to JSON and back:
 
 ```php
 Money::fromHumanReadable('1 234,56', 'CZK', 'cs_CZ'); // => 1234.56 CZK
 Money::fromHumanReadable('1.234,56 €', 'EUR', 'de_DE'); // => 1234.56 EUR
+Money::tryFromHumanReadable('12,345', 'CZK', 'cs_CZ') ?? Money::zero('CZK'); // => 0.00 CZK
 Money::EUR('19.99')->toJson(); // => '{"decimal":"19.99","currency":"EUR"}'
 Money::fromJson('{"decimal":"19.99","currency":"EUR"}'); // => 19.99 EUR
 ```
