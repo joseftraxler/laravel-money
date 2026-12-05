@@ -5,9 +5,9 @@
   <img src="logos/logo-light.svg" alt="Laravel Money" width="400">
 </picture>
 
-### 'Cause every business runs on money.
+## _'Cause every business runs on money._
 
-**Exact money values for Laravel – Eloquent casts, validation, arithmetic, allocation and formatting in Blade.**
+Exact money values for Laravel – Eloquent casts, validation, arithmetic, allocation and formatting in Blade.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/joseftraxler/laravel-money/CI.yml?branch=main&style=flat-square&label=CI)](https://github.com/joseftraxler/laravel-money/actions/workflows/CI.yml)
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/joseftraxler/laravel-money?style=flat-square)](https://packagist.org/packages/joseftraxler/laravel-money)
@@ -279,8 +279,7 @@ See [Filament](docs/integrations/filament.md) for the currency, the input and th
 ## Compared to moneyphp/money
 
 The package is inspired by [`moneyphp/money`](https://github.com/moneyphp/money), but has no dependency on it
-and is designed for Laravel. Its API differs, so it is not a drop-in replacement of `moneyphp/money`
-and suits new projects best:
+and is designed for Laravel:
 
 |                                                | `moneyphp/money` | Laravel Money |
 |------------------------------------------------|:----------------:|:-------------:|
