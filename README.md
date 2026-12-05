@@ -5,6 +5,8 @@
   <img src="logos/logo-light.svg" alt="Laravel Money" width="400">
 </picture>
 
+### 'Cause every business runs on money.
+
 **Exact money values for Laravel – Eloquent casts, validation, arithmetic, allocation and formatting in Blade.**
 
 [![CI](https://img.shields.io/github/actions/workflow/status/joseftraxler/laravel-money/CI.yml?branch=main&style=flat-square&label=CI)](https://github.com/joseftraxler/laravel-money/actions/workflows/CI.yml)
@@ -54,6 +56,18 @@ use JosefTraxler\LaravelMoney\Money;
 Money::EUR('0.10')->add(Money::EUR('0.20')); // => 0.30 EUR
 Money::EUR('0.10')->add(Money::EUR('0.20'))->equals(Money::EUR('0.30')); // => true
 ```
+
+What sets it apart:
+
+- **Amounts in the main unit** – `Money::EUR('19.99')` is €19.99 in code, forms, validation and the database alike,
+  and cents are there whenever you prefer them – `Money::fromCents()`, `getCents()` and casts of integer columns.
+- **The whole way of money in one package** – from a localized form input and its validation by the precision
+  of the currency, through exact arithmetic, allocation and conversion, to Eloquent casts, JSON and printing
+  in Blade, Livewire and Filament.
+- **Made for Laravel** – the precision of currencies from the config, custom currencies from enums or models,
+  collection macros and money from the request.
+- **Strict and tested** – PHPStan on level max, 100 % coverage, mutation testing and the examples of the
+  documentation run as tests.
 
 ## Usage
 
@@ -265,7 +279,8 @@ See [Filament](docs/integrations/filament.md) for the currency, the input and th
 ## Compared to moneyphp/money
 
 The package is inspired by [`moneyphp/money`](https://github.com/moneyphp/money), but has no dependency on it
-and is designed for Laravel:
+and is designed for Laravel. Its API differs, so it is not a drop-in replacement of `moneyphp/money`
+and suits new projects best:
 
 |                                                | `moneyphp/money` | Laravel Money |
 |------------------------------------------------|:----------------:|:-------------:|
