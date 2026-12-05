@@ -27,7 +27,11 @@ enum RoundUnit
     case HundredBillion;
     case Trillion;
 
-    /** @return non-negative-int */
+    /**
+     * @return non-negative-int
+     *
+     * @internal used by round() for the number of decimal places of the cents to round to
+     */
     public function toCentsUnit(Currency $currency): int
     {
         return match ($this) {
