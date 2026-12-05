@@ -404,7 +404,8 @@ Classes and methods marked `@internal` are meant only for the package and may ch
   `MoneyInputModel`, `LocalizedMoneyAmount` and `CurrencyWithPrecision`),
 - the methods `NullableMoney::of()` (use `nullable()`), `MoneyFormatter::humanReadableDecimal()`,
   `MoneyAmount::fromParameters()` and `MoneyAmount::failure()` and the constructor of `FieldReference`
-  (created by `MoneyAmount::field()`).
+  (created by `MoneyAmount::field()`),
+- the method `RoundUnit::toCentsUnit()`, public in 1.x – pass the unit to `round()` instead.
 
 The internal `Support\Allocator` of 1.x is replaced by the public `Allocators\Allocator`, the default implementation
 of the new contract `Contracts\Allocator`, which an application may replace (see
@@ -412,10 +413,10 @@ of the new contract `Contracts\Allocator`, which an application may replace (see
 
 The exception classes and the interfaces `MoneyException` and `ZeroDivisorException` remain public API.
 
-The internal classes and `NullableMoney::of()` are found by:
+The internal classes, `NullableMoney::of()` and `toCentsUnit()` are found by:
 
 ```bash
-grep -rnE 'LaravelMoney\\(Support|Integrations\\(Livewire|Filament\\(MoneyStateCast|MoneyInputModel|LocalizedMoneyAmount|CurrencyWithPrecision)\b)|Casts\\(Money|DecimalSerializedMoney)Cast)\b|NullableMoney::of\(' app tests
+grep -rnE 'LaravelMoney\\(Support|Integrations\\(Livewire|Filament\\(MoneyStateCast|MoneyInputModel|LocalizedMoneyAmount|CurrencyWithPrecision)\b)|Casts\\(Money|DecimalSerializedMoney)Cast)\b|NullableMoney::of\(|->toCentsUnit\(' app tests
 ```
 
 ### Other changes
