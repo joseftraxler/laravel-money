@@ -126,7 +126,7 @@ final readonly class MoneyStateCast implements StateCast
         $invalid = null;
         foreach ($inputs as $input) {
             $parsed = $this->input->getDecimalOfInput($input, $currency);
-            if ($parsed === null || ! Calculator::isDecimalNotation($parsed)) {
+            if ($parsed === null) {
                 $invalid ??= $input;
             } elseif (Calculator::compareDecimals($parsed, $decimal) === 0) {
                 return $input;
