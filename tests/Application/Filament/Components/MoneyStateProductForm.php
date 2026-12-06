@@ -14,7 +14,7 @@ use Livewire\Component;
 use Tests\Application\Filament\Models\Product;
 
 /**
- * The form of a record with money in the state of a text input, without numeric() (validated as a string)
+ * The form of a record with money in the state of a text input, without numeric() (validated by the money rule)
  * or with it (cast to a float), which docs/integrations/filament.md warns against.
  */
 final class MoneyStateProductForm extends Component implements HasActions, HasSchemas
