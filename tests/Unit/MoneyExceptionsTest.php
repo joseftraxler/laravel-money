@@ -17,6 +17,7 @@ use JosefTraxler\LaravelMoney\Exceptions\MoneyException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\Exceptions\NoRatiosException;
 use JosefTraxler\LaravelMoney\Exceptions\UndefinedMethodException;
+use JosefTraxler\LaravelMoney\Exceptions\UnsupportedQueryException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroPartsException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroRatiosSumException;
 use JosefTraxler\LaravelMoney\Integrations\Livewire\Exceptions\InvalidStateException;
@@ -37,6 +38,7 @@ final class MoneyExceptionsTest extends TestCase
     #[TestWith([MoneyMismatchCurrencyException::class, \InvalidArgumentException::class])]
     #[TestWith([NoRatiosException::class, \InvalidArgumentException::class])]
     #[TestWith([UndefinedMethodException::class, \BadMethodCallException::class])]
+    #[TestWith([UnsupportedQueryException::class, \LogicException::class])]
     #[TestWith([ZeroPartsException::class, \InvalidArgumentException::class])]
     #[TestWith([ZeroRatiosSumException::class, \InvalidArgumentException::class])]
     #[TestWith([InvalidStateException::class, \InvalidArgumentException::class])]

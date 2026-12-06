@@ -3,7 +3,9 @@
 All exceptions thrown by the package implement the `MoneyException` interface, so `catch (MoneyException)`
 catches any of them. Each of them also extends a standard PHP exception – `InvalidConfigurationException`
 extends `\UnexpectedValueException`, `ExchangeRateException` for a failed [conversion](conversion.md) extends
-`\RuntimeException`, `UndefinedMethodException` extends `\BadMethodCallException` and all others, including
+`\RuntimeException`, `UndefinedMethodException` extends `\BadMethodCallException`, `UnsupportedQueryException`
+for a query that the [aggregation macros of the Eloquent builder](comparisons-and-aggregation.md#queries) do not support
+extends `\LogicException` and all others, including
 `InvalidCastException` for an invalid cast definition and `InvalidRuleException` for a wrong use
 of the [validation rule](validation.md), extend `\InvalidArgumentException`.
 

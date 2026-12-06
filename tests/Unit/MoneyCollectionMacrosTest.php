@@ -7,6 +7,7 @@ namespace Tests\Unit;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use JosefTraxler\LaravelMoney\Currency;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidCurrencyException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\Money;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -34,6 +35,46 @@ final class MoneyCollectionMacrosTest extends TestCase
         $this->assertNull(collect()->maxMoney());
         $this->assertNull(collect()->avgMoney());
         $this->assertSame('0.00', (collect()->sumMoney() ?? Money::zero('EUR'))->getDecimal());
+    }
+
+    #[TestWith(['sumMoney'])]
+    #[TestWith(['minMoney'])]
+    #[TestWith(['maxMoney'])]
+    #[TestWith(['avgMoney'])]
+    public function testReturnsTheDefaultForNoMoney(string $macro): void
+    {
+        $default = Money::CZK('5.00');
+
+        $this->assertNull(collect()->{$macro}(default: null));
+        $this->assertSame('0.00', collect()->{$macro}(default: 'CZK')?->getDecimal());
+        $this->assertSame(Currency::of('CZK'), collect()->{$macro}(default: 'CZK')?->getCurrency());
+        $this->assertSame(Currency::of('GBP'), collect()->{$macro}(default: Currency::of('GBP'))?->getCurrency());
+        $this->assertSame($default, collect()->{$macro}(default: $default));
+        $this->assertSame($default, collect([null])->{$macro}(default: $default));
+        $this->assertSame($default, collect([['price' => null]])->{$macro}('price', $default));
+        $this->assertSame($default, collect([1])->{$macro}(fn (): null => null, default: $default));
+    }
+
+    #[TestWith(['sumMoney'])]
+    #[TestWith(['minMoney'])]
+    #[TestWith(['maxMoney'])]
+    #[TestWith(['avgMoney'])]
+    public function testReturnsTheAggregateRatherThanTheDefault(string $macro): void
+    {
+        $money = collect([Money::EUR('0.00')])->{$macro}(default: Money::CZK('5.00'));
+
+        $this->assertSame('0.00', $money?->getDecimal());
+        $this->assertSame(Currency::of('EUR'), $money->getCurrency());
+    }
+
+    #[TestWith(['CZ'])]
+    #[TestWith([''])]
+    public function testThrowsForAnInvalidCurrencyOfTheDefault(string $default): void
+    {
+        $this->expectException(InvalidCurrencyException::class);
+
+        // also when there is money to aggregate, so that a wrong default is found
+        collect([Money::EUR('1.00')])->sumMoney(default: $default);
     }
 
     public function testSkipsNullValues(): void

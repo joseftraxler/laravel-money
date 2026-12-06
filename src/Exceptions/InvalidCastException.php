@@ -7,7 +7,8 @@ namespace JosefTraxler\LaravelMoney\Exceptions;
 /**
  * Thrown when a money cast definition is invalid, i.e. it has no currency and there is no default currency,
  * its currency or currency column is empty or its storage is neither "decimal" nor "cents" or it has another
- * option after the storage than "serialize", or when a cast built by MoneyCastBuilder cannot be converted to the string notation for casts() of a model.
+ * option after the storage than "serialize", or when a cast built by MoneyCastBuilder cannot be converted to the string notation for casts() of a model,
+ * or when an attribute aggregated by a macro of the Eloquent builder (e.g. sumMoney()) has no money cast.
  */
 final class InvalidCastException extends \InvalidArgumentException implements MoneyException
 {
@@ -57,5 +58,11 @@ final class InvalidCastException extends \InvalidArgumentException implements Mo
     public static function becauseCurrencyColumnIsNotWritableAsString(string $column): self
     {
         return new self(sprintf('Money cast currency column in casts() of a model must not be a three-letter uppercase code or contain a comma, "%s" given, use the cast in castUsing() of a Castable.', $column));
+    }
+
+    /** @internal */
+    public static function becauseAttributeHasNoMoneyCast(string $model, string $attribute): self
+    {
+        return new self(sprintf('Attribute "%s" of model %s has no money cast.', $attribute, $model));
     }
 }

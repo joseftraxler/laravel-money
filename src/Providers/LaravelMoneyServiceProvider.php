@@ -7,6 +7,8 @@ namespace JosefTraxler\LaravelMoney\Providers;
 use Closure;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\App;
@@ -26,6 +28,7 @@ use JosefTraxler\LaravelMoney\Money;
 use JosefTraxler\LaravelMoney\Parsers\AmountParser;
 use JosefTraxler\LaravelMoney\Rules\MoneyAmount;
 use JosefTraxler\LaravelMoney\Support\Assert;
+use JosefTraxler\LaravelMoney\Support\MoneyColumnAggregate;
 use Livewire\LivewireManager;
 
 class LaravelMoneyServiceProvider extends ServiceProvider
@@ -69,6 +72,7 @@ class LaravelMoneyServiceProvider extends ServiceProvider
         $this->registerValidationRule();
         $this->registerRequestMacro();
         $this->registerCollectionMacros();
+        $this->registerBuilderMacros();
     }
 
     /**
@@ -188,7 +192,7 @@ class LaravelMoneyServiceProvider extends ServiceProvider
     }
 
     /**
-     * Registers a collection macro that aggregates the money of the collection, null for no money.
+     * Registers a collection macro that aggregates the money of the collection, null or the default for no money.
      * The macro accepts a key (a string with dot notation or an integer) or a callback given an item and its key
      * as Collection::sum(), min(), max() and avg() do.
      *
@@ -196,13 +200,64 @@ class LaravelMoneyServiceProvider extends ServiceProvider
      */
     private function registerMoneyAggregateMacro(string $name, Closure $aggregate): void
     {
+        // the macro is bound to the collection, so it calls the private method by a callable created here
+        $defaultMoney = self::aggregateDefault(...);
         // null values are skipped as in Collection::min() and max(), keys are removed,
         // because they would be unpacked as named arguments
-        Collection::macro($name, function (callable|string|int|null $callback = null) use ($aggregate): ?Money {
+        Collection::macro($name, function (
+            callable|string|int|null $callback = null,
+            Contracts\Money|Contracts\Currencyable|string|null $default = null,
+        ) use ($aggregate, $defaultMoney): ?Contracts\Money {
+            $default = $defaultMoney($default);
             // an integer key as a string, as valueRetriever() declares, data_get() reads it the same
             /** @var list<Contracts\Money> $money */
             $money = $this->map($this->valueRetriever(is_int($callback) ? (string) $callback : $callback))->whereNotNull()->values()->all();
-            return $money === [] ? null : $aggregate(...$money);
+            return $money === [] ? $default : $aggregate(...$money);
         });
+    }
+
+    private function registerBuilderMacros(): void
+    {
+        $this->registerMoneyColumnAggregateMacro('sumMoney', 'sum');
+        $this->registerMoneyColumnAggregateMacro('minMoney', 'min');
+        $this->registerMoneyColumnAggregateMacro('maxMoney', 'max');
+        $this->registerMoneyColumnAggregateMacro('avgMoney', 'avg');
+    }
+
+    /**
+     * Registers a macro of the Eloquent builder that aggregates a money column of the query in SQL and creates money
+     * of the result by the money cast of the column, null or the default for no money (see MoneyColumnAggregate).
+     *
+     * @param 'sum'|'min'|'max'|'avg' $function
+     */
+    private function registerMoneyColumnAggregateMacro(string $name, string $function): void
+    {
+        // the macro is bound to the builder, so it calls the private method by a callable created here
+        $defaultMoney = self::aggregateDefault(...);
+        EloquentBuilder::macro($name, function (
+            string $column,
+            Contracts\Money|Contracts\Currencyable|string|null $default = null,
+        ) use ($defaultMoney, $function): ?Contracts\Money {
+            /** @var EloquentBuilder<Model> $this */
+            return MoneyColumnAggregate::of($this, $function, $column, $defaultMoney($default));
+        });
+    }
+
+    /**
+     * The default of an empty aggregate: the given money or zero in the given currency, null without a default.
+     * It is created before aggregating, so an invalid currency throws also for money to aggregate.
+     *
+     * @template TMoney of Contracts\Money
+     * @param TMoney|Contracts\Currencyable|string|null $default
+     * @return TMoney|Money|null
+     *
+     * @throws InvalidCurrencyException when the currency code is not a three-letter code
+     */
+    private static function aggregateDefault(Contracts\Money|Contracts\Currencyable|string|null $default): ?Contracts\Money
+    {
+        if ($default === '') {
+            throw InvalidCurrencyException::becauseCodeIsNotIso4217($default);
+        }
+        return is_string($default) || $default instanceof Contracts\Currencyable ? Money::zero($default) : $default;
     }
 }
