@@ -9,7 +9,7 @@
 
 Exact money values for Laravel – Eloquent casts, validation, arithmetic, allocation and formatting in Blade.
 
-[![CI](https://img.shields.io/github/actions/workflow/status/joseftraxler/laravel-money/CI.yml?branch=main&style=flat-square&label=CI)](https://github.com/joseftraxler/laravel-money/actions/workflows/CI.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/joseftraxler/laravel-money/CI.yml?branch=v2.x&style=flat-square&label=CI)](https://github.com/joseftraxler/laravel-money/actions/workflows/CI.yml)
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/joseftraxler/laravel-money?style=flat-square)](https://packagist.org/packages/joseftraxler/laravel-money)
 [![Total Downloads](https://img.shields.io/packagist/dt/joseftraxler/laravel-money?style=flat-square)](https://packagist.org/packages/joseftraxler/laravel-money)
 [![PHP Version](https://img.shields.io/badge/PHP-8.4%2B-777BB4?style=flat-square&logo=php&logoColor=white)](https://www.php.net/supported-versions.php)

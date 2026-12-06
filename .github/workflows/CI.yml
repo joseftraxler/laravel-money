@@ -3,12 +3,10 @@ name: CI
 on:
     push:
         branches:
-            - "main"
             - "v*.x"
             - "v*.x-*"
     pull_request:
         branches:
-            - "main"
             - "v*.x"
             - "v*.x-*"
 
