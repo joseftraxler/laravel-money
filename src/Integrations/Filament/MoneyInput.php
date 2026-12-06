@@ -19,14 +19,16 @@ use JosefTraxler\LaravelMoney\Money;
 use JosefTraxler\LaravelMoney\Rules\FieldReference;
 use JosefTraxler\LaravelMoney\Rules\MoneyAmount;
 use JosefTraxler\LaravelMoney\Support\Assert;
+use JosefTraxler\LaravelMoney\Support\Calculator;
 use JosefTraxler\LaravelMoney\Support\MoneyInstance;
 use JosefTraxler\LaravelMoney\Support\Rules\ValidatedInput;
 
 /**
- * A form field of money for Filament 5. The input is an amount in the format of the locale of the application
- * (e.g. "1 234,56" in cs), read by Money::fromHumanReadable() in the currency of the field, so the field is a text
- * input with the decimal keyboard, not type="number", which would reject a decimal comma. Money in the state
- * (e.g. from a money cast of the record) is shown as its amount for the locale without the currency,
+ * A form field of money for Filament 5. The input is an amount in the format of the locale of the field (the locale
+ * of the application by default, e.g. "1 234,56" in cs), read by the bound AmountParser in the currency of the field
+ * as by Money::fromHumanReadable(), so the field is a text input with the decimal keyboard, not type="number", which
+ * would reject a decimal comma. Money in the state (e.g. from a money cast of the record) is shown as its amount
+ * for the locale without the currency by the bound MoneyFormatter,
  * $get() and the saved state give money in the currency of the field (the Money of the package, which any money cast
  * accepts), an input that is not an amount in it stays a string (Money|string|null).
  *
@@ -36,6 +38,9 @@ use JosefTraxler\LaravelMoney\Support\Rules\ValidatedInput;
  *
  * The field is validated by MoneyAmount, so the input is checked by the precision of the currency and compared
  * with the bounds (greaterThan()…, minValue() and maxValue()) with the messages of the package.
+ *
+ * The parsing and the formatting of the amount are replaced for a field by parseAmountUsing() and formatAmountUsing(),
+ * or for a custom field by overriding parseAmount() and formatAmount(), which are used when no closure is given.
  *
  * @phpstan-import-type TComparison from MoneyAmount
  * @phpstan-type TFieldBound int|float|numeric-string|Contracts\Money|FieldReference|Closure
@@ -49,6 +54,12 @@ class MoneyInput extends TextInput
     protected bool|Closure $isCurrencyShown = true;
 
     protected bool|Closure $isCurrencyCodeShown = false;
+
+    protected string|Closure|null $locale = null;
+
+    protected ?Closure $parseAmountUsing = null;
+
+    protected ?Closure $formatAmountUsing = null;
 
     /** @var array<TComparison, TFieldBound> */
     protected array $bounds = [];
@@ -108,6 +119,47 @@ class MoneyInput extends TextInput
     public function showCurrencyCode(bool|Closure $condition = true): static
     {
         $this->isCurrencyCodeShown = $condition;
+
+        return $this;
+    }
+
+    /**
+     * The locale of the input and of the shown amount and currency, the locale of the application by default
+     * (e.g. for a form in another language than the application). The messages of the validation are
+     * in the locale of the application.
+     */
+    public function locale(string|Closure|null $locale): static
+    {
+        $this->locale = $locale;
+
+        return $this;
+    }
+
+    /**
+     * Reads the input by the closure instead of parseAmount(), e.g. fn (string $input, Currency $currency): ?string.
+     * The closure is evaluated by Filament with $input, $currency (the currency of the field) and $locale (the locale
+     * of the field), it returns the amount as a decimal (e.g. "-1234.56"), which is checked by the precision
+     * of the currency as in Money::fromDecimal(), or null for an input that is not an amount (a number is read
+     * as by Money::fromDecimal()). It reads both the state
+     * and the validated input, and it has to read the amount written by the formatter of the field, otherwise
+     * an unchanged record fails the validation. null restores parseAmount().
+     */
+    public function parseAmountUsing(?Closure $callback): static
+    {
+        $this->parseAmountUsing = $callback;
+
+        return $this;
+    }
+
+    /**
+     * Writes money of the state to the input by the closure instead of formatAmount(),
+     * e.g. fn (Money $money): string. The closure is evaluated by Filament with $money (Money in the currency
+     * of the field), $currency and $locale (the locale of the field), the amount it returns has to be read back
+     * by the parser of the field, otherwise an unchanged record fails the validation. null restores formatAmount().
+     */
+    public function formatAmountUsing(?Closure $callback): static
+    {
+        $this->formatAmountUsing = $callback;
 
         return $this;
     }
@@ -209,7 +261,7 @@ class MoneyInput extends TextInput
     }
 
     /**
-     * The shown currency, its symbol for the locale of the application or its code, null when it is not shown
+     * The shown currency, its symbol for the locale of the field or its code, null when it is not shown
      * or there is no currency.
      */
     public function getCurrencyLabel(): ?string
@@ -219,7 +271,68 @@ class MoneyInput extends TextInput
             return null;
         }
 
-        return $this->isCurrencyCodeShown() ? $currency->getCode() : MoneyFormatter::humanReadableCurrency($currency);
+        return $this->isCurrencyCodeShown()
+            ? $currency->getCode()
+            : MoneyFormatter::humanReadableCurrency($currency, $this->getLocale());
+    }
+
+    /**
+     * The locale of the field, the locale of the application unless locale() gives another one.
+     */
+    public function getLocale(): string
+    {
+        $locale = $this->evaluate($this->locale);
+
+        return is_string($locale) && $locale !== '' ? $locale : App::getLocale();
+    }
+
+    /**
+     * The input read as an amount in the currency by the closure of parseAmountUsing() or by parseAmount(), null
+     * for an input that is not an amount. The decimal may have more decimal places than the currency, so that
+     * the validation reports them. A number returned by a closure is read as by Money::fromDecimal() (a float
+     * with 15 significant digits), any other result that is not a string as not an amount. It is final, so that
+     * the closure is preferred to parseAmount() also in a custom field.
+     *
+     * @internal shared with MoneyStateCast and LocalizedMoneyAmount, which read the input by it
+     */
+    final public function getDecimalOfInput(string $input, Contracts\Currency $currency): ?string
+    {
+        try {
+            $decimal = $this->parseAmountUsing === null
+                ? $this->parseAmount($input, $currency)
+                : $this->evaluate($this->parseAmountUsing, [
+                    'input' => $input,
+                    'currency' => $currency,
+                    'locale' => $this->getLocale(),
+                ]);
+        } catch (InvalidNumberException) {
+            return null;
+        }
+
+        return is_string($decimal) ? $decimal : ValidatedInput::amountOf($decimal);
+    }
+
+    /**
+     * The money written to the input by the closure of formatAmountUsing() or by formatAmount(), by which the state
+     * cast shows money of the state. Money that does not extend Money (e.g. of a custom cast) is given to them
+     * as Money. It is final, so that the closure is preferred to formatAmount() also in a custom field.
+     *
+     * @internal shared with MoneyStateCast, which shows money of the state by it
+     */
+    final public function getInputOfMoney(Contracts\Money $money): string
+    {
+        $money = MoneyInstance::of(Money::class, $money);
+        if ($this->formatAmountUsing === null) {
+            return $this->formatAmount($money);
+        }
+        /** @var string $amount */
+        $amount = $this->evaluate($this->formatAmountUsing, [
+            'money' => $money,
+            'currency' => $money->getCurrency(),
+            'locale' => $this->getLocale(),
+        ]);
+
+        return $amount;
     }
 
     public function isCurrencyShown(): bool
@@ -282,13 +395,50 @@ class MoneyInput extends TextInput
     }
 
     /**
+     * Reads the input as an amount in the currency of the field when parseAmountUsing() gives no closure, a custom
+     * field overrides it to read its own format. It returns the decimal (e.g. "-1234.56"), which is checked
+     * by the precision of the currency as in Money::fromDecimal(), or null for an input that is not an amount;
+     * an InvalidNumberException is read as null too. By default, the bound AmountParser reads the input
+     * in the locale of the field as Money::fromHumanReadable() does, an input with non-zero digits beyond
+     * the precision of the currency gives its decimal, so that the validation reports the decimal places.
+     *
+     * @throws InvalidNumberException when the input is not an amount
+     */
+    protected function parseAmount(string $input, Contracts\Currency $currency): ?string
+    {
+        $parser = app(Contracts\AmountParser::class);
+        try {
+            return $parser->parse($input, $currency, $this->getLocale());
+        } catch (InvalidNumberException) {
+            // the parser rejects non-zero digits beyond the precision, the input is read again with a precision above
+            // its length, whose decimal places the parser accepts (and does not read the decimal separator
+            // as an ambiguous grouping one by them)
+            $decimal = $parser->parse($input, new CurrencyWithPrecision($currency, strlen($input)), $this->getLocale());
+        }
+
+        // the notation of the decimal of a custom parser is checked by the validation and the state cast
+        return Calculator::hasDigitsBeyond($decimal, $currency->getPrecision()) ? $decimal : null;
+    }
+
+    /**
+     * Writes money in the currency of the field to the input when formatAmountUsing() gives no closure, a custom
+     * field overrides it together with parseAmount(), which has to read the written amount back. By default,
+     * it is the amount for the locale of the field without the currency by the bound MoneyFormatter,
+     * as Money::toHumanReadableAmount() writes it.
+     */
+    protected function formatAmount(Money $money): string
+    {
+        return MoneyFormatter::humanReadableAmount($money, $this->getLocale());
+    }
+
+    /**
      * Whether the locale writes the currency before the amount, e.g. "€1,234.56" in en, but "1 234,56 €" in cs.
      */
     protected function isCurrencyBeforeAmount(): bool
     {
         /** @var array<string, bool> $cache */
         static $cache = [];
-        $locale = App::getLocale();
+        $locale = $this->getLocale();
 
         if (! isset($cache[$locale])) {
             // the pattern of positive amounts, e.g. "¤#,##0.00" in en and "#,##0.00 ¤" in cs
@@ -329,7 +479,7 @@ class MoneyInput extends TextInput
             };
         }
 
-        return new LocalizedMoneyAmount($rule, $currency);
+        return new LocalizedMoneyAmount($rule, $this, $currency);
     }
 
     /**

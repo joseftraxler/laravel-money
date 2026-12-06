@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace JosefTraxler\LaravelMoney\Integrations\Filament;
 
 use Filament\Schemas\Components\StateCasts\Contracts\StateCast;
-use Illuminate\Support\Facades\App;
 use JosefTraxler\LaravelMoney\Contracts;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidCurrencyException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidJsonException;
@@ -18,12 +17,13 @@ use JosefTraxler\LaravelMoney\Support\Rules\ValidatedInput;
 
 /**
  * The state cast of MoneyInput. Money (also serialized by jsonSerialize()) and a number set to the state (e.g. when the form is filled, by a default
- * or $set()) are shown as the amount for the locale of the application without the currency
- * (toHumanReadableAmount(), e.g. "1 234,56" in cs). A string is always an input in the format of the locale,
- * which Filament may also set again (e.g. the preserved state when another record is created), so it is kept
- * as it is. The state is read as money in the currency of the field for $get() and the saving: an input
- * by Money::fromHumanReadable() in the locale, a number as by Money::fromDecimal(). A state that is not an amount
- * in the currency (e.g. an invalid input, which the validation reports) is returned as it is.
+ * or $set()) are shown as the amount written by the field (MoneyInput::getInputOfMoney(), by default the amount
+ * for the locale of the field without the currency, e.g. "1 234,56" in cs). A string is always an input in the format
+ * of the field, which Filament may also set again (e.g. the preserved state when another record is created), so it
+ * is kept as it is. The state is read as money in the currency of the field for $get() and the saving: an input
+ * by the parser of the field (MoneyInput::getDecimalOfInput()) as by Money::fromDecimal(), a number
+ * as by Money::fromDecimal(). A state that is not an amount in the currency (e.g. an invalid input, which
+ * the validation reports) is returned as it is.
  *
  * @internal created by MoneyInput
  */
@@ -51,7 +51,7 @@ final readonly class MoneyStateCast implements StateCast
             if ($currency !== null) {
                 Assert::that($state)->hasCurrency($currency);
             }
-            return $state->toHumanReadableAmount();
+            return $this->input->getInputOfMoney($state);
         }
 
         // a number as by the rule MoneyAmount, a float with 15 significant digits; a string is kept as it is
@@ -60,14 +60,13 @@ final readonly class MoneyStateCast implements StateCast
         if ($decimal === null || $currency === null) {
             return $state;
         }
-        // a number with more decimal places than the currency is written with all of them and the decimal separator
-        // of the locale, so that the validation reports them instead of reading another amount (e.g. "19.999"
-        // is 19999 in de)
+        // a number with more decimal places than the currency is written with all of them, so that the validation
+        // reports them instead of reading another amount (e.g. "19.999" is 19999 in de)
         if (Calculator::hasDigitsBeyond($decimal, $currency->getPrecision())) {
-            return str_replace('.', self::decimalSeparator(), $decimal);
+            return $this->inputWithDigitsBeyondPrecision($decimal, $currency);
         }
 
-        return Money::fromDecimal($decimal, $currency)->toHumanReadableAmount();
+        return $this->input->getInputOfMoney(Money::fromDecimal($decimal, $currency));
     }
 
     /**
@@ -86,11 +85,11 @@ final readonly class MoneyStateCast implements StateCast
             return null;
         }
 
-        try {
-            return is_string($state) ? Money::fromHumanReadable($amount, $currency) : Money::fromDecimal($amount, $currency);
-        } catch (InvalidNumberException) {
-            return null;
-        }
+        // the decimal of the parser of the field is checked by the precision of the currency, so that an input
+        // with non-zero digits beyond it is kept for the validation
+        $decimal = is_string($state) ? $this->input->getDecimalOfInput($amount, $currency) : $amount;
+
+        return $decimal === null ? null : Money::tryFromDecimal($decimal, $currency);
     }
 
     /**
@@ -112,9 +111,36 @@ final readonly class MoneyStateCast implements StateCast
         }
     }
 
-    private static function decimalSeparator(): string
+    /**
+     * The decimal with more decimal places than the currency written as an input that the parser of the field reads
+     * back as the same decimal: with the decimal separator of the locale of the field, or with a decimal point
+     * (e.g. for a custom parser reading a comma as a grouping separator). When the parser reads neither of them so,
+     * the first one that it does not read as an amount in the currency, so that the validation reports it instead
+     * of saving another amount, otherwise the one with the decimal separator of the locale.
+     *
+     * @param numeric-string $decimal
+     */
+    private function inputWithDigitsBeyondPrecision(string $decimal, Contracts\Currency $currency): string
     {
-        return (string) new \NumberFormatter(App::getLocale(), \NumberFormatter::DECIMAL)
+        $inputs = array_unique([str_replace('.', $this->decimalSeparator(), $decimal), $decimal]);
+        $invalid = null;
+        foreach ($inputs as $input) {
+            $parsed = $this->input->getDecimalOfInput($input, $currency);
+            if ($parsed === null || ! Calculator::isDecimalNotation($parsed)) {
+                $invalid ??= $input;
+            } elseif (Calculator::compareDecimals($parsed, $decimal) === 0) {
+                return $input;
+            } elseif (Calculator::hasDigitsBeyond($parsed, $currency->getPrecision())) {
+                $invalid ??= $input;
+            }
+        }
+
+        return $invalid ?? $inputs[0];
+    }
+
+    private function decimalSeparator(): string
+    {
+        return (string) new \NumberFormatter($this->input->getLocale(), \NumberFormatter::DECIMAL)
             ->getSymbol(\NumberFormatter::DECIMAL_SEPARATOR_SYMBOL);
     }
 }

@@ -10,7 +10,7 @@ use JosefTraxler\LaravelMoney\Contracts;
  * A currency with another precision than in the configuration, so that the parser reads an amount with more
  * decimal places than the currency without throwing, only to report them in the validation of MoneyInput.
  *
- * @internal created by LocalizedMoneyAmount
+ * @internal created by MoneyInput
  */
 final readonly class CurrencyWithPrecision implements Contracts\Currency
 {

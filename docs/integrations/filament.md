@@ -6,6 +6,7 @@
   - [The input and the state](#the-input-and-the-state)
   - [Computed fields](#computed-fields)
   - [Validating the amount](#validating-the-amount)
+  - [Custom parsing and formatting](#custom-parsing-and-formatting)
 - [Another field](#another-field)
 
 Filament forms are Livewire components that validate their fields by the rules of Laravel, so the
@@ -79,15 +80,17 @@ or `suffix()` replaces the currency on its side.
 ### The input and the state
 
 The field is a text input with the decimal keyboard (`inputmode="decimal"`), not `type="number"`, which would reject
-a decimal comma. The input is read by [`Money::fromHumanReadable()`](../creating-money.md#from-a-localized-amount)
-in the currency of the field and the locale of the application, e.g. `1 234,56` or `1234,56` in `cs` (a grouping
+a decimal comma. The input is read as by [`Money::fromHumanReadable()`](../creating-money.md#from-a-localized-amount)
+in the currency of the field and the locale of the application (or of `locale()`, see
+[custom parsing and formatting](#custom-parsing-and-formatting)), e.g. `1 234,56` or `1234,56` in `cs` (a grouping
 space may also be a non-breaking one) and `1,234.56` in `en`. Do not add `numeric()`, which makes it a number input
 and casts the state to a float.
 
 Money and a number set to the state (filling the form, e.g. by `attributesToArray()`, a default or `$set()`)
 are shown as the amount for the locale without the currency (`toHumanReadableAmount()`, `1 234,56` in `cs`),
-a number with more decimal places than the currency with all of them (`19,999` for EUR in `de`), so that
-the validation reports them. A string is always an input in the format of the locale and is kept as it is
+a number with more decimal places than the currency with all of them (`19,999` for EUR in `de`, or `19.999`
+when a [custom parser](#custom-parsing-and-formatting) of the field reads only that back as the same number),
+so that the validation reports them. A string is always an input in the format of the locale and is kept as it is
 (`"1.500"` is 1500 in `de`), so give a default or `$set()` money or a number, not a decimal string. The decimal
 of a cast [serialized to the decimal](../eloquent-casts.md#serializing-to-the-decimal), which
 `attributesToArray()` gives instead of money, is replaced by the money of the record when the form is filled.
@@ -151,7 +154,9 @@ Money in another currency than the given one throws `MoneyMismatchCurrencyExcept
 throws `InvalidCurrencyException` even for an empty state, as they are errors of the form, not of the input.
 `$get()` gives money already for a valid input in the currency of the field, the currency of `moneyOf()` is needed
 for an input that is not valid yet and for the default, give the same one as to the field (e.g. `$get('currency')`
-of its `currencyField()` once a currency is selected).
+of its `currencyField()` once a currency is selected). It reads the input in the default format, not by the parser
+of a field with [custom parsing](#custom-parsing-and-formatting) or `locale()`, whose valid input `$get()` already
+gives as money.
 
 ### Validating the amount
 
@@ -172,6 +177,90 @@ or the result of a closure that is empty skips the comparison, an invalid one fa
 be compared with an invalid limit."). `null` removes a bound. The methods `gt()`, `gte()`, `lt()` and `lte()`
 of Filament compare with another field by the rules of Laravel, which do not read money or a localized amount,
 do not use them for money.
+
+### Custom parsing and formatting
+
+The input is read by the parser bound to `Contracts\AmountParser` and money is written to it by the formatter bound
+to `Contracts\MoneyFormatter` (see [customization](../customization.md)), which applies to the whole application.
+`locale()` sets another locale of the field than the locale of the application (e.g. for a form in another
+language), it is used for the input, the shown amount and the side of the currency, the messages of the validation
+stay in the locale of the application.
+
+A single field reads and writes the amount by closures, which Filament evaluates with the utilities
+of the field (e.g. `$get`). The parser gets `$input`, `$currency` (the currency of the field) and `$locale`
+(the locale of the field) and returns the amount as a decimal (a number is read as by `Money::fromDecimal()`),
+or `null` for an input that is not an amount;
+the formatter gets `$money` (`Money` in the currency of the field), `$currency` and `$locale`:
+
+<!-- docs-example: skip -->
+```php
+use JosefTraxler\LaravelMoney\Contracts\Currency;
+use JosefTraxler\LaravelMoney\Integrations\Filament\MoneyInput;
+use JosefTraxler\LaravelMoney\Money;
+
+// an amount as a decimal with a point in any locale, e.g. "1234.50"
+MoneyInput::make('price')
+    ->parseAmountUsing(fn (string $input, Currency $currency): ?string
+        => preg_match('/^-?\d+(\.\d+)?\z/', trim($input)) === 1 ? trim($input) : null)
+    ->formatAmountUsing(fn (Money $money): string => $money->getDecimal());
+```
+
+They are named so as not to collide with `formatStateUsing()` of Filament, which formats the whole state. The decimal
+of the parser is checked by the precision of the currency as in `Money::fromDecimal()`, so an amount with more decimal
+places than the currency is reported by the validation ("The price field must have at most 2 decimal places
+in EUR.") and a decimal not in decimal notation (e.g. `1e2`) as not a number. The parser reads the input both
+for the state (`$get()` and the saving) and for the validation, so the validated amount is the saved one.
+`parseAmountUsing(callback: null)` and `formatAmountUsing(callback: null)` restore the default ones.
+
+A custom field of the application defines its format once by overriding the protected methods `parseAmount()`
+and `formatAmount()`, which are used when the field has no closure, so a field reads the amount by its closure,
+otherwise by the method of its class, and `MoneyInput` itself by the bound parser and formatter. The parent methods
+read and write the amount by the bound parser and formatter in the locale of the field, a parent `parseAmount()`
+gives the decimal of an amount with more decimal places than the currency too, so that the validation reports them:
+
+<!-- docs-example: skip -->
+```php
+use JosefTraxler\LaravelMoney\Contracts;
+use JosefTraxler\LaravelMoney\Integrations\Filament\MoneyInput;
+use JosefTraxler\LaravelMoney\Money;
+
+// a negative amount in parentheses, e.g. "(1 234,56)"
+class AccountingMoneyInput extends MoneyInput
+{
+    protected function parseAmount(string $input, Contracts\Currency $currency): ?string
+    {
+        if (preg_match('/^\((.+)\)\z/', trim($input), $matches) === 1) {
+            $decimal = parent::parseAmount($matches[1], $currency);
+
+            return $decimal === null ? null : '-' . $decimal;
+        }
+
+        return parent::parseAmount($input, $currency);
+    }
+
+    protected function formatAmount(Money $money): string
+    {
+        return $money->isNegative()
+            ? '(' . parent::formatAmount($money->absolute()) . ')'
+            : parent::formatAmount($money);
+    }
+}
+```
+
+The defaults of all fields are set by `configureUsing()` of Filament, e.g. in the method `boot()` of a service
+provider. They apply also to the subclasses of `MoneyInput`, so closures given there are preferred to the methods
+of a custom field, and a field overrides them by its own settings:
+
+<!-- docs-example: skip -->
+```php
+use JosefTraxler\LaravelMoney\Integrations\Filament\MoneyInput;
+
+MoneyInput::configureUsing(fn (MoneyInput $input): MoneyInput => $input->locale('en'));
+```
+
+The parser has to read back the amount written by the formatter of the field: the record is shown by the formatter
+and the unchanged input is validated by the parser, so a format that the parser does not read fails the validation
+of a record that has not been changed ("The price field must be a number.").
 
 ## Another field
 
