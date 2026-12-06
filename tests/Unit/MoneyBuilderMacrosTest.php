@@ -202,14 +202,26 @@ final class MoneyBuilderMacrosTest extends TestCase
         $this->assertSame(['a', 'a'], $query->pluck('note')->all());
     }
 
+    public function testReadsTheAggregateOfADriverReturningUpperCaseKeys(): void
+    {
+        self::insert(['price' => '1.00', 'paid' => '1.00', 'currency' => 'EUR'], ['price' => '2.00', 'paid' => '2.00', 'currency' => 'EUR']);
+
+        TestExampleInvoiceModel::query()->getConnection()->getPdo()->setAttribute(\PDO::ATTR_CASE, \PDO::CASE_UPPER);
+
+        $this->assertSame('1.50', TestExampleInvoiceModel::query()->avgMoney('price')?->getDecimal());
+        $this->assertSame('3.00', TestExampleInvoiceModel::query()->sumMoney('paid')?->getDecimal());
+    }
+
     public function testIgnoresTheOrderAndTheColumnsOfTheQuery(): void
     {
         self::insert(
-            ['price' => '1.00', 'paid' => '1.00', 'currency' => 'EUR'],
-            ['price' => '2.00', 'paid' => '2.00', 'currency' => 'EUR'],
+            ['price' => '1.00', 'paid' => '1.00', 'currency' => 'EUR', 'note' => 'a'],
+            ['price' => '2.00', 'paid' => '2.00', 'currency' => 'EUR', 'note' => 'a'],
+            ['price' => '4.00', 'paid' => '4.00', 'currency' => 'EUR', 'note' => 'b'],
         );
 
-        $query = TestExampleInvoiceModel::query()->select('note')->orderByDesc('id');
+        // the bindings of the columns are removed with them, so they are not bound to the conditions
+        $query = TestExampleInvoiceModel::query()->select('note')->selectRaw('? as label', ['b'])->where('note', 'a')->orderByDesc('id');
 
         $this->assertSame('3.00', $query->sumMoney('price')?->getDecimal());
         $this->assertSame('1.50', $query->avgMoney('paid')?->getDecimal());

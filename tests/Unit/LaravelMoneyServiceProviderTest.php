@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -150,6 +151,24 @@ final class LaravelMoneyServiceProviderTest extends TestCase
         $this->assertTrue(Collection::hasMacro('minMoney'));
         $this->assertTrue(Collection::hasMacro('maxMoney'));
         $this->assertTrue(Collection::hasMacro('avgMoney'));
+    }
+
+    public function testRegistersTheBuilderMacros(): void
+    {
+        // the builder has no flushMacros(), so its global macros are emptied and restored
+        $macros = new \ReflectionProperty(Builder::class, 'macros');
+        $registered = $macros->getValue();
+        $macros->setValue(null, []);
+        try {
+            (new LaravelMoneyServiceProvider(new FakeApplication()))->boot();
+
+            $this->assertTrue(Builder::hasGlobalMacro('sumMoney'));
+            $this->assertTrue(Builder::hasGlobalMacro('minMoney'));
+            $this->assertTrue(Builder::hasGlobalMacro('maxMoney'));
+            $this->assertTrue(Builder::hasGlobalMacro('avgMoney'));
+        } finally {
+            $macros->setValue(null, $registered);
+        }
     }
 
     public function testTranslationsHaveTheSameKeysInAllLanguages(): void
