@@ -70,6 +70,39 @@ A missing currency (e.g. no currency selected yet) or a value that is not a curr
 ("The price field has an invalid currency."), it does not throw. `getCurrency()` returns the currency of the field
 or `null`.
 
+Filament labels the options of a select from an enum by `getLabel()` of its interface `HasLabel`. The trait
+`JosefTraxler\LaravelMoney\Integrations\Filament\LabeledCurrencyEnum` is the trait
+[`CurrencyEnum`](../creating-money.md#using-custom-currency-classenum) with `getLabel()` returning the name
+of the currency in the locale of the application ("Euro" in `en`, "česká koruna" for CZK in `cs`), so the enum
+is given to the select as it is (override `getLabel()` in the enum for another label, e.g. with the code):
+
+<!-- docs-example: skip -->
+```php
+use Filament\Forms\Components\Select;
+use Filament\Support\Contracts\HasLabel;
+use JosefTraxler\LaravelMoney\Contracts\Currencyable;
+use JosefTraxler\LaravelMoney\Integrations\Filament\LabeledCurrencyEnum;
+use JosefTraxler\LaravelMoney\Integrations\Filament\MoneyInput;
+
+enum SupportedCurrency: string implements Currencyable, HasLabel
+{
+    use LabeledCurrencyEnum;
+
+    case CZK = 'CZK';
+    case EUR = 'EUR';
+}
+
+$schema->components([
+    Select::make('currency')
+        ->options(SupportedCurrency::class)
+        ->required()
+        ->live(),
+    MoneyInput::make('price')
+        ->currencyField('currency')
+        ->required(),
+]);
+```
+
 ### Showing the currency
 
 The symbol of the currency is shown as a prefix or a suffix on the side where the locale of the application writes it,

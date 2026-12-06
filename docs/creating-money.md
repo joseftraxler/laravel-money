@@ -185,6 +185,35 @@ enum MyCurrency: string implements JosefTraxler\LaravelMoney\Contracts\Currencya
 Money::fromDecimal('123.45', MyCurrency::EUR); // => 123.45 EUR
 ```
 
+An enum whose cases are ISO 4217 codes can implement `Currencyable` by the trait `JosefTraxler\LaravelMoney\Traits\CurrencyEnum`
+instead, which adds the symbol and the name of the currency for a locale (of the application by default) and its
+[precision](getting-started.md#currency-precision) from the configuration:
+
+```php
+use JosefTraxler\LaravelMoney\Contracts\Currencyable;
+use JosefTraxler\LaravelMoney\Traits\CurrencyEnum;
+
+enum AcceptedCurrency: string implements Currencyable
+{
+    use CurrencyEnum;
+
+    case CZK = 'CZK';
+    case EUR = 'EUR';
+}
+
+AcceptedCurrency::CZK->getCode(); // => 'CZK'
+AcceptedCurrency::CZK->getSymbol('cs'); // => 'Kč'
+AcceptedCurrency::CZK->getName('cs'); // => 'česká koruna'
+AcceptedCurrency::EUR->getName(); // => 'Euro'
+AcceptedCurrency::EUR->getPrecision(); // => 2
+Money::fromDecimal('123.45', AcceptedCurrency::EUR); // => 123.45 EUR
+```
+
+`getCode()` throws `InvalidCurrencyException` for a case whose value is not a three-letter uppercase code
+(e.g. `'EURO'` or `'eur'`), so such an enum fails at the first use of the case. A test of your application can check
+all cases at once, e.g. `array_map(fn (AcceptedCurrency $currency) => $currency->getCode(), AcceptedCurrency::cases())`.
+The name comes from the data of `ext-intl`, a currency without a name there (e.g. `XAA`) is named by its code.
+
 or some model e.g.:
 
 ```php
