@@ -110,13 +110,14 @@ final class MoneyCastFormTest extends FilamentTestCase
         yield 'decimal not a number' => ['total', 'abc', 'The total field must be a number.'];
     }
 
-    public function testFailsForMoneyInTheStateOfATextInput(): void
+    public function testSavesUnchangedMoneyInTheStateOfATextInput(): void
     {
-        $test = Livewire::test(MoneyStateProductForm::class, ['record' => $this->product])
+        // money is Stringable, so Filament 5.12.5+ accepts it in a text input and the money rule validates it
+        Livewire::test(MoneyStateProductForm::class, ['record' => $this->product])
             ->call('save')
-            ->assertHasFormErrors(['price' => 'string']);
+            ->assertHasNoFormErrors();
 
-        $this->assertSame(['The price field must be a string.'], $test->errors()->get('data.price'));
+        $this->assertStoredAmounts(price: '19.99', fee: 150, total: '21.49');
     }
 
     public function testThrowsForMoneyInTheStateOfANumericTextInput(): void
