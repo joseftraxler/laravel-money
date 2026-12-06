@@ -5,7 +5,7 @@
   <img src="logos/logo-light.svg" alt="Laravel Money" width="400">
 </picture>
 
-## _'Cause every business runs on money._
+## _'Cause every business counts on money._
 
 Exact money values for Laravel – Eloquent casts, validation, arithmetic, allocation and formatting in Blade.
 
