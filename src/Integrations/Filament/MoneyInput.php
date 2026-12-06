@@ -240,24 +240,11 @@ class MoneyInput extends TextInput
      */
     public function getCurrency(): ?Contracts\Currency
     {
-        $currency = match (true) {
+        return FieldCurrency::of(match (true) {
             $this->currency !== null => $this->evaluate($this->currency),
             $this->currencyField !== null => $this->makeGetUtility()($this->currencyField),
             default => MoneyInputModel::currencyOf($this),
-        };
-        // e.g. the case of an enum of the options of a select, which Filament casts the state to
-        if ($currency instanceof \BackedEnum && ! $currency instanceof Contracts\Currencyable) {
-            $currency = $currency->value;
-        }
-
-        if ((! is_string($currency) || $currency === '') && ! $currency instanceof Contracts\Currencyable) {
-            return null;
-        }
-        try {
-            return Currency::of($currency);
-        } catch (InvalidCurrencyException) {
-            return null;
-        }
+        });
     }
 
     /**
@@ -290,10 +277,13 @@ class MoneyInput extends TextInput
      * The input read as an amount in the currency by the closure of parseAmountUsing() or by parseAmount(), null
      * for an input that is not an amount. The decimal may have more decimal places than the currency, so that
      * the validation reports them. A number returned by a closure is read as by Money::fromDecimal() (a float
-     * with 15 significant digits), any other result that is not a string as not an amount. It is final, so that
-     * the closure is preferred to parseAmount() also in a custom field.
+     * with 15 significant digits), any other result that is not a number or a string in decimal notation (e.g. "1e2")
+     * as not an amount, as by MoneyAmount. It is final, so that the closure is preferred to parseAmount() also
+     * in a custom field.
      *
      * @internal shared with MoneyStateCast and LocalizedMoneyAmount, which read the input by it
+     *
+     * @return numeric-string|null
      */
     final public function getDecimalOfInput(string $input, Contracts\Currency $currency): ?string
     {
@@ -309,7 +299,7 @@ class MoneyInput extends TextInput
             return null;
         }
 
-        return is_string($decimal) ? $decimal : ValidatedInput::amountOf($decimal);
+        return ValidatedInput::amountOf($decimal);
     }
 
     /**
@@ -416,7 +406,7 @@ class MoneyInput extends TextInput
             $decimal = $parser->parse($input, new CurrencyWithPrecision($currency, strlen($input)), $this->getLocale());
         }
 
-        // the notation of the decimal of a custom parser is checked by the validation and the state cast
+        // the notation of the decimal of a custom parser is checked by getDecimalOfInput()
         return Calculator::hasDigitsBeyond($decimal, $currency->getPrecision()) ? $decimal : null;
     }
 
@@ -432,23 +422,12 @@ class MoneyInput extends TextInput
     }
 
     /**
-     * Whether the locale writes the currency before the amount, e.g. "€1,234.56" in en, but "1 234,56 €" in cs.
+     * Whether the locale of the field writes the currency before the amount, e.g. "€1,234.56" in en,
+     * but "1 234,56 €" in cs.
      */
     protected function isCurrencyBeforeAmount(): bool
     {
-        /** @var array<string, bool> $cache */
-        static $cache = [];
-        $locale = $this->getLocale();
-
-        if (! isset($cache[$locale])) {
-            // the pattern of positive amounts, e.g. "¤#,##0.00" in en and "#,##0.00 ¤" in cs
-            $formatter = new \NumberFormatter($locale, \NumberFormatter::CURRENCY);
-            $pattern = explode(';', (string) $formatter->getPattern())[0];
-            $symbol = strpos($pattern, '¤');
-            $cache[$locale] = $symbol !== false && $symbol < strcspn($pattern, '#0');
-        }
-
-        return $cache[$locale];
+        return CurrencyPosition::isBeforeAmount($this->getLocale());
     }
 
     /**
@@ -469,14 +448,8 @@ class MoneyInput extends TextInput
                 $bound instanceof FieldReference => fn (): mixed => $this->makeGetUtility()($bound->field),
                 default => $bound,
             };
-            $rule = match ($comparison) {
-                'gt' => $rule->gt($bound),
-                'gte' => $rule->gte($bound),
-                'lt' => $rule->lt($bound),
-                'lte' => $rule->lte($bound),
-                'min' => $rule->min($bound),
-                'max' => $rule->max($bound),
-            };
+            // the comparison is the name of the method of MoneyAmount
+            $rule = $rule->{$comparison}($bound);
         }
 
         return new LocalizedMoneyAmount($rule, $this, $currency);
