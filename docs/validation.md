@@ -110,22 +110,22 @@ parameter is a field (`'money:eur'` takes the currency from the field `eur`), as
 The rule `money` checks the amount, not whether the currency is one your application supports. Validate
 the currency field together with the amount, e.g. by an enum of the supported currencies and the rule `enum`
 of Laravel. Implement `Currencyable` in the enum, so that its cases can be given to `Money` and to the rule
-(e.g. from a select in [Filament](integrations/filament.md#the-currency)):
+(e.g. from a select in [Filament](integrations/filament.md#the-currency)), e.g. by the trait
+[`CurrencyEnum`](creating-money.md#using-custom-currency-classenum), which also checks that the cases are
+ISO 4217 codes:
 
 ```php
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use JosefTraxler\LaravelMoney\Contracts\Currencyable;
+use JosefTraxler\LaravelMoney\Traits\CurrencyEnum;
 
 enum SupportedCurrency: string implements Currencyable
 {
+    use CurrencyEnum;
+
     case EUR = 'EUR';
     case JPY = 'JPY';
-
-    public function getCode(): string
-    {
-        return $this->value;
-    }
 }
 
 $rules = [
