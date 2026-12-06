@@ -10,7 +10,8 @@ namespace JosefTraxler\LaravelMoney\Exceptions;
  */
 final class ZeroPartsException extends MoneyAllocationException implements ZeroDivisorException
 {
-    public static function make(): self
+    /** @internal */
+    public static function becauseNumberOfPartsIsZero(): self
     {
         return new self('Cannot allocate money into zero parts.');
     }

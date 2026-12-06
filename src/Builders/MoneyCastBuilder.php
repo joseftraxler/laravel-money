@@ -5,137 +5,97 @@ declare(strict_types=1);
 namespace JosefTraxler\LaravelMoney\Builders;
 
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
-use Illuminate\Database\Eloquent\Model;
+use JosefTraxler\LaravelMoney\Casts\DecimalSerializedMoneyCast;
+use JosefTraxler\LaravelMoney\Casts\MoneyCast;
 use JosefTraxler\LaravelMoney\Contracts\Currencyable;
 use JosefTraxler\LaravelMoney\Contracts\Money;
-use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidCastException;
+use JosefTraxler\LaravelMoney\Support\Assert;
 
 class MoneyCastBuilder
 {
     /**
      * @param \Closure(mixed $value, Currencyable $currency): Money $getMoney
      * @param \Closure(Money $money): mixed $setMoney
+     * @param \Closure(int|float|string $value): (int|float|string) $normalizeValue checks a numeric value being set
+     *                                                                         and normalizes it independently of the currency
+     * @param bool $serializedAsDecimal whether the cast serializes the money to its decimal in toArray() and JSON
+     * @param null|'decimal'|'cents' $storage internal, set only by AsMoney: the storage of the string notation
+     *                                       the cast is converted to in casts() of a model (e.g. Money::class . ':EUR,cents'),
+     *                                       which castUsing() resolves to the closures of AsMoney, so a builder with
+     *                                       its own closures must not set it and can be used only in castUsing()
+     *                                       of a Castable; create the builder by AsMoney::inDecimal() or
+     *                                       AsMoney::inCents() instead of calling the constructor
      */
     public function __construct(
         private readonly \Closure $getMoney,
         private readonly \Closure $setMoney,
+        private readonly \Closure $normalizeValue,
+        private readonly bool $serializedAsDecimal = false,
+        private readonly ?string $storage = null,
     ) {
     }
 
     /**
+     * The cast serializes the money to its decimal (e.g. "19.99") in toArray(), attributesToArray() and JSON
+     * instead of the Money object, the attribute itself stays Money.
+     */
+    public function serializedAsDecimal(): self
+    {
+        return new self($this->getMoney, $this->setMoney, $this->normalizeValue, serializedAsDecimal: true, storage: $this->storage);
+    }
+
+    /**
+     * The cast is Stringable, so it can be used in casts() of a model, where it is converted to the string notation
+     * with the currency code, e.g. Money::class . ':EUR'.
+     *
      * @param non-empty-string|Currencyable $currency
-     * @return CastsAttributes<Money, Money>
+     * @return CastsAttributes<Money, Money>&\Stringable
+     *
+     * @throws InvalidCastException when the currency is empty
      */
     public function withCurrency(string|Currencyable $currency): CastsAttributes
     {
-        return $this->cast(
-            fn (Model $model) => $currency,
-            function (Money $money) use ($currency) {
-                if (! $money->getCurrency()->equals($currency)) {
-                    throw MoneyMismatchCurrencyException::make(
-                        expected: $currency,
-                        actual: $money->getCurrency(),
-                    );
-                }
-                return [];
-            },
-        );
+        // the currency is checked at runtime too, as the type is only in PHPDoc
+        Assert::thatCastCurrency($currency)->isNonEmpty();
+
+        return $this->cast($currency, currencyColumn: null);
     }
 
     /**
+     * The cast is Stringable, so it can be used in casts() of a model, where it is converted to the string notation
+     * with the currency column, e.g. Money::class . ':currency'.
+     *
      * @param non-empty-string $column
-     * @return CastsAttributes<Money, Money>
+     * @return CastsAttributes<Money, Money>&\Stringable
+     *
+     * @throws InvalidCastException when the column is empty
      */
     public function withCurrencyColumn(string $column): CastsAttributes
     {
-        return $this->cast(
-            fn (Model $model) => $model->getAttribute($column),
-            fn (Money $money): array => [
-                $column => $money->getCurrency()->getCode(),
-            ],
-        );
+        // the column is checked at runtime too, as the type is only in PHPDoc
+        Assert::thatCastCurrencyColumn($column)->isNonEmpty();
+
+        return $this->cast(currency: null, currencyColumn: $column);
     }
 
     /**
-     * @param \Closure(Model $model): mixed $getCurrency
-     * @param \Closure(Money $money): array<string, mixed> $setCurrency
+     * @param non-empty-string|Currencyable|null $currency the fixed currency, null for a currency column
+     * @param non-empty-string|null $currencyColumn the model column the currency is read from, null for a fixed currency
      *
-     * @return CastsAttributes<Money,Money>
+     * @return CastsAttributes<Money,Money>&\Stringable
      */
-    private function cast(\Closure $getCurrency, \Closure $setCurrency): CastsAttributes
+    private function cast(string|Currencyable|null $currency, ?string $currencyColumn): CastsAttributes
     {
-        return new class (
+        $cast = new MoneyCast(
             $this->getMoney,
             $this->setMoney,
-            $getCurrency,
-            $setCurrency,
-        ) implements CastsAttributes {
-            /**
-             * @param \Closure(mixed $value, Currencyable $currency): Money $getMoney
-             * @param \Closure(Money $money): mixed $setMoney
-             * @param \Closure(Model $model): mixed $getCurrency
-             * @param \Closure(Money $money): array<string, mixed> $setCurrency
-             */
-            public function __construct(
-                private readonly \Closure $getMoney,
-                private readonly \Closure $setMoney,
-                private readonly \Closure $getCurrency,
-                private readonly \Closure $setCurrency,
-            ) {
-            }
+            $this->normalizeValue,
+            $this->storage,
+            $currency,
+            $currencyColumn,
+        );
 
-            public function get($model, string $key, $value, array $attributes)
-            {
-                if ($value === null) {
-                    return null;
-                }
-
-                $currency = $this->getCurrency($model);
-
-                if ($currency === null) {
-                    return null;
-                }
-
-                return ($this->getMoney)($value, $currency);
-            }
-
-            public function set($model, string $key, $value, array $attributes)
-            {
-                if ($value === null) {
-                    return null;
-                }
-
-                if (! $value instanceof Money) {
-                    if (! is_numeric($value)) {
-                        throw new \InvalidArgumentException('Value must be Money instance or a numeric value.');
-                    }
-                    return $value;
-                }
-
-                return [
-                    $key => ($this->setMoney)($value),
-                    ...($this->setCurrency)($value),
-                ];
-            }
-
-            private function getCurrency(Model $model): ?Currencyable
-            {
-                $currency = ($this->getCurrency)($model);
-
-                if ($currency === null || $currency === '') {
-                    return null;
-                }
-
-                if (is_string($currency)) {
-                    $currency = \JosefTraxler\LaravelMoney\Currency::of($currency);
-                }
-
-                if (! $currency instanceof Currencyable) {
-                    throw new \InvalidArgumentException('Currency must be a string or instance of Currency');
-                }
-
-                return $currency;
-            }
-        };
+        return $this->serializedAsDecimal ? new DecimalSerializedMoneyCast($cast) : $cast;
     }
 }

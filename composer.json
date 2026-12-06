@@ -31,28 +31,50 @@
         }
     },
     "require": {
-        "php": ">=8.4",
+        "php": "^8.4",
         "ext-bcmath": "*",
+        "ext-filter": "*",
         "ext-intl": "*",
-        "illuminate/support": ">=12",
-        "illuminate/contracts": ">=12",
-        "illuminate/database": ">=12",
-        "moneyphp/money": "^4.8"
+        "illuminate/support": "^12.26.1 || ^13.0",
+        "illuminate/contracts": "^12.26.1 || ^13.0",
+        "illuminate/database": "^12.26.1 || ^13.0",
+        "illuminate/collections": "^12.26.1 || ^13.0",
+        "illuminate/http": "^12.26.1 || ^13.0",
+        "illuminate/validation": "^12.26.1 || ^13.0"
     },
     "require-dev": {
+        "ext-mbstring": "*",
+        "ext-tokenizer": "*",
         "friendsofphp/php-cs-fixer": "^3.95",
+        "illuminate/filesystem": "^12.26.1 || ^13.0",
+        "illuminate/translation": "^12.26.1 || ^13.0",
+        "moneyphp/money": "^4.8",
         "phpstan/phpstan": "^2.1",
-        "phpunit/phpunit": "^12.5"
+        "phpstan/phpstan-deprecation-rules": "^2.0",
+        "phpunit/phpunit": "^12.5",
+        "symfony/translation": "^6.4.3 || ^7.1 || ^8.0"
     },
-    "conflict": {
-        "illuminate/database": "<12"
+    "suggest": {
+        "livewire/livewire": "Money as a property of Livewire components and in the state of Filament forms (^3.0 || ^4.0)",
+        "filament/filament": "MoneyInput, a form field of money for Filament forms (^5.0)"
     },
     "scripts": {
         "cs-fix": "php-cs-fixer fix",
         "cs": "php-cs-fixer check",
         "stan": "phpstan analyse -c phpstan.neon",
         "test": "phpunit",
-        "coverage": "phpunit --coverage-text"
+        "coverage": "phpunit --coverage-text",
+        "test-app": [
+            "Composer\\Config::disableProcessTimeout",
+            "bin/build-test-app",
+            "bin/test-app"
+        ],
+        "stan-app": "phpstan analyse -c phpstan.app.neon",
+        "test-app-upgrade": [
+            "Composer\\Config::disableProcessTimeout",
+            "bin/upgrade-test-app",
+            "bin/test-app --fail-on-skipped"
+        ]
     },
     "extra": {
         "laravel": {

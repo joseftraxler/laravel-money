@@ -1,0 +1,16 @@
+version: 2
+
+updates:
+    # the Composer dependencies are not updated: the lock file is not committed, the constraints are maintained by hand
+    -   package-ecosystem: "github-actions"
+        directory: "/"
+        schedule:
+            interval: "weekly"
+        # semantic-release does not release a version for the type ci
+        commit-message:
+            prefix: "ci"
+            include: "scope"
+        groups:
+            github-actions:
+                patterns:
+                    - "*"

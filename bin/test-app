@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Runs the tests of the integrations (tests/Application) in the test application built by bin/build-test-app
+# with the coverage of src/Integrations, which must be 100 %. The integration of Filament is measured only when
+# the application has Filament (bin/upgrade-test-app), as its tests are skipped without it. It needs a coverage
+# driver (e.g. PCOV), unless the coverage is turned off by --no-coverage (e.g. on a PHP version without
+# a released driver).
+#
+# Usage: bin/test-app [--no-coverage] [arguments of PHPUnit]
+set -euo pipefail
+
+coverage=1
+if [ "${1:-}" = "--no-coverage" ]; then
+    coverage=0
+    shift
+fi
+
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+cd -- "$root"
+
+if [ ! -f build/app/vendor/bin/phpunit ]; then
+    echo "The test application is missing, build it by bin/build-test-app first." >&2
+    exit 1
+fi
+
+if [ "$coverage" = 0 ]; then
+    php build/app/vendor/bin/phpunit -c phpunit.app.xml --no-coverage "$@"
+    exit 0
+fi
+
+# phpunit.app.xml includes the other integrations; an empty array is expanded so for bash < 4.4 with set -u
+filament=()
+if [ -d build/app/vendor/filament/filament ]; then
+    filament=(--coverage-filter src/Integrations/Filament)
+fi
+
+php build/app/vendor/bin/phpunit -c phpunit.app.xml --coverage-text --coverage-clover build/coverage-app.xml \
+    ${filament[@]+"${filament[@]}"} "$@"
+
+php -r '
+    $metrics = simplexml_load_file($argv[1])->project->metrics;
+    $statements = (int) $metrics["statements"];
+    $covered = (int) $metrics["coveredstatements"];
+    if ($statements === 0 || $covered < $statements) {
+        fwrite(STDERR, sprintf("Line coverage of src/Integrations must be 100 %%, %d of %d lines are covered.\n", $covered, $statements));
+        exit(1);
+    }
+    printf("Line coverage of src/Integrations is 100 %% (%d lines).\n", $statements);
+' build/coverage-app.xml

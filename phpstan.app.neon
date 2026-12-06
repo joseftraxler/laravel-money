@@ -1,0 +1,12 @@
+# the integrations analysed with the dependencies of the test application built by bin/build-test-app,
+# the integration of Filament only after bin/upgrade-test-app (phpstan.app.php)
+includes:
+	- vendor/phpstan/phpstan-deprecation-rules/rules.neon
+	- phpstan.app.php
+
+parameters:
+	level: max
+	paths:
+		- src/Integrations
+	bootstrapFiles:
+		- build/app/vendor/autoload.php

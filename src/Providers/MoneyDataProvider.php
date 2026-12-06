@@ -7,6 +7,8 @@ namespace JosefTraxler\LaravelMoney\Providers;
 use Illuminate\Contracts\Config\Repository;
 use JosefTraxler\LaravelMoney\Contracts\Currency;
 use JosefTraxler\LaravelMoney\Contracts\MoneyDataProvider as MoneyDataProviderInterface;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidConfigurationException;
+use JosefTraxler\LaravelMoney\Support\Assert;
 
 class MoneyDataProvider implements MoneyDataProviderInterface
 {
@@ -18,18 +20,21 @@ class MoneyDataProvider implements MoneyDataProviderInterface
     ) {
     }
 
+    /**
+     * @throws InvalidConfigurationException when the default currency is not a string
+     */
     public function defaultCurrency(): ?Currency
     {
         $defaultCode = $this->config->get('money.default_currency');
         if (is_null($defaultCode) || $defaultCode === '') {
             return null;
         }
-        if (! is_string($defaultCode)) {
-            throw new \UnexpectedValueException("Invalid default currency, value must be a string.");
-        }
-        return \JosefTraxler\LaravelMoney\Currency::of($defaultCode);
+        return \JosefTraxler\LaravelMoney\Currency::of(Assert::thatConfig($defaultCode)->isStringDefaultCurrency()->value());
     }
 
+    /**
+     * @throws InvalidConfigurationException when the precision is not a non-negative integer
+     */
     public function precision(Currency $currency): int
     {
         return $this->precisionCache[$currency->getCode()] ??= $this->resolvePrecision($currency);
@@ -40,38 +45,39 @@ class MoneyDataProvider implements MoneyDataProviderInterface
         $this->precisionCache = [];
     }
 
-    /** @return non-negative-int */
+    /**
+     * @return non-negative-int
+     *
+     * @throws InvalidConfigurationException when the precision is not a non-negative integer
+     */
     private function resolvePrecision(Currency $currency): int
     {
-        $result = filter_var(
+        // a string (e.g. "2" from an environment variable) is converted to an integer, an invalid value to null
+        $precision = filter_var(
             $this->config->get('money.currencies.' . $currency->getCode() . '.precision')
                 ?? $this->getDefaultPrecision($currency),
             FILTER_VALIDATE_INT,
             FILTER_NULL_ON_FAILURE,
-        ) ?? throw new \UnexpectedValueException("Invalid precision for currency {$currency->getCode()}, value must be an integer.");
+        );
 
-        if ($result < 0) {
-            throw new \UnexpectedValueException("Invalid precision for currency {$currency->getCode()}, value must be greater than or equal to 0.");
-        }
-
-        return $result;
+        return Assert::thatConfig($precision)->isNonNegativePrecisionOf($currency->getCode())->value();
     }
 
+    /**
+     * @throws InvalidConfigurationException when the default precision is not a non-negative integer
+     */
     public function getDefaultPrecision(Currency $currency): int
     {
-        $result = filter_var(
+        // a string (e.g. "2" from an environment variable) is converted to an integer, an invalid value to null
+        $precision = filter_var(
             $this->config->get(
                 'money.default_precision',
             ) ?? $this->detectDefaultPrecision($currency),
             FILTER_VALIDATE_INT,
             FILTER_NULL_ON_FAILURE,
-        ) ?? throw new \UnexpectedValueException("Invalid default precision, value must be an integer.");
+        );
 
-        if ($result < 0) {
-            throw new \UnexpectedValueException("Invalid default precision, value must be greater than or equal to 0.");
-        }
-
-        return $result;
+        return Assert::thatConfig($precision)->isNonNegativeDefaultPrecision()->value();
     }
 
     private function detectDefaultPrecision(Currency $currency): int

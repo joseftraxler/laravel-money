@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use JosefTraxler\LaravelMoney\Currency;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidConfigurationException;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidCurrencyException;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Examples\TestExampleCurrencyEnum;
 use Tests\Examples\TestExampleCurrencyModel;
 use Tests\TestCase;
@@ -53,7 +56,8 @@ final class MoneyCurrencyTest extends TestCase
     {
         $this->app->make('config')->set('money.currencies.XAB.precision', 'invalid');
 
-        $this->expectException(\UnexpectedValueException::class);
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('Invalid precision for currency XAB, value must be an integer.');
 
         Currency::of('XAB')->getPrecision();
     }
@@ -62,7 +66,8 @@ final class MoneyCurrencyTest extends TestCase
     {
         $this->app->make('config')->set('money.currencies.XAC.precision', -1);
 
-        $this->expectException(\UnexpectedValueException::class);
+        $this->expectException(InvalidConfigurationException::class);
+        $this->expectExceptionMessage('Invalid precision for currency XAC, value must be greater than or equal to 0.');
 
         Currency::of('XAC')->getPrecision();
     }
@@ -77,5 +82,17 @@ final class MoneyCurrencyTest extends TestCase
     public function testConvertsToTheCurrencyCode(): void
     {
         $this->assertSame('CZK', (string) Currency::of('czk'));
+    }
+
+    #[TestWith(['CZ', 'CZ'], 'shorter code')]
+    #[TestWith(['CZKK', 'CZKK'], 'longer code')]
+    #[TestWith(["CZK\n", "CZK\n"], 'code with trailing newline')]
+    #[TestWith(['czkk', 'CZKK'], 'lowercase code')]
+    public function testThrowsExceptionForAnInvalidCurrencyCode(string $code, string $given): void
+    {
+        $this->expectException(InvalidCurrencyException::class);
+        $this->expectExceptionMessage("Currency code must be a valid ISO 4217 code, \"{$given}\" given.");
+
+        Currency::of($code);
     }
 }

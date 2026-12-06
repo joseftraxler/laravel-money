@@ -24,19 +24,393 @@ jobs:
 
     tests:
         if: "!contains(github.event.head_commit.message, '[skip ci]')"
+        # the jobs with the highest versions keep the names "tests (<php>)" required by the protection of the branches
+        name: tests (${{ matrix.php }}${{ matrix.dependencies == 'lowest' && ', lowest' || '' }})
         strategy:
             fail-fast: false
             matrix:
                 php: ['8.4', '8.5', '8.6']
+                dependencies: ['highest']
+                # the highest versions would not reveal a too low minimal constraint in composer.json
+                # (e.g. Laravel 12.26.1), so the lowest versions are tested once, on the lowest PHP version
+                include:
+                    -   php: '8.4'
+                        dependencies: 'lowest'
         uses: joseftraxler/.github/.github/workflows/phpunit.yml@main
         with:
             php: ${{ matrix.php }}
+            dependencies: ${{ matrix.dependencies }}
             # coverage is the same on all versions, it is measured once
             min-coverage: ${{ matrix.php == '8.5' && 100 || 0 }}
 
+    # the shared workflow of the tests has no locale with a decimal comma, so the test of the independence
+    # of the locale runs separately with de_DE.UTF-8 and fails instead of being skipped when the locale is missing
+    locale:
+        if: "!contains(github.event.head_commit.message, '[skip ci]')"
+        runs-on: ubuntu-latest
+        env:
+            LARAVEL_MONEY_REQUIRE_LOCALE: 1
+        steps:
+            -   name: Checkout repository
+                uses: actions/checkout@v6
+                with:
+                    # the tested code does not need the token, so it is not left in the repository
+                    persist-credentials: false
+
+            -   name: Generate locale de_DE.UTF-8
+                run: sudo locale-gen de_DE.UTF-8
+
+            -   name: Setup PHP 8.5
+                uses: shivammathur/setup-php@v2
+                with:
+                    php-version: '8.5'
+                    extensions: bcmath, intl
+                    coverage: none
+
+            -   name: Install composer
+                run: composer install --prefer-dist --no-interaction --no-progress
+
+            -   name: Run the locale test
+                # the job must not pass when the filter matches no test or the test is skipped
+                run: vendor/bin/phpunit --fail-on-empty-test-suite --fail-on-skipped --filter 'FloatConverterTest::testDoesNotDependOnTheLocale$'
+
+    # the integrations are tested in a Laravel application built from laravel/laravel, which installs the package
+    # from the checkout, first with Laravel 12 and Livewire 3, then upgraded to Laravel 13 and Livewire 4
+    # with Filament 5, whose integration is measured and analysed only after the upgrade
+    integrations:
+        if: "!contains(github.event.head_commit.message, '[skip ci]')"
+        runs-on: ubuntu-latest
+        steps:
+            -   name: Checkout repository
+                uses: actions/checkout@v6
+                with:
+                    # the tested code does not need the token, so it is not left in the repository
+                    persist-credentials: false
+
+            # Laravel 12 does not support PHP 8.6 (its deprecations fail the tests), so it runs on PHP 8.5
+            -   name: Setup PHP 8.5
+                uses: shivammathur/setup-php@v2
+                with:
+                    php-version: '8.5'
+                    extensions: bcmath, intl, mbstring, pdo_sqlite, sqlite3, fileinfo, dom, xml, curl
+                    coverage: pcov
+
+            -   name: Install composer
+                run: composer install --prefer-dist --no-interaction --no-progress
+
+            -   name: Build the test application with Laravel 12 and Livewire 3
+                run: bin/build-test-app '^12.0' '^3.0'
+
+            -   name: Run tests with coverage
+                run: bin/test-app
+
+            -   name: Run static analysis
+                run: vendor/bin/phpstan analyse -c phpstan.app.neon --no-progress
+
+            # the coverage is measured on PHP 8.5, PCOV may not be released for PHP 8.6 yet;
+            # zip is required by Filament
+            -   name: Setup PHP 8.6
+                uses: shivammathur/setup-php@v2
+                with:
+                    php-version: '8.6'
+                    extensions: bcmath, intl, mbstring, pdo_sqlite, sqlite3, fileinfo, dom, xml, curl, zip
+                    coverage: none
+
+            -   name: Upgrade the test application to Laravel 13 and Livewire 4 with Filament 5
+                run: bin/upgrade-test-app '^13.0' '^4.0' '^5.0'
+
+            # the tests of Filament are skipped without it, so a skipped test fails the run after the upgrade
+            -   name: Run tests after the upgrade
+                run: bin/test-app --no-coverage --fail-on-skipped
+
+            -   name: Run static analysis after the upgrade
+                run: vendor/bin/phpstan analyse -c phpstan.app.neon --no-progress
+
+            # the coverage of the integration of Filament, whose tests run only after the upgrade,
+            # is measured on PHP 8.5 as the coverage before it
+            -   name: Setup PHP 8.5 for the coverage after the upgrade
+                uses: shivammathur/setup-php@v2
+                with:
+                    php-version: '8.5'
+                    extensions: bcmath, intl, mbstring, pdo_sqlite, sqlite3, fileinfo, dom, xml, curl, zip
+                    coverage: pcov
+
+            -   name: Run tests with coverage after the upgrade
+                run: bin/test-app --fail-on-skipped
+
+    # informative mutation testing of the changed lines of a pull request, it never fails the checks: escaped mutants
+    # are annotated on their lines in "Files changed" and summarized in the job summary
+    mutation-testing:
+        if: github.event_name == 'pull_request'
+        runs-on: ubuntu-latest
+        # the locale test fails instead of being skipped when the locale is missing, as in the job locale
+        env:
+            LARAVEL_MONEY_REQUIRE_LOCALE: 1
+        steps:
+            -   name: Checkout repository
+                uses: actions/checkout@v6
+                with:
+                    # the diff against the base branch needs the history of both branches
+                    fetch-depth: 0
+                    # the tested code does not need the token, so it is not left in the repository
+                    persist-credentials: false
+
+            # Infection fails when there is no added or modified line to mutate (e.g. a change of the docs only);
+            # a failure of this and the following steps does not fail the job, the report then says that Infection
+            # did not finish
+            -   name: Find changed lines of the source
+                id: changes
+                continue-on-error: true
+                env:
+                    BASE_REF: ${{ github.base_ref }}
+                run: |
+                    base="$(git merge-base "origin/$BASE_REF" HEAD)"
+                    if git diff --numstat --diff-filter=AM "$base" -- src ':(exclude)src/Integrations' \
+                        | awk '$1 > 0 { found = 1 } END { exit !found }'; then
+                        echo "changed=true" >> "$GITHUB_OUTPUT"
+                    else
+                        echo "changed=false" >> "$GITHUB_OUTPUT"
+                    fi
+
+            -   name: Generate locale de_DE.UTF-8
+                if: steps.changes.outputs.changed == 'true'
+                continue-on-error: true
+                run: sudo locale-gen de_DE.UTF-8
+
+            # PHP is set up also without changes, it writes the report
+            -   name: Setup PHP 8.5
+                continue-on-error: true
+                uses: shivammathur/setup-php@v2
+                with:
+                    php-version: '8.5'
+                    extensions: bcmath, intl
+                    coverage: pcov
+                    tools: phive
+
+            -   name: Install composer
+                if: steps.changes.outputs.changed == 'true'
+                continue-on-error: true
+                run: composer install --prefer-dist --no-interaction --no-progress
+
+            # Infection is not a dependency of the package, its PHAR is installed by Phive (.phive/phars.xml),
+            # verified by the GPG key of Infection
+            -   name: Install Infection
+                if: steps.changes.outputs.changed == 'true'
+                continue-on-error: true
+                env:
+                    # the releases are looked up by the GitHub API, whose limit without a token is low
+                    GITHUB_AUTH_TOKEN: ${{ github.token }}
+                run: phive --no-progress install --trust-gpg-keys C6D76C329EBADE2FB9C458CFC5095986493B4AA0
+
+            # every mutant of a changed line is to be killed, escaped mutants are annotated on their lines,
+            # the step does not fail the job
+            -   name: Run Infection on the changed lines
+                if: steps.changes.outputs.changed == 'true'
+                continue-on-error: true
+                env:
+                    BASE_REF: ${{ github.base_ref }}
+                run: >-
+                    php -d memory_limit=-1 tools/infection
+                    --only-covering-test-cases
+                    --threads=max
+                    --git-diff-lines
+                    --git-diff-base="origin/$BASE_REF"
+                    --min-covered-msi=100
+                    --ignore-msi-with-no-mutations
+                    --logger-github=true
+                    --no-progress
+
+            -   name: Write the job summary
+                if: ${{ !cancelled() }}
+                continue-on-error: true
+                env:
+                    CHANGED: ${{ steps.changes.outputs.changed }}
+                run: |
+                    summary=build/infection/summary.json
+                    {
+                        echo '### Mutation testing'
+                        echo
+                        if [ "$CHANGED" = false ]; then
+                            echo 'No changed lines of src to mutate.'
+                        elif [ -f "$summary" ]; then
+                            jq -r '.stats | if .totalMutantsCount == 0 then "The changed lines have no mutations." else
+                                "Escaped mutants are annotated on their lines in Files changed.",
+                                "", "| | |", "|---|---|",
+                                "| Mutations | \(.totalMutantsCount) |",
+                                "| Killed by tests | \(.killedCount) |",
+                                "| Escaped | \(.escapedCount) |",
+                                "| Errors / time outs (killed) | \(.errorCount) / \(.timeOutCount) |",
+                                "| Not covered | \(.notCoveredCount) |",
+                                "| Covered code MSI | \(.coveredCodeMsi) % |" end' "$summary"
+                        else
+                            # e.g. a failed installation
+                            echo 'Infection did not finish, see the log of the run.'
+                        fi
+                    } >> "$GITHUB_STEP_SUMMARY"
+
+    # informative check of the complexity of the code of a pull request by PHPMD, it never fails the checks:
+    # the findings in all of src are annotated on their lines (in "Files changed" for the changed files)
+    # and listed in the job summary
+    phpmd:
+        if: github.event_name == 'pull_request'
+        runs-on: ubuntu-latest
+        steps:
+            -   name: Checkout repository
+                uses: actions/checkout@v6
+                with:
+                    # the checked code does not need the token, so it is not left in the repository
+                    persist-credentials: false
+
+            # PHPMD only parses src, so the dependencies of the package are not installed; a failure of this
+            # and the following steps does not fail the job, the report then says that PHPMD did not finish
+            -   name: Setup PHP 8.5 with PHPMD 3
+                continue-on-error: true
+                uses: shivammathur/setup-php@v2
+                with:
+                    php-version: '8.5'
+                    coverage: none
+                    tools: phpmd:3
+
+            # the rules are in phpmd.xml; GitHub shows at most 10 annotations of a step, so all findings
+            # are also written for the job summary; the exit code tells the findings (2) from an error
+            # (e.g. a file that cannot be parsed)
+            -   name: Run PHPMD
+                id: phpmd
+                continue-on-error: true
+                run: |
+                    mkdir -p build/phpmd
+                    code=0
+                    phpmd analyze src --ruleset phpmd.xml --format github \
+                        --reportfile-text build/phpmd/result.txt --no-progress || code=$?
+                    echo "code=$code" >> "$GITHUB_OUTPUT"
+                    exit "$code"
+
+            -   name: Write the job summary
+                if: ${{ !cancelled() }}
+                continue-on-error: true
+                env:
+                    CODE: ${{ steps.phpmd.outputs.code }}
+                run: |
+                    result=build/phpmd/result.txt
+                    {
+                        echo '### PHPMD'
+                        echo
+                        if [ "$CODE" = 0 ]; then
+                            echo 'PHPMD found no issues.'
+                        elif [ "$CODE" = 2 ]; then
+                            echo 'PHPMD found issues, they are also annotated on their lines:'
+                            echo
+                            echo '```text'
+                            sed "s|^$GITHUB_WORKSPACE/||" "$result"
+                            echo '```'
+                        else
+                            # e.g. a failed installation
+                            echo 'PHPMD did not finish, see the log of the run.'
+                        fi
+                    } >> "$GITHUB_STEP_SUMMARY"
+
+    # informative check of the dependencies of a pull request, it never fails the checks: the packages and extensions
+    # used but not required (shadow), required but not used and required only for development but used in src
+    # are listed in the job summary
+    dependencies:
+        if: github.event_name == 'pull_request'
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+        steps:
+            -   name: Checkout repository
+                uses: actions/checkout@v6
+                with:
+                    # the checked code does not need the token, so it is not left in the repository
+                    persist-credentials: false
+
+            # a failure of this and the following steps does not fail the job, the report then says that the analyser
+            # did not finish
+            -   name: Setup PHP 8.5
+                continue-on-error: true
+                uses: shivammathur/setup-php@v2
+                with:
+                    php-version: '8.5'
+                    extensions: bcmath, intl
+                    coverage: none
+
+            -   name: Install composer
+                id: install
+                continue-on-error: true
+                run: composer install --prefer-dist --no-interaction --no-progress
+
+            # the analyser is installed only here into its own directory, it is not a dependency of the package
+            # and the checked composer.json stays as in the repository
+            -   name: Install the composer dependency analyser
+                id: install-analyser
+                continue-on-error: true
+                run: |
+                    mkdir -p build/composer-dependency-analyser
+                    composer require --working-dir=build/composer-dependency-analyser --no-interaction --no-progress \
+                        "shipmonk/composer-dependency-analyser:^1.8"
+
+            # the allowed findings are ignored here with a reason, an ignore that matches nothing is reported
+            -   name: Configure the composer dependency analyser
+                continue-on-error: true
+                run: |
+                    mkdir -p build/composer-dependency-analyser
+                    cat > build/composer-dependency-analyser/config.php <<'EOF'
+                    <?php
+
+                    use ShipMonk\ComposerDependencyAnalyser\Config\Configuration;
+
+                    return (new Configuration())
+                        // Livewire and Filament are optional extensions (suggest), installed only in the test
+                        // application; the integration of Livewire is registered only when it is installed,
+                        // MoneyInput of Filament is used only by an application with Filament
+                        ->ignoreUnknownClassesRegex('~^(Livewire|Filament)\\\\~')
+                        // declared in the PHAR of phpstan/phpstan, so it cannot be autoloaded
+                        ->ignoreUnknownFunctions(['PHPStan\\Testing\\assertType']);
+                    EOF
+
+            # the analyser has no output format for GitHub, its console output goes to the job summary
+            -   name: Run the composer dependency analyser
+                id: analyser
+                continue-on-error: true
+                shell: bash
+                env:
+                    NO_COLOR: 1
+                run: >-
+                    build/composer-dependency-analyser/vendor/bin/composer-dependency-analyser
+                    --config=build/composer-dependency-analyser/config.php
+                    2>&1 | tee build/composer-dependency-analyser/result.txt
+
+            -   name: Write the job summary
+                if: ${{ !cancelled() }}
+                continue-on-error: true
+                env:
+                    # without the installed project or analyser, a failure of the analyser is not a finding
+                    INSTALLED: ${{ steps.install.outcome == 'success' && steps.install-analyser.outcome == 'success' }}
+                    OUTCOME: ${{ steps.analyser.outcome }}
+                run: |
+                    result=build/composer-dependency-analyser/result.txt
+                    {
+                        echo '### Composer dependencies'
+                        echo
+                        if [ "$INSTALLED" != true ]; then
+                            # e.g. a failed installation
+                            echo 'The analyser did not finish, see the log of the run.'
+                        elif [ "$OUTCOME" = success ]; then
+                            echo 'The analyser found no issues.'
+                        elif [ "$OUTCOME" = failure ] && [ -s "$result" ]; then
+                            echo 'The analyser found issues (a finding to be allowed is ignored with a reason in its configuration in CI.yml):'
+                            echo
+                            echo '```text'
+                            cat "$result"
+                            echo '```'
+                        else
+                            echo 'The analyser did not finish, see the log of the run.'
+                        fi
+                    } >> "$GITHUB_STEP_SUMMARY"
+
     release:
         if: github.event_name == 'push'
-        needs: [check-code, tests]
+        needs: [check-code, tests, locale, integrations]
         permissions:
             contents: write
             issues: write

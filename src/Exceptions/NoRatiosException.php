@@ -10,7 +10,8 @@ namespace JosefTraxler\LaravelMoney\Exceptions;
  */
 final class NoRatiosException extends MoneyAllocationException implements ZeroDivisorException
 {
-    public static function make(): self
+    /** @internal */
+    public static function becauseNoRatiosAreGiven(): self
     {
         return new self('Cannot allocate money without any ratios.');
     }

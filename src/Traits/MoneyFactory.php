@@ -4,8 +4,14 @@ declare(strict_types=1);
 
 namespace JosefTraxler\LaravelMoney\Traits;
 
+use Illuminate\Support\Facades\App;
 use JosefTraxler\LaravelMoney\Contracts;
 use JosefTraxler\LaravelMoney\Currency;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidCurrencyException;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
+use JosefTraxler\LaravelMoney\Exceptions\UndefinedMethodException;
+use JosefTraxler\LaravelMoney\Facades\AmountParser;
+use JosefTraxler\LaravelMoney\Support\Assert;
 
 /**
  * Provides factory methods for creating Money instances.
@@ -68,21 +74,12 @@ use JosefTraxler\LaravelMoney\Currency;
  */
 trait MoneyFactory
 {
-    /**
-     * @param int|float|numeric-string $decimal
-     * @param non-empty-string|Contracts\Currencyable $currency
-     */
-    public static function fromDecimal(int|float|string $decimal, string|Contracts\Currencyable $currency): Contracts\Money
+    public static function fromDecimal(int|float|string $decimal, string|Contracts\Currencyable $currency): static
     {
         return new static($decimal, $currency);
     }
 
-    /**
-     * @param int|numeric-string $cents
-     * @param non-empty-string|Contracts\Currencyable $currency
-     * @return static&Contracts\Money
-     */
-    public static function fromCents(int|string $cents, string|Contracts\Currencyable $currency): Contracts\Money
+    public static function fromCents(int|string $cents, string|Contracts\Currencyable $currency): static
     {
         $currency = Currency::of($currency);
         return new static(
@@ -92,9 +89,89 @@ trait MoneyFactory
     }
 
     /**
+     * Creates money from a localized amount, e.g. "1 234,56" or "1 234,56 Kč" in cs_CZ, exactly without converting
+     * it through a float. It is the counterpart of toHumanReadable() and toHumanReadableAmount(). The amount is parsed
+     * by the bound AmountParser, the decimal it returns is checked as in fromDecimal().
+     *
+     * @param non-empty-string|Contracts\Currencyable $currency
+     * @param string|null $locale the application locale by default
+     *
+     * @throws InvalidNumberException when the amount is not in the format of the locale
+     *                                or has non-zero digits beyond the currency precision
+     * @throws InvalidCurrencyException when the currency code is not a three-letter code
+     */
+    public static function fromHumanReadable(string $amount, string|Contracts\Currencyable $currency, ?string $locale = null): static
+    {
+        $currency = Currency::of($currency);
+        // the decimal of the bound parser, which may be replaced, is checked here as in fromDecimal(),
+        // so that the exception reports the amount as given too
+        $decimal = Assert::thatAmount(AmountParser::parse($amount, $currency, $locale ?? App::getLocale()))
+            ->isParsedWithinPrecision($currency->getPrecision(), parsedFrom: $amount)
+            ->value();
+        return new static($decimal, $currency);
+    }
+
+    /**
+     * @param non-empty-string|Contracts\Currencyable $currency
+     *
+     * @throws InvalidCurrencyException when the currency code is not a three-letter code
+     */
+    public static function zero(string|Contracts\Currencyable $currency): static
+    {
+        return new static('0', $currency);
+    }
+
+    /**
+     * Creates money as fromDecimal() does, but returns null instead of throwing InvalidNumberException when
+     * the amount is not valid in the currency: not a number in decimal notation (e.g. "abc" or "1e2"), a float
+     * that is NAN or INF or a string with non-zero digits beyond the currency precision. A default is given by ??,
+     * e.g. Money::tryFromDecimal($amount, 'EUR') ?? Money::zero('EUR'). An invalid currency still throws,
+     * it is an error of the program, not of the amount.
+     *
+     * @param int|float|string $decimal
+     * @param non-empty-string|Contracts\Currencyable $currency
+     *
+     * @throws InvalidCurrencyException when the currency code is not a three-letter code
+     */
+    public static function tryFromDecimal(int|float|string $decimal, string|Contracts\Currencyable $currency): ?static
+    {
+        try {
+            // an amount that is not a numeric-string is the input this method is for, fromDecimal() rejects it
+            /** @var int|float|numeric-string $decimal */
+            return static::fromDecimal($decimal, $currency);
+        } catch (InvalidNumberException) {
+            return null;
+        }
+    }
+
+    /**
+     * Creates money as fromHumanReadable() does, but returns null instead of throwing InvalidNumberException when
+     * the amount is not valid in the currency: not in the format of the locale (e.g. "abc" or an amount being typed
+     * as "-") or with non-zero digits beyond the currency precision (e.g. "12,345" in CZK). A default is given by ??,
+     * e.g. Money::tryFromHumanReadable($input, 'CZK') ?? Money::zero('CZK'). An invalid currency and the exceptions
+     * of a custom parser other than InvalidNumberException still throw, they are errors of the program,
+     * not of the amount.
+     *
+     * @param non-empty-string|Contracts\Currencyable $currency
+     * @param string|null $locale the application locale by default
+     *
+     * @throws InvalidCurrencyException when the currency code is not a three-letter code
+     */
+    public static function tryFromHumanReadable(string $amount, string|Contracts\Currencyable $currency, ?string $locale = null): ?static
+    {
+        try {
+            return static::fromHumanReadable($amount, $currency, $locale);
+        } catch (InvalidNumberException) {
+            return null;
+        }
+    }
+
+    /**
      * @param string $name
      * @param array<array-key, mixed> $arguments
      * @return mixed
+     *
+     * @throws UndefinedMethodException when the method is not a three-letter uppercase currency code
      */
     public static function __callStatic(string $name, array $arguments)
     {
@@ -105,6 +182,6 @@ trait MoneyFactory
             }
             return static::fromDecimal('0', $name);
         }
-        throw new \BadMethodCallException("Method {$name} does not exist in " . static::class);
+        throw UndefinedMethodException::becauseMethodDoesNotExist(static::class, $name);
     }
 }

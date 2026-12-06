@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace JosefTraxler\LaravelMoney;
 
 use JosefTraxler\LaravelMoney\Contracts\Money as MoneyContract;
+use JosefTraxler\LaravelMoney\Contracts\Multiplier;
+use JosefTraxler\LaravelMoney\Enums\RoundMode;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyAllocationException;
 use JosefTraxler\LaravelMoney\Exceptions\MoneyMismatchCurrencyException;
 use JosefTraxler\LaravelMoney\Exceptions\ZeroDivisorException;
+use JosefTraxler\LaravelMoney\Support\Messages;
 
 /**
  * Proxy returned by Money::nullable(). It forwards the dividing operations to the wrapped money
@@ -51,12 +55,28 @@ final class NullableMoney
     }
 
     /**
-     * @param int|numeric-string $divisor
-     * @return TMoney|null null when the divisor is zero
+     * @param int|float|numeric-string $numerator
+     * @param int|float|numeric-string $denominator
+     * @return bool|null null when the given amount or the denominator is zero
+     *
+     * @throws InvalidNumberException when the numerator or the denominator is not in decimal notation or is a float NAN or INF
+     * @throws MoneyMismatchCurrencyException
      */
-    public function divide(int|string $divisor): ?MoneyContract
+    public function isRatioOf(MoneyContract $total, int|float|string $numerator, int|float|string $denominator): ?bool
     {
-        return self::nullOnZeroDivisor(fn (): MoneyContract => $this->money->divide($divisor));
+        return self::nullOnZeroDivisor(fn (): bool => $this->money->isRatioOf($total, $numerator, $denominator));
+    }
+
+    /**
+     * @param int|float|numeric-string|Multiplier $divisor
+     * @return TMoney|null null when the divisor is zero
+     *
+     * @throws InvalidNumberException when the divisor is not in decimal notation or a float divisor is NAN or INF
+     */
+    #[\NoDiscard(Messages::NO_DISCARD)]
+    public function divide(int|float|string|Multiplier $divisor, RoundMode $mode = RoundMode::HalfUp): ?MoneyContract
+    {
+        return self::nullOnZeroDivisor(fn (): MoneyContract => $this->money->divide($divisor, $mode));
     }
 
     /**
@@ -64,18 +84,21 @@ final class NullableMoney
      *
      * @throws MoneyMismatchCurrencyException
      */
+    #[\NoDiscard(Messages::NO_DISCARD)]
     public function mod(MoneyContract $divisor): ?MoneyContract
     {
         return self::nullOnZeroDivisor(fn (): MoneyContract => $this->money->mod($divisor));
     }
 
     /**
-     * @param int<0, max> ...$ratios
+     * @param int<0, max>|float|numeric-string ...$ratios
      * @return non-empty-list<TMoney>|null null when no ratios are given or all ratios are zero
      *
-     * @throws MoneyAllocationException when a ratio is negative
+     * @throws InvalidNumberException when a ratio is not in decimal notation or a float ratio is NAN or INF
+     * @throws MoneyAllocationException when a ratio is negative or the bound allocator returns invalid parts
      */
-    public function allocate(int ...$ratios): ?array
+    #[\NoDiscard(Messages::NO_DISCARD)]
+    public function allocate(int|float|string ...$ratios): ?array
     {
         return self::nullOnZeroDivisor(fn (): array => $this->money->allocate(...$ratios));
     }
@@ -84,8 +107,9 @@ final class NullableMoney
      * @param int<0, max> $n
      * @return non-empty-list<TMoney>|null null when the number of parts is zero
      *
-     * @throws MoneyAllocationException when the number of parts is negative
+     * @throws MoneyAllocationException when the number of parts is negative or the bound allocator returns invalid parts
      */
+    #[\NoDiscard(Messages::NO_DISCARD)]
     public function allocateTo(int $n): ?array
     {
         // the contract accepts only a positive number of parts, zero parts is the undefined result here

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- the tests of the integrations, run by bin/test-app in the test application built by bin/build-test-app -->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="build/app/vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="tests/Application/bootstrap.php"
+         colors="true"
+         cacheDirectory="build/.phpunit.cache"
+         failOnRisky="true"
+         failOnWarning="true"
+         failOnDeprecation="true"
+         failOnNotice="true"
+>
+    <testsuites>
+        <testsuite name="Application">
+            <directory>tests/Application</directory>
+        </testsuite>
+    </testsuites>
+    <!-- the integration of Filament is added by bin/test-app when the application has Filament (bin/upgrade-test-app) -->
+    <source>
+        <include>
+            <directory>src/Integrations/Livewire</directory>
+        </include>
+    </source>
+    <php>
+        <env name="APP_ENV" value="testing"/>
+        <env name="CACHE_STORE" value="array"/>
+        <env name="DB_CONNECTION" value="sqlite"/>
+        <env name="DB_DATABASE" value=":memory:"/>
+        <env name="SESSION_DRIVER" value="array"/>
+    </php>
+</phpunit>

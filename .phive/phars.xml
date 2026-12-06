@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phive xmlns="https://phar.io/phive">
+  <phar name="infection" version="^0.35" installed="0.35.15" location="./tools/infection" copy="true"/>
+</phive>

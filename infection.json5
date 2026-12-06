@@ -1,0 +1,121 @@
+// Infection runs in CI (the job mutation-testing in .github/workflows/CI.yml) and locally (see CONTRIBUTING.md),
+// equivalent mutants (that cannot change the behavior) are ignored here with a reason
+{
+    "source": {
+        "directories": ["src"],
+        // the integrations are tested in the test application, see phpunit.app.xml
+        "excludes": ["Integrations"]
+    },
+    "tmpDir": "build/infection/tmp",
+    "logs": {
+        "text": "build/infection/infection.log",
+        // read by the step writing the job summary
+        "summaryJson": "build/infection/summary.json"
+    },
+    "mutators": {
+        "@default": true,
+        // the scale of bcmath on integers: scale 1 only appends ".0" to an integer (which
+        // fromCents() accepts and comparisons ignore) or a zero beyond the digits of the rounding;
+        // the methods have no other integer literals
+        "IncrementInteger": {
+            "ignore": [
+                "JosefTraxler\\LaravelMoney\\Allocators\\Allocator::sum",
+                "JosefTraxler\\LaravelMoney\\Support\\Calculator::subtract",
+                "JosefTraxler\\LaravelMoney\\Support\\Calculator::ratio",
+                "JosefTraxler\\LaravelMoney\\Support\\Calculator::mod",
+                "JosefTraxler\\LaravelMoney\\Support\\Calculator::compare",
+                "JosefTraxler\\LaravelMoney\\Support\\Calculator::absolute",
+                "JosefTraxler\\LaravelMoney\\Support\\Calculator::negative",
+                "JosefTraxler\\LaravelMoney\\Support\\Calculator::roundToUnit",
+                "JosefTraxler\\LaravelMoney\\Support\\Calculator::roundToDecimalPlaces"
+            ],
+            "ignoreSourceCodeByRegex": [
+                // the results of Allocator::allocate() that are only divided, compared or cast
+                "\\$cents = bcsub\\('0', \\$cents, scale: 0\\);",
+                "\\$product = bcmul\\(\\$cents, \\$ratio, scale: 0\\);",
+                "\\$fractions\\[\\$key\\] = bcmod\\(\\$product, \\$total, scale: 0\\);",
+                "\\$leftover = \\(int\\) bcsub\\(\\$cents, self::sum\\(.*\\), scale: 0\\);",
+                "uasort\\(\\$fractions, static fn .* => bccomp\\(\\$b, \\$a, scale: 0\\)\\);",
+                // the factor and the ratios of Allocator::integerRatios(),
+                // which are only multiplied and summed
+                "\\$factor = bcpow\\('10', \\(string\\) \\$decimalPlaces, scale: 0\\);",
+                ".*=> bcmul\\(\\$ratio, \\$factor, scale: 0\\).*",
+                // the scale of the digit beyond the quotient in Calculator::divide()
+                "\\$remainderScale = self::SCALE \\+ 1;",
+                // rounding an integer away from zero
+                "return \\$awayFromZero \\? bcadd\\(.*, scale: 0\\) : \\$truncated;",
+                // a leading zero more, which the money removes from the decimal
+                "\\$digits = str_pad\\(ltrim\\(\\$normalized, '-'\\), \\$precision \\+ 1, .*"
+            ]
+        },
+        // the negative sample only shows where the format writes the sign, the same for -2;
+        // the method has no other integer literals
+        "DecrementInteger": {
+            "ignore": ["JosefTraxler\\LaravelMoney\\Parsers\\AmountParser::formats"]
+        },
+        // the fallbacks of humanReadable() and humanReadableDecimal() when formatCurrency() fails,
+        // which it does not for a three-letter currency code; and only zeros and the minus sign,
+        // whose order trim() does not change
+        "Concat": {
+            "ignoreSourceCodeByRegex": [
+                "\\) \\?: \\$money->getCurrency\\(\\)->getCode\\(\\) \\. .*",
+                "\\) \\?: \\$currency->getCode\\(\\) \\. .*",
+                "if \\(trim\\(\\$parts\\[0\\] \\. \\$parts\\[1\\], '0'\\) === '-'\\) \\{"
+            ]
+        },
+        "ConcatOperandRemoval": {
+            "ignoreSourceCodeByRegex": [
+                "\\) \\?: \\$money->getCurrency\\(\\)->getCode\\(\\) \\. .*",
+                "\\) \\?: \\$currency->getCode\\(\\) \\. .*"
+            ]
+        },
+        // caches, without them the symbol, the formatter or the formats are only created again
+        // (which may time out instead)
+        "AssignCoalesce": {
+            "ignoreSourceCodeByRegex": [
+                "return \\$(cache|formatters)\\[\\$locale\\]\\[.*\\] \\?\\?= .*",
+                "\\?\\?= \\$this->formats\\(\\$currency, \\$locale\\);"
+            ]
+        },
+        // the grouping separators of the formats are checked only for a dot and a comma, which
+        // can be only the first one, the others are spaces or apostrophes; the method has no
+        // other spread
+        "SpreadOneItem": {
+            "ignore": ["JosefTraxler\\LaravelMoney\\Parsers\\AmountParser::parse"]
+        },
+        // at most one sign is matched, so the order of the matches does not matter
+        "Coalesce": {
+            "ignoreSourceCodeByRegex": [
+                "\\$matches\\['sign1'\\] \\?\\? \\$matches\\['sign2'\\] \\?\\? .*"
+            ]
+        },
+        // the only casts of the methods, only for PHPStan: the sizes of digit groups are integers,
+        // IntlChar gives no null for a digit, a digit and the exponent of sprintf() are numeric
+        // strings and data_get() reads an integer key the same as a string one
+        "CastInt": {
+            "ignore": [
+                "JosefTraxler\\LaravelMoney\\Formatters\\MoneyFormatter::formatExactly",
+                "JosefTraxler\\LaravelMoney\\Parsers\\AmountParser::format",
+                "JosefTraxler\\LaravelMoney\\Support\\Calculator::isOdd",
+                "JosefTraxler\\LaravelMoney\\Support\\FloatConverter::toDecimal"
+            ]
+        },
+        "CastString": {
+            "ignore": [
+                "JosefTraxler\\LaravelMoney\\Formatters\\MoneyFormatter::formatExactly",
+                "JosefTraxler\\LaravelMoney\\Providers\\LaravelMoneyServiceProvider::registerMoneyAggregateMacro"
+            ]
+        },
+        // zero is not negative, but the callers handle zero before its sign matters; the only
+        // comparison of the method
+        "LessThan": {
+            "ignore": ["JosefTraxler\\LaravelMoney\\Support\\Calculator::isNegative"]
+        },
+        // a check only for PHPStan (a non-empty code), Currency::of('') throws the same exception
+        "Throw_": {
+            "ignoreSourceCodeByRegex": [
+                "throw InvalidCurrencyException::becauseCodeIsNotIso4217\\(\\$currency\\);"
+            ]
+        }
+    }
+}

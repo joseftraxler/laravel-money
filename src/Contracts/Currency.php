@@ -6,6 +6,7 @@ namespace JosefTraxler\LaravelMoney\Contracts;
 
 interface Currency extends Currencyable, \Stringable
 {
+    /** @param non-empty-string|Currencyable $currency */
     public function equals(Currencyable|string $currency): bool;
 
     /** @return non-negative-int */
