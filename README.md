@@ -264,7 +264,7 @@ See [Filament](docs/integrations/filament.md) for the currency, the input and th
 - **[Conversion](docs/conversion.md)** – exact conversion to another currency by a rate or by an exchange rate
   provider of the application
 - **[Comparisons and aggregation](docs/comparisons-and-aggregation.md)** – comparisons, sum, minimum, maximum
-  and average, also as collection macros
+  and average, also as macros of collections and of the Eloquent builder aggregating in SQL
 - **[Formatting](docs/formatting.md)** – amounts formatted for the locale with `intl`
 - **[Eloquent casts](docs/eloquent-casts.md)** – decimal and cents columns with a fixed or dynamic currency,
   optionally serialized to the decimal in arrays and JSON

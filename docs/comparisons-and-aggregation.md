@@ -3,6 +3,7 @@
 - [Comparisons](#comparisons)
 - [Aggregation](#aggregation)
   - [Collections](#collections)
+  - [Queries](#queries)
 
 ## Comparisons
 
@@ -67,8 +68,9 @@ $prices->minMoney(); // => 2.50 EUR
 $prices->maxMoney(); // => 10.00 EUR
 $prices->avgMoney(); // => 6.25 EUR
 
-// a default for an empty collection
-collect()->sumMoney() ?? Money::zero('EUR'); // => 0.00 EUR
+// a default for an empty collection, money or a currency code meaning zero in it
+collect()->sumMoney(default: 'EUR'); // => 0.00 EUR
+collect()->maxMoney(default: Money::EUR('5.00')); // => 5.00 EUR
 ```
 
 As `Collection::sum()`, `min()`, `max()` and `avg()`, they accept a key (also in dot notation) or a callback
@@ -88,11 +90,49 @@ $items->minMoney(fn (array $item) => $item['price']->multiply($item['quantity'])
 ```
 
 They return `null` for an empty collection, as `Collection::min()`, `max()` and `avg()` do, so that the currency
-of an empty result does not have to be known in advance. `null` values (e.g. of a nullable cast), also those
+of an empty result does not have to be known in advance, or the default given by `default:` (money, returned as it is,
+or a currency code or an instance of `Currencyable`, meaning zero in the currency). The default is created even
+when there is money to aggregate, so an invalid currency code throws `InvalidCurrencyException` always. `null` values (e.g. of a nullable cast), also those
 given by the key or the callback, are skipped. The callback gets an item and its key as in `Collection::sum()`,
 but the keys of the collection are not passed to `Money::sum()`, `min()`, `max()` and `avg()` (they would be unpacked
 as named arguments). Otherwise they work as `Money::sum()`, `min()`, `max()` and `avg()`, so `avgMoney()` averages
 only the amounts that are not `null`.
+
+### Queries
+
+The Eloquent builder gets the macros `sumMoney()`, `minMoney()`, `maxMoney()` and `avgMoney()`
+too, which aggregate a money column of the query in SQL without loading the models and create money by the money cast
+of the column:
+
+<!-- docs-example: skip -->
+```php
+Invoice::query()->whereYear('issued_at', 2026)->sumMoney('price'); // => Money in the currency of the cast
+Invoice::query()->where('customer_id', $customerId)->avgMoney('price', default: 'EUR');
+```
+
+They take the name of the attribute with the money cast and the same default as the macros of collections, without
+a default they return `null` for no money. Each of them runs a single query, so e.g. the sum and the number of amounts
+of `avgMoney()` are of the same state of the table. The aggregate is read by the cast as a value of the column: in the fixed
+currency or the default currency of the cast, as cents for a cast in cents, a float (e.g. of SQLite, which stores
+a decimal column as a float) rounded to the precision of the currency. `avgMoney()` divides the sum by the number
+of amounts as `Money::avg()` does, so it rounds half up to minor units. The order and the selected columns of the query
+do not apply to the aggregate.
+
+They throw:
+
+- `InvalidCastException` for an attribute without a money cast,
+- `MoneyMismatchCurrencyException` for a default in another currency than the fixed (or default) currency of the cast,
+  also when there is money to aggregate,
+- `UnsupportedQueryException` for a query with `groupBy()`, `having()` or `union()`, whose aggregate would not be
+  a single amount, or with `distinct()`, `limit()` or `offset()`, which SQL would apply to the single row
+  of the aggregate instead of the amounts (e.g. the sum of all the rows instead of the latest ten); aggregate each group
+  by its own query or the collection of the results (e.g. `->latest()->limit(10)->get()->sumMoney('price')`) instead.
+
+For a cast with a currency column, the query is grouped by the currency column and only the rows with an amount
+and a currency are aggregated (the cast reads the others as `null`). The groups are merged by the currency read
+by the cast (e.g. `eur` and `EUR` are the same currency), so all the amounts must be in the same currency, otherwise
+the macros throw `MoneyMismatchCurrencyException`. The default of such a cast may be in any currency. To aggregate
+more currencies, aggregate each of them by its own query, e.g. `Invoice::query()->where('currency', 'EUR')->sumMoney('price')`.
 
 Macros are registered at runtime, so tools need to see the booted application to know them:
 [Larastan](https://github.com/larastan/larastan) recognizes them for PHPStan, and
