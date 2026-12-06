@@ -251,13 +251,12 @@ class LaravelMoneyServiceProvider extends ServiceProvider
      * @param TMoney|Contracts\Currencyable|string|null $default
      * @return TMoney|Money|null
      *
-     * @throws InvalidCurrencyException when the currency code is not a three-letter code
+     * @throws InvalidCurrencyException when the currency code is not a three-letter code (also an empty one)
      */
     private static function aggregateDefault(Contracts\Money|Contracts\Currencyable|string|null $default): ?Contracts\Money
     {
-        if ($default === '') {
-            throw InvalidCurrencyException::becauseCodeIsNotIso4217($default);
-        }
+        // an empty code throws in Money::zero() as any invalid one
+        /** @phpstan-ignore argument.type */
         return is_string($default) || $default instanceof Contracts\Currencyable ? Money::zero($default) : $default;
     }
 }

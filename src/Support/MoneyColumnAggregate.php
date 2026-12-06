@@ -54,8 +54,7 @@ final class MoneyColumnAggregate
                 continue;
             }
             $money = $money === null ? $amount : self::merge($function, $money, $amount);
-            // the number of the amounts of the average, an integer or a numeric string by the driver
-            $count += is_numeric($row['count'] ?? null) ? (int) $row['count'] : 0;
+            $count += $row['count'];
         }
 
         if ($money === null) {
@@ -68,7 +67,7 @@ final class MoneyColumnAggregate
      * The rows of the aggregate, one for a fixed currency, one per currency of a currency column.
      *
      * @param 'sum'|'min'|'max'|'avg' $function
-     * @return list<array<string, mixed>>
+     * @return list<array{aggregate: mixed, count: int|numeric-string, currency?: mixed}>
      */
     private static function rows(QueryBuilder $base, Model $model, string $function, string $column, ?string $currencyColumn): array
     {
@@ -76,10 +75,11 @@ final class MoneyColumnAggregate
 
         $grammar = $base->getGrammar();
         $amount = $grammar->wrap($model->qualifyColumn($column));
-        $selects = [sprintf('%s(%s) as %s', $function === 'avg' ? 'sum' : $function, $amount, $grammar->wrap('aggregate'))];
-        if ($function === 'avg') {
-            $selects[] = sprintf('count(%s) as %s', $amount, $grammar->wrap('count'));
-        }
+        // the number of the amounts for the average
+        $selects = [
+            sprintf('%s(%s) as %s', $function === 'avg' ? 'sum' : $function, $amount, $grammar->wrap('aggregate')),
+            sprintf('count(%s) as %s', $amount, $grammar->wrap('count')),
+        ];
 
         // a clone without the columns and the order, which do not apply to the aggregate, so the query
         // of the builder is not changed
@@ -96,8 +96,8 @@ final class MoneyColumnAggregate
         $rows = $query->selectRaw(implode(', ', $selects))->get()->all();
 
         // the keys in lower case, as some drivers return them in upper case (as in Builder::aggregate())
-        /** @var list<array<string, mixed>> */
-        return array_values(array_map(static fn (object $row): array => array_change_key_case((array) $row), $rows));
+        /** @var list<array{aggregate: mixed, count: int|numeric-string, currency?: mixed}> the count by the driver */
+        return array_map(static fn (object $row): array => array_change_key_case((array) $row), $rows);
     }
 
     /**
