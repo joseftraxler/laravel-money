@@ -308,13 +308,8 @@ final class MoneyAmount implements DataAwareRule, ValidationRule, ValidatorAware
     public function failure(string $attribute, mixed $value): ?array
     {
         $currency = $this->currency->resolve($this->data, $attribute);
-        $input = $this->isLocalized ? new LocalizedInput($this->locale ?? App::getLocale(), $this->validator) : null;
-        // money (e.g. the state of a Livewire component or a Filament form) is validated by its decimal
-        $amount = match (true) {
-            $value instanceof Contracts\Money => $value->getDecimal(),
-            $input !== null && $currency !== null => $input->amountOf($value, $attribute, $currency),
-            default => ValidatedInput::amountOf($value),
-        };
+        $input = $this->localizedInput();
+        $amount = self::amountOf($value, $attribute, $currency, $input);
         // the placeholders are empty when they are unknown, the invalid value of the currency from the input is not shown
         $replace = [
             'currency' => (string) $currency?->getCode(),
@@ -342,6 +337,50 @@ final class MoneyAmount implements DataAwareRule, ValidationRule, ValidatorAware
             return self::failed('decimal_places', $replace, number: $precision);
         }
 
+        return $this->comparisonFailure($attribute, $value, $amount, $currency, $input, $replace);
+    }
+
+    /**
+     * The reader of a localized string in the locale of the rule (the locale of the application by default), null
+     * without a locale.
+     */
+    private function localizedInput(): ?LocalizedInput
+    {
+        return $this->isLocalized ? new LocalizedInput($this->locale ?? App::getLocale(), $this->validator) : null;
+    }
+
+    /**
+     * The amount of the value as a decimal, null when it is not an amount. Money (e.g. the state of a Livewire
+     * component or a Filament form) is validated by its decimal, a string with a locale is read in the locale
+     * when the currency is known.
+     *
+     * @return numeric-string|null
+     */
+    private static function amountOf(mixed $value, string $attribute, ?Contracts\Currency $currency, ?LocalizedInput $input): ?string
+    {
+        return match (true) {
+            $value instanceof Contracts\Money => $value->getDecimal(),
+            $input !== null && $currency !== null => $input->amountOf($value, $attribute, $currency),
+            default => ValidatedInput::amountOf($value),
+        };
+    }
+
+    /**
+     * The failure of the first comparison that does not hold, null when all of them hold. A passed string read
+     * in the locale is then written back to the data of the validator as its decimal.
+     *
+     * @param numeric-string $amount
+     * @param TReplace $replace
+     * @return array{key: string, number: int, replace: TReplace}|null
+     */
+    private function comparisonFailure(
+        string $attribute,
+        mixed $value,
+        string $amount,
+        Contracts\Currency $currency,
+        ?LocalizedInput $input,
+        array $replace,
+    ): ?array {
         $money = Money::fromDecimal($amount, $currency);
         foreach ($this->comparisons as $comparison) {
             $failure = $comparison->failure($money, $attribute, $this->data, $this->validator, $replace, $input);
