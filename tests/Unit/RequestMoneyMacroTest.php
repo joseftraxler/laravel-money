@@ -10,6 +10,7 @@ use JosefTraxler\LaravelMoney\Exceptions\InvalidCurrencyException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Money;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Examples\TestExampleCurrencyEnum;
 use Tests\TestCase;
 
@@ -50,6 +51,32 @@ final class RequestMoneyMacroTest extends TestCase
 
         $this->assertEquals(Money::EUR('19.99'), $request->money('price', 'EUR'));
         $this->assertEquals(Money::EUR('3'), $request->money('count', 'EUR'));
+    }
+
+    public function testCreatesMoneyFromAmountInLocale(): void
+    {
+        $request = Request::create('/', 'POST', ['price' => '1.234,50', 'paid' => '1.234', 'paid_currency' => 'JPY']);
+
+        $this->assertEquals(Money::EUR('1234.50'), $request->money('price', 'EUR', locale: 'de'));
+        $this->assertEquals(Money::JPY('1234'), $request->money('paid', currencyField: 'paid_currency', locale: 'de'));
+        $this->assertNull($request->money('discount', 'EUR', locale: 'de'));
+    }
+
+    public function testCreatesMoneyFromNumberWithLocale(): void
+    {
+        $request = Request::create('/', 'POST', server: ['CONTENT_TYPE' => 'application/json'], content: '{"price": 1234.5}');
+
+        $this->assertEquals(Money::EUR('1234.50'), $request->money('price', 'EUR', locale: 'de'));
+    }
+
+    #[TestWith(['1234.50'])]
+    #[TestWith(['1.234,567'])]
+    #[TestWith(['abc'])]
+    public function testThrowsForAmountNotInLocale(string $amount): void
+    {
+        $this->expectException(InvalidNumberException::class);
+
+        Request::create('/', 'POST', ['price' => $amount])->money('price', 'EUR', locale: 'de');
     }
 
     /**

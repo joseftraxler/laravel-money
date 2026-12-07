@@ -8,6 +8,7 @@
 - [Comparing with another field](#comparing-with-another-field)
 - [Required and nullable](#required-and-nullable)
 - [Creating money from the request](#creating-money-from-the-request)
+- [Localized input](#localized-input)
 - [Arrays and nested data](#arrays-and-nested-data)
 - [Livewire and Filament](#livewire-and-filament)
 - [Messages and translations](#messages-and-translations)
@@ -36,6 +37,7 @@ is the field with the currency and without it the currency is the default one fr
 | `'money:EUR,gt:0,max:10000'`  | `MoneyAmount::currency('EUR')->gt(0)->max(10000)`     | a fixed currency           |
 | `'money:gt:0'`                | `MoneyAmount::defaultCurrency()->gt(0)`               | the default currency       |
 | `'money:EUR,lte:total'`       | `MoneyAmount::currency('EUR')->lte(MoneyAmount::field('total'))` | a fixed currency, compared with another field |
+| `'money:EUR,locale:de'`       | `MoneyAmount::currency('EUR')->locale('de')`          | a fixed currency, an amount [in the format of a locale](#localized-input) |
 
 The string notation is the shortest in Laravel rules, the object (`JosefTraxler\LaravelMoney\Rules\MoneyAmount`)
 fits a currency known only at runtime, e.g. a `Currencyable` enum or the state of another field in Filament.
@@ -56,6 +58,7 @@ It fails with a message for a value that is not a number in decimal notation (e.
 an array), for more decimal places than the precision of the currency and for a currency that is missing
 or not a currency code (whether the currency is supported is checked by the
 [rules of the currency field](#validating-the-currency)). The rule does not throw for invalid input.
+With a [locale](#localized-input), a string is read in the format of the locale instead of decimal notation.
 
 ## Fixed currency
 
@@ -311,6 +314,88 @@ $request->money('paid', currencyField: 'paid_currency'); // => 1500 JPY
 $request->money('discount', 'EUR'); // => null
 ```
 
+## Localized input
+
+A form outside Filament or an API for human input gets the amount as the user writes it, e.g. `"1 234,50"` in `cs`
+or `"1.234,50"` in `de`. Give the rule a locale – `locale:<code>`, or `locale` without a code for the locale
+of the application, in the object notation `->locale('de')` or `->locale()` – and it reads a string
+as [`Money::fromHumanReadable()`](creating-money.md#from-a-localized-amount) does, by the bound parser and with
+the precision of the currency. A string in another format fails as not a number, decimal notation is not a fallback
+(`"1.234"` is 1234 in `de`). Integers, floats (e.g. from JSON) and money are validated as without a locale.
+
+A string that passes is replaced in the validated data by its decimal, so `validated()` returns `"1234.50"`
+and the validated data go to the [money casts](eloquent-casts.md) as they are:
+
+```php
+use Illuminate\Support\Facades\Validator;
+
+$validator = Validator::make(
+    ['items' => [['name' => 'Chair', 'price' => '1.234,50'], ['name' => 'Table', 'price' => '99,9']]],
+    ['items.*.name' => ['required', 'string'], 'items.*.price' => ['required', 'money:EUR,gt:0,locale:de']],
+);
+$validator->validated(); // => ['items' => [['name' => 'Chair', 'price' => '1234.50'], ['name' => 'Table', 'price' => '99.9']]]
+
+Validator::make(['price' => '1234.50'], ['price' => 'money:EUR,locale:de'])->errors()->first('price'); // => 'The price field must be a number.'
+Validator::make(['price' => '1.234,567'], ['price' => 'money:EUR,locale:de'])->errors()->first('price'); // => 'The price field must have at most 2 decimal places in EUR.'
+```
+
+So an order is created from its validated items without parsing them again:
+
+<!-- docs-example: skip -->
+```php
+use JosefTraxler\LaravelMoney\Rules\MoneyAmount;
+
+$validated = $request->validate([
+    'items' => ['required', 'array'],
+    'items.*.name' => ['required', 'string'],
+    'items.*.price' => ['required', 'money:EUR,gt:0,locale:de'], // "1.234,50"
+    // or MoneyAmount::currency('EUR')->gt(0)->locale('de')
+]);
+
+$order = Order::create();
+$items = $order->items()->createMany($validated['items']); // price: "1234.50"
+$order->update(['total' => $items->sumMoney('price')]);
+```
+
+The replacement is a side effect unusual for the rules of Laravel, it is done only with a locale. The request
+and the old input keep the amount as the user typed it, so a form shown again after a failed validation shows it
+unchanged. Other rules of the same field (e.g. `numeric`) see the typed amount or the decimal by their order before
+or after `money`, they are not meant to be combined with it. The string notation reads `locale:<code>` at any position,
+`locale` without a code is the locale of the application after another parameter (`money:EUR,locale`,
+`money:gt:0,locale`), but as the first parameter it is the field of the currency (`money:locale`), as without a locale.
+The rule object does not replace the value of a key with an escaped dot (`'price\.eur'`), which its name does not
+address; validate such a key by the string notation. Reusing one instance of the validator with new data
+by `setData()` is not supported, a value equal to a decimal written back before would be read as the decimal.
+
+[Another field](#comparing-with-another-field) compared with the amount is read in the same locale, a field already
+replaced by the rule is read as its decimal regardless of the order of the fields:
+
+```php
+use Illuminate\Support\Facades\Validator;
+
+$rules = [
+    'total' => ['required', 'money:EUR,locale:de'],
+    'paid' => ['required', 'money:EUR,locale:de,lte:total'],
+];
+
+Validator::make(['total' => '1.234,50', 'paid' => '1.000'], $rules)->validated(); // => ['total' => '1234.50', 'paid' => '1000']
+Validator::make(['total' => '1.234,50', 'paid' => '1.300'], $rules)->errors()->first('paid'); // => 'The paid field must be less than or equal to €1,234.50.'
+```
+
+`$request->money()` reads an amount of the request in a locale the same way, it gets the amount as typed, not
+the decimal of the validated data. For the locale of the application, pass `App::getLocale()`:
+
+```php
+use Illuminate\Http\Request;
+
+$request = Request::create('/orders', 'POST', ['price' => '1.234,50']);
+
+$request->money('price', 'EUR', locale: 'de'); // => 1234.50 EUR
+```
+
+[`MoneyInput`](integrations/filament.md#moneyinput) in Filament reads its localized input by its own rule
+and does not need the locale of the rule.
+
 ## Arrays and nested data
 
 The field of the currency is in dot notation and may contain asterisks like the validated field. In the string
@@ -345,7 +430,8 @@ text, so compare money in the rule. Filament validates its fields by the rules o
 
 The messages are translated from the namespace `money`, the package has them in English and Czech:
 
-- `money::validation.amount` – "The :attribute field must be a number."
+- `money::validation.amount` – "The :attribute field must be a number.", also for a string that is not
+  in the format of the [locale](#localized-input) of the rule
 - `money::validation.currency` – "The :attribute field has an invalid currency."
 - `money::validation.decimal_places` – "The :attribute field must have at most :precision decimal places in :currency.",
   a [choice](https://laravel.com/docs/localization#pluralization) by the precision, so for a precision of 0 it is

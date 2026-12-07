@@ -122,8 +122,10 @@ class LaravelMoneyServiceProvider extends ServiceProvider
 
     /**
      * Registers Request::money(), which creates money from an amount of the request, null for an empty one.
-     * The currency is given, read from a field of the request or the default one. It is meant for validated input,
-     * so invalid input throws as Money::fromDecimal() does.
+     * The currency is given, read from a field of the request or the default one. A string is read in decimal
+     * notation, or with a locale in its format as by Money::fromHumanReadable() (as the rule money with the locale
+     * reads it), numbers as by Money::fromDecimal(). It is meant for validated input, so invalid input throws
+     * as Money::fromDecimal() or Money::fromHumanReadable() does.
      */
     private function registerRequestMacro(): void
     {
@@ -133,8 +135,9 @@ class LaravelMoneyServiceProvider extends ServiceProvider
             string $key,
             string|Contracts\Currencyable|null $currency = null,
             ?string $currencyField = null,
+            ?string $locale = null,
         ) use ($money): ?Money {
-            return $money($this, $key, $currency, $currencyField);
+            return $money($this, $key, $currency, $currencyField, $locale);
         });
     }
 
@@ -143,6 +146,7 @@ class LaravelMoneyServiceProvider extends ServiceProvider
         string $key,
         string|Contracts\Currencyable|null $currency,
         ?string $currencyField,
+        ?string $locale,
     ): ?Money {
         $amount = $request->input($key);
         if ($amount === null || $amount === '') {
@@ -153,6 +157,9 @@ class LaravelMoneyServiceProvider extends ServiceProvider
         }
         // the currency is checked before the notation of the amount
         $currency = self::requestCurrency($request, $currency, $currencyField);
+        if ($locale !== null && is_string($amount)) {
+            return Money::fromHumanReadable($amount, $currency, $locale);
+        }
 
         return Money::fromDecimal(
             is_string($amount) ? Assert::thatAmount($amount)->isInDecimalNotation()->value() : $amount,

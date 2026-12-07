@@ -9,6 +9,7 @@ use Illuminate\Contracts\Validation\DataAwareRule;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator as ValidatorContract;
 use Illuminate\Contracts\Validation\ValidatorAwareRule;
+use Illuminate\Support\Facades\App;
 use JosefTraxler\LaravelMoney\Contracts;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidConfigurationException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
@@ -18,6 +19,7 @@ use JosefTraxler\LaravelMoney\Money;
 use JosefTraxler\LaravelMoney\Support\Calculator;
 use JosefTraxler\LaravelMoney\Support\Iso4217;
 use JosefTraxler\LaravelMoney\Support\Rules\AmountComparison;
+use JosefTraxler\LaravelMoney\Support\Rules\LocalizedInput;
 use JosefTraxler\LaravelMoney\Support\Rules\RuleCurrency;
 use JosefTraxler\LaravelMoney\Support\Rules\ValidatedInput;
 
@@ -38,6 +40,10 @@ use JosefTraxler\LaravelMoney\Support\Rules\ValidatedInput;
  * The amount can be compared exactly with bounds (gt(), gte(), lt(), lte(), min() and max()) instead of the size rules
  * of Laravel, which compare the length of a string without a numeric rule. A bound is a number, money, another field
  * (MoneyAmount::field()) or a callback.
+ *
+ * With a locale (locale()), a string is read in the format of the locale as Money::fromHumanReadable() reads it
+ * (e.g. "1.234,50" in de) and a passed string is replaced in the validated data by its decimal ("1234.50").
+ *
  * The service provider registers the same check as the string rule "money", e.g. "money:EUR,gt:0,lte:price".
  *
  * @phpstan-type TBound int|float|numeric-string|Contracts\Money
@@ -57,6 +63,10 @@ final class MoneyAmount implements DataAwareRule, ValidationRule, ValidatorAware
 
     /** @var list<AmountComparison> */
     private array $comparisons = [];
+
+    private bool $isLocalized = false;
+
+    private ?string $locale = null;
 
     private function __construct(
         private readonly RuleCurrency $currency,
@@ -114,7 +124,10 @@ final class MoneyAmount implements DataAwareRule, ValidationRule, ValidatorAware
      * reads its argument: a three-letter uppercase code is a fixed currency ("money:EUR"), another value the field
      * of the currency ("money:paid_currency"). The comparisons follow as "name:bound" ("money:EUR,gt:0,max:100"),
      * where a bound in decimal notation is a number and another one a field ("money:EUR,lte:price"), without
-     * the currency parameter the currency is the default one ("money" or "money:gt:0").
+     * the currency parameter the currency is the default one ("money" or "money:gt:0"). The locale is given
+     * as "locale:code" or "locale" for the locale of the application ("money:EUR,locale:de"); a first parameter
+     * "locale" without a code is the field of the currency as before ("money:locale"), the locale of the application
+     * follows another parameter then ("money:EUR,locale" or "money:gt:0,locale").
      *
      * @param list<string> $parameters
      *
@@ -125,7 +138,7 @@ final class MoneyAmount implements DataAwareRule, ValidationRule, ValidatorAware
      */
     public static function fromParameters(array $parameters): self
     {
-        // a field name with a colon is not supported, a parameter with a colon is a comparison
+        // a field name with a colon is not supported, a parameter with a colon is a comparison or the locale
         $currency = isset($parameters[0]) && ! str_contains($parameters[0], ':') ? array_shift($parameters) : null;
 
         $rule = match (true) {
@@ -136,6 +149,10 @@ final class MoneyAmount implements DataAwareRule, ValidationRule, ValidatorAware
 
         foreach ($parameters as $parameter) {
             $parts = explode(':', $parameter, limit: 2);
+            if ($parts[0] === 'locale') {
+                $rule->locale($parts[1] ?? null);
+                continue;
+            }
             $comparison = array_find(self::COMPARISONS, static fn (string $comparison): bool => $comparison === $parts[0]);
             $bound = $parts[1] ?? '';
             if ($comparison === null || $bound === '') {
@@ -228,6 +245,25 @@ final class MoneyAmount implements DataAwareRule, ValidationRule, ValidatorAware
     }
 
     /**
+     * Reads a string in the format of the locale by the bound AmountParser as Money::fromHumanReadable() does,
+     * e.g. "1.234,50" in de, null or an empty string for the locale of the application when the input is validated.
+     * A string in another format fails as not a number, decimal notation is not a fallback ("1.234" is 1234 in de),
+     * numbers and money are validated as without a locale. Another field compared with the amount
+     * (MoneyAmount::field()) is read in the same locale.
+     *
+     * A passed string is replaced in the data of the validator by its decimal (e.g. "1234.50"), so that the validated
+     * data go to the casts as they are; the request keeps the input as typed. A field already replaced by the rule
+     * is read as the decimal, regardless of the order of the fields. Other rules of the same field see the input
+     * or the decimal by their order, they are not meant to be combined with the rule.
+     */
+    public function locale(?string $locale = null): static
+    {
+        $this->isLocalized = true;
+        $this->locale = $locale !== '' ? $locale : null;
+        return $this;
+    }
+
+    /**
      * @param array<array-key, mixed> $data
      */
     public function setData(array $data): static
@@ -237,7 +273,8 @@ final class MoneyAmount implements DataAwareRule, ValidationRule, ValidatorAware
     }
 
     /**
-     * The validator gives the names of the fields compared with the amount as Laravel shows them (:other).
+     * The validator gives the names of the fields compared with the amount as Laravel shows them (:other)
+     * and the data to which a localized amount is written back as its decimal.
      */
     public function setValidator(ValidatorContract $validator): static
     {
@@ -259,7 +296,8 @@ final class MoneyAmount implements DataAwareRule, ValidationRule, ValidatorAware
      * :currency, :precision, :value (the bound of the failed comparison formatted for the locale of the application)
      * :decimal (the bound as a decimal number) and :other (the compared field). The comparisons are checked
      * after the format of the amount, the first one that does not hold fails, a callback of a bound is called
-     * once per validation.
+     * once per validation. With a locale, a passed string is written back to the data of the validator
+     * as its decimal.
      *
      * @return array{key: string, number: int, replace: TReplace}|null
      *
@@ -269,9 +307,14 @@ final class MoneyAmount implements DataAwareRule, ValidationRule, ValidatorAware
      */
     public function failure(string $attribute, mixed $value): ?array
     {
-        // money (e.g. the state of a Livewire component or a Filament form) is validated by its decimal
-        $amount = $value instanceof Contracts\Money ? $value->getDecimal() : ValidatedInput::amountOf($value);
         $currency = $this->currency->resolve($this->data, $attribute);
+        $input = $this->isLocalized ? new LocalizedInput($this->locale ?? App::getLocale(), $this->validator) : null;
+        // money (e.g. the state of a Livewire component or a Filament form) is validated by its decimal
+        $amount = match (true) {
+            $value instanceof Contracts\Money => $value->getDecimal(),
+            $input !== null && $currency !== null => $input->amountOf($value, $attribute, $currency),
+            default => ValidatedInput::amountOf($value),
+        };
         // the placeholders are empty when they are unknown, the invalid value of the currency from the input is not shown
         $replace = [
             'currency' => (string) $currency?->getCode(),
@@ -281,6 +324,10 @@ final class MoneyAmount implements DataAwareRule, ValidationRule, ValidatorAware
             'other' => '',
         ];
 
+        // a localized string cannot be read without the currency
+        if ($input !== null && $currency === null && is_string($value)) {
+            return self::failed('currency', $replace);
+        }
         if ($amount === null) {
             return self::failed('amount', $replace);
         }
@@ -297,10 +344,14 @@ final class MoneyAmount implements DataAwareRule, ValidationRule, ValidatorAware
 
         $money = Money::fromDecimal($amount, $currency);
         foreach ($this->comparisons as $comparison) {
-            $failure = $comparison->failure($money, $attribute, $this->data, $this->validator, $replace);
+            $failure = $comparison->failure($money, $attribute, $this->data, $this->validator, $replace, $input);
             if ($failure !== null) {
                 return self::failed(...$failure);
             }
+        }
+
+        if ($input !== null && is_string($value)) {
+            $input->normalize($attribute, $value, $amount);
         }
 
         return null;

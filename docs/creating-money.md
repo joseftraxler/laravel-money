@@ -94,6 +94,9 @@ A currency code or symbol of the given currency is optional. Zeros beyond the cu
 (`1,230` is `1.23 CZK`). An amount in another format or with non-zero digits beyond the currency precision,
 which would be lost, throws `InvalidNumberException`, which extends `\InvalidArgumentException`.
 
+To validate a localized amount from a form, give the `money` rule a locale, see
+[localized input](validation.md#localized-input).
+
 ### Custom parser
 
 The amount is parsed by the parser bound to `JosefTraxler\LaravelMoney\Contracts\AmountParser`. An application

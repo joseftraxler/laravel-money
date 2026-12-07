@@ -20,6 +20,7 @@ use JosefTraxler\LaravelMoney\Rules\FieldReference;
 use JosefTraxler\LaravelMoney\Rules\MoneyAmount;
 use JosefTraxler\LaravelMoney\Support\Assert;
 use JosefTraxler\LaravelMoney\Support\Calculator;
+use JosefTraxler\LaravelMoney\Support\CurrencyWithPrecision;
 use JosefTraxler\LaravelMoney\Support\MoneyInstance;
 use JosefTraxler\LaravelMoney\Support\Rules\ValidatedInput;
 
