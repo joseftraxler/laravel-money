@@ -215,9 +215,10 @@ $items->sumMoney('price'); // => 12.50 EUR
 $items->maxMoney('price'); // => 10.00 EUR
 ```
 
-Together with the validation rule and the casts, an order is created from its validated items in a few lines:
+Together with the validation rule and the casts, an order is created from its validated items with prices written
+by German users in a few lines:
 
-![An order controller validating the prices of items by the money rule and setting the total by sumMoney(), and its JSON response](docs/images/order.gif)
+![An order controller validating German prices of items by the money rule with a locale and setting the total by sumMoney(), and its JSON response](docs/images/order.gif)
 
 ### Blade
 
