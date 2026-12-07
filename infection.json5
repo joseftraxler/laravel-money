@@ -69,11 +69,12 @@
                 "\\) \\?: \\$currency->getCode\\(\\) \\. .*"
             ]
         },
-        // caches, without them the symbol, the formatter or the formats are only created again
-        // (which may time out instead)
+        // caches, without them the symbol, the formatter, the formats or the name of a currency are only
+        // created again (which may time out instead)
         "AssignCoalesce": {
             "ignoreSourceCodeByRegex": [
                 "return \\$(cache|formatters)\\[\\$locale\\]\\[.*\\] \\?\\?= .*",
+                "return self::\\$names\\[\\$locale\\]\\[\\$code\\] \\?\\?= .*",
                 "\\?\\?= \\$this->formats\\(\\$currency, \\$locale\\);"
             ]
         },
@@ -111,10 +112,16 @@
         "LessThan": {
             "ignore": ["JosefTraxler\\LaravelMoney\\Support\\Calculator::isNegative"]
         },
-        // a check only for PHPStan (a non-empty code), Currency::of('') throws the same exception
+        // a bundle opened without a fallback (ResourceBundle::create(…, fallback: false)) has no parent to fall
+        // back to, so ICU gives no value of another locale for a key and the fallback of get() changes nothing;
+        // the method has no other false
+        "FalseValue": {
+            "ignore": ["JosefTraxler\\LaravelMoney\\Support\\CurrencyNames::get"]
+        },
+        // the checks only for PHPStan (a non-empty code), Currency::of('') throws the same exception
         "Throw_": {
             "ignoreSourceCodeByRegex": [
-                "throw InvalidCurrencyException::becauseCodeIsNotIso4217\\(\\$currency\\);"
+                "throw InvalidCurrencyException::becauseCodeIsNotIso4217\\(\\$(currency|default)\\);"
             ]
         }
     }

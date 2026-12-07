@@ -29,10 +29,11 @@ final class CurrencyNames
     }
 
     /**
-     * Looks the name up in the locale and its parents up to the root. The bundle of a regional locale may have its own
+     * Looks the name up in the locale and its parents. The bundle of a regional locale may have its own
      * table of the currencies with only some of them (e.g. en_GB, whose parent is en_001), which does not fall back
      * to the table of its parent, so each locale is opened without a fallback and its parent is read from the bundle
-     * (%%Parent) or by removing its last part (en_GB to en), the root is the parent of a language.
+     * (%%Parent) or by removing its last part (en_GB to en). A language is not followed by the root, whose names are
+     * the codes, which of() returns also without a name (the root is still looked up as the %%Parent, e.g. of sr_Latn).
      *
      * @return non-empty-string|null
      */
@@ -40,10 +41,11 @@ final class CurrencyNames
     {
         // e.g. en-GB to en_GB, the keywords (@currency=EUR) are not a part of the name of a bundle
         $locale = $locale === '' ? 'root' : explode('@', \Locale::canonicalize($locale) ?? $locale)[0];
+        // the visited locales by themselves, a guard against a cycle of the parents
         $visited = [];
 
         while ($locale !== null && ! isset($visited[$locale])) {
-            $visited[$locale] = true;
+            $visited[$locale] = $locale;
             $bundle = self::bundle($locale);
             // the currency is a list of its symbol and its name
             $name = self::get(self::get(self::get($bundle, 'Currencies'), $code), 1);
@@ -61,11 +63,7 @@ final class CurrencyNames
     {
         $position = strrpos($locale, '_');
 
-        return match (true) {
-            $position !== false => substr($locale, 0, $position),
-            $locale !== 'root' => 'root',
-            default => null,
-        };
+        return $position !== false ? substr($locale, 0, $position) : null;
     }
 
     private static function bundle(string $locale): ?\ResourceBundle
