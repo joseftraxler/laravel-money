@@ -129,6 +129,15 @@ Dependabot (`.github/dependabot.yml`) updates the GitHub Actions used by the wor
 with the commit type `ci`, so it does not release a version. The Composer dependencies are not updated by it:
 the lock file is not committed and the constraints in `composer.json` are maintained by hand.
 
+Only a new major version of Laravel comes as a pull request of Renovate (`.github/renovate.json` with the shared preset
+of [joseftraxler/.github](https://github.com/joseftraxler/.github)), which widens the constraints of `illuminate/*`
+(e.g. `^12.26.1 || ^13.0` to `^12.26.1 || ^13.0 || ^14.0`) and is verified by CI; the versions of Laravel
+in the job `integrations` in `CI.yml` and the dropped old versions are updated by hand.
+
+A new PHP version is reported by the weekly workflow `php-versions.yml`: it opens an issue "Support PHP x.y"
+for a supported PHP version that the constraint of `php` in `composer.json` does not allow or the matrix of `CI.yml`
+does not test.
+
 ## Pull requests
 
 Before opening a pull request, please ensure:

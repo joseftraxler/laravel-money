@@ -1,0 +1,13 @@
+{
+    "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+    "extends": ["config:recommended", "github>joseftraxler/.github"],
+    "enabledManagers": ["composer"],
+    "packageRules": [
+        {
+            "description": "Only a new major version of Laravel widens its constraints (the shared preset), the other constraints are maintained by hand and the GitHub Actions are updated by Dependabot",
+            "matchManagers": ["composer"],
+            "matchPackageNames": ["!illuminate/*", "!laravel/*"],
+            "enabled": false
+        }
+    ]
+}
