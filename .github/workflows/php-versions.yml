@@ -1,0 +1,19 @@
+name: PHP versions
+
+# a supported PHP version not allowed by the constraint of php in composer.json or not tested by the matrix of CI.yml
+# is reported as an issue "Support PHP x.y" (the shared workflow of joseftraxler/.github)
+on:
+    schedule:
+        # every Monday, a scheduled workflow runs on the default branch
+        -   cron: '0 6 * * 1'
+    workflow_dispatch:
+
+permissions: {}
+
+jobs:
+    php-versions:
+        uses: joseftraxler/.github/.github/workflows/php-versions.yml@main
+        # the check reads the repository, the report opens the issues
+        permissions:
+            contents: read
+            issues: write
