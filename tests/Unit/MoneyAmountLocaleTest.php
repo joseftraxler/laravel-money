@@ -7,6 +7,7 @@ namespace Tests\Unit;
 use Illuminate\Support\Facades\Validator;
 use JosefTraxler\LaravelMoney\Contracts;
 use JosefTraxler\LaravelMoney\Currency;
+use JosefTraxler\LaravelMoney\Exceptions\InvalidNumberException;
 use JosefTraxler\LaravelMoney\Exceptions\InvalidRuleException;
 use JosefTraxler\LaravelMoney\Facades\AmountParser as AmountParserFacade;
 use JosefTraxler\LaravelMoney\Money;
@@ -286,6 +287,20 @@ final class MoneyAmountLocaleTest extends TestCase
         $this->assertSame(['total' => '1.500', 'paid' => '2'], $validator->getData());
     }
 
+    /**
+     * A bound written back before another field of the same validator is still read as a decimal.
+     */
+    public function testKeepsWrittenBackBoundAfterWritingBackAnotherField(): void
+    {
+        $validator = Validator::make(['total' => '1,500', 'tip' => '1', 'paid' => '2'], [
+            'total' => 'money:EUR,locale:de',
+            'tip' => 'money:EUR,locale:de',
+            'paid' => 'money:EUR,locale:de,lte:total',
+        ]);
+
+        $this->assertSame('The paid field must be less than or equal to €1.50.', $validator->errors()->first());
+    }
+
     public function testReadsFieldBoundsWithWildcardsInLocale(): void
     {
         $data = ['items' => [['price' => '1.000', 'paid' => '999,99'], ['price' => '10', 'paid' => '10,01']]];
@@ -320,10 +335,34 @@ final class MoneyAmountLocaleTest extends TestCase
         );
     }
 
+    /**
+     * The amount is read again with a higher precision only to report its decimal places, an amount read so without
+     * digits beyond the precision of the currency is not an amount.
+     */
+    public function testFailsForAmountReadOnlyWithHigherPrecisionWithinPrecision(): void
+    {
+        AmountParserFacade::swap(new class () implements Contracts\AmountParser {
+            public function parse(string $amount, Contracts\Currency $currency, string $locale): string
+            {
+                return $currency->getPrecision() > 2
+                    ? '12.30'
+                    : throw InvalidNumberException::becauseAmountIsNotInLocaleFormat($amount, $locale);
+            }
+        });
+
+        $this->assertSame(
+            'The price field must be a number.',
+            Validator::make(['price' => '12,30'], ['price' => 'money:EUR,locale:cs'])->errors()->first(),
+        );
+    }
+
     public function testThrowsForUnknownParameterNamedAsLocale(): void
     {
         $this->expectException(InvalidRuleException::class);
-        $this->expectExceptionMessage('and the locale as "locale" or "locale:code", "locales:de" given.');
+        $this->expectExceptionMessage(
+            'Money validation rule accepts the comparisons gt, gte, lt, lte, min and max as "name:value"'
+                . ' and the locale as "locale" or "locale:code", "locales:de" given.',
+        );
 
         Validator::make(['price' => '1'], ['price' => 'money:EUR,locales:de'])->passes();
     }
