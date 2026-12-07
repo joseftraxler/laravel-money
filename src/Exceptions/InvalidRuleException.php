@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace JosefTraxler\LaravelMoney\Exceptions;
 
 /**
- * Thrown when the money validation rule is used wrongly, i.e. it has an unknown comparison or a bound that is
- * a number not in decimal notation (e.g. "max:1e4").
+ * Thrown when the money validation rule is used wrongly, i.e. it has an unknown comparison or parameter or a bound
+ * that is a number not in decimal notation (e.g. "max:1e4").
  */
 final class InvalidRuleException extends \InvalidArgumentException implements MoneyException
 {
@@ -14,7 +14,8 @@ final class InvalidRuleException extends \InvalidArgumentException implements Mo
     public static function becauseComparisonIsUnknown(string $comparison): self
     {
         return new self(sprintf(
-            'Money validation rule accepts the comparisons gt, gte, lt, lte, min and max as "name:value", "%s" given.',
+            'Money validation rule accepts the comparisons gt, gte, lt, lte, min and max as "name:value"'
+                . ' and the locale as "locale" or "locale:code", "%s" given.',
             $comparison,
         ));
     }

@@ -2,15 +2,16 @@
 
 declare(strict_types=1);
 
-namespace JosefTraxler\LaravelMoney\Integrations\Filament;
+namespace JosefTraxler\LaravelMoney\Support;
 
 use JosefTraxler\LaravelMoney\Contracts;
 
 /**
  * A currency with another precision than in the configuration, so that the parser reads an amount with more
- * decimal places than the currency without throwing, only to report them in the validation of MoneyInput.
+ * decimal places than the currency without throwing, only to report them in the validation of MoneyInput
+ * and of the rule MoneyAmount with a locale.
  *
- * @internal created by MoneyInput
+ * @internal created by MoneyInput and ValidatedInput
  */
 final readonly class CurrencyWithPrecision implements Contracts\Currency
 {

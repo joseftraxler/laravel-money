@@ -61,20 +61,27 @@ final readonly class AmountComparison
     /**
      * The failure of the comparison of the money with its bound, null when it holds or the bound is empty.
      * The key of the translation is without the prefix "money::validation.", the placeholders are the given ones
-     * with :value, :decimal and :other of the comparison.
+     * with :value, :decimal and :other of the comparison. The value of another field is read in the locale
+     * of the rule when it has one.
      *
      * @param array<array-key, mixed> $data
      * @param TReplace $replace
      * @return array{key: string, replace: TReplace}|null
      */
-    public function failure(Money $money, string $attribute, array $data, ?ValidatorContract $validator, array $replace): ?array
-    {
+    public function failure(
+        Money $money,
+        string $attribute,
+        array $data,
+        ?ValidatorContract $validator,
+        array $replace,
+        ?LocalizedInput $input = null,
+    ): ?array {
         $bound = $this->bound;
         $other = '';
         if ($bound instanceof FieldReference) {
             $field = ValidatedInput::fieldWithKeysOf($bound->field, $attribute);
             $other = $validator instanceof Validator ? $validator->getDisplayableAttribute($field) : $field;
-            $bound = self::fieldBound($data, $field, $money->getCurrency());
+            $bound = self::fieldBound($data, $field, $money->getCurrency(), $input);
             if ($bound === false) {
                 return ['key' => 'comparison_invalid', 'replace' => [...$replace, 'other' => $other]];
             }
@@ -113,9 +120,9 @@ final readonly class AmountComparison
      * @param array<array-key, mixed> $data
      * @return numeric-string|false|null
      */
-    private static function fieldBound(array $data, string $field, Contracts\Currency $currency): string|false|null
+    private static function fieldBound(array $data, string $field, Contracts\Currency $currency, ?LocalizedInput $input): string|false|null
     {
-        return Arr::has($data, $field) ? self::otherAmount(Arr::get($data, $field), $currency) : false;
+        return Arr::has($data, $field) ? self::otherAmount(Arr::get($data, $field), $field, $currency, $input) : false;
     }
 
     /**
@@ -138,11 +145,11 @@ final readonly class AmountComparison
 
     /**
      * The amount of another field, null for an empty field and false for a value that is neither an amount
-     * in the precision of the currency nor money in the currency.
+     * in the precision of the currency nor money in the currency. With a locale, a string is read in it.
      *
      * @return numeric-string|false|null
      */
-    private static function otherAmount(mixed $value, Contracts\Currency $currency): string|false|null
+    private static function otherAmount(mixed $value, string $field, Contracts\Currency $currency, ?LocalizedInput $input): string|false|null
     {
         if ($value === null || $value === '') {
             return null;
@@ -150,7 +157,7 @@ final readonly class AmountComparison
         if ($value instanceof Contracts\Money) {
             return $value->getCurrency()->equals($currency) ? $value->getDecimal() : false;
         }
-        $amount = ValidatedInput::amountOf($value);
+        $amount = $input === null ? ValidatedInput::amountOf($value) : $input->amountOf($value, $field, $currency);
         return $amount === null || Calculator::hasDigitsBeyond($amount, $currency->getPrecision()) ? false : $amount;
     }
 

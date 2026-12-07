@@ -429,12 +429,13 @@ Classes and methods marked `@internal` are meant only for the package and may ch
 
 - the named constructors of the exceptions ([renamed](#renamed-named-constructors) in 2.x) – to create an exception,
   e.g. in a test, use its constructor, e.g. `new InvalidNumberException('Invalid amount.')`,
-- the classes in `JosefTraxler\LaravelMoney\Support` (`Assert`, `Calculator`, `FloatConverter`, `Iso4217`,
-  `Messages`, `MoneyCastDefinition`, `MoneyInstance` and the classes in `Support\Assertions` and `Support\Rules`),
+- the classes in `JosefTraxler\LaravelMoney\Support` (`Assert`, `Calculator`, `CurrencyWithPrecision`,
+  `FloatConverter`, `Iso4217`, `Messages`, `MoneyCastDefinition`, `MoneyInstance` and the classes
+  in `Support\Assertions` and `Support\Rules`),
 - the casts created by `MoneyCastBuilder` (`Casts\MoneyCast` and `Casts\DecimalSerializedMoneyCast`) and the classes
   of the Livewire integration registered by the package (`MoneySynth`, `LivewireIntegrationServiceProvider`
   and `Assertions\Meta`) and of the Filament integration used by `MoneyInput` (`MoneyStateCast`,
-  `MoneyInputModel`, `LocalizedMoneyAmount` and `CurrencyWithPrecision`),
+  `MoneyInputModel` and `LocalizedMoneyAmount`),
 - the methods `NullableMoney::of()` (use `nullable()`), `MoneyFormatter::humanReadableDecimal()`,
   `MoneyAmount::fromParameters()` and `MoneyAmount::failure()` and the constructor of `FieldReference`
   (created by `MoneyAmount::field()`),
@@ -449,7 +450,7 @@ The exception classes and the interfaces `MoneyException` and `ZeroDivisorExcept
 The internal classes, `NullableMoney::of()` and `toCentsUnit()` are found by:
 
 ```bash
-grep -rnE 'LaravelMoney\\(Support|Integrations\\(Livewire|Filament\\(MoneyStateCast|MoneyInputModel|LocalizedMoneyAmount|CurrencyWithPrecision)\b)|Casts\\(Money|DecimalSerializedMoney)Cast)\b|NullableMoney::of\(|->toCentsUnit\(' app tests
+grep -rnE 'LaravelMoney\\(Support|Integrations\\(Livewire|Filament\\(MoneyStateCast|MoneyInputModel|LocalizedMoneyAmount)\b)|Casts\\(Money|DecimalSerializedMoney)Cast)\b|NullableMoney::of\(|->toCentsUnit\(' app tests
 ```
 
 ### Other changes

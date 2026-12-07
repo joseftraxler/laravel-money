@@ -134,6 +134,15 @@ $order->price = $request->money('price', 'EUR');
 $order->paid = $request->money('paid', currencyField: 'paid_currency');
 ```
 
+With a locale, the rule reads the amount as the user writes it and replaces it in the validated data
+by its decimal, so the validated data go to the casts as they are:
+
+```php
+use Illuminate\Support\Facades\Validator;
+
+Validator::make(['price' => '1.234,50'], ['price' => 'money:EUR,gt:0,locale:de'])->validated(); // => ['price' => '1234.50']
+```
+
 ### Localized input and JSON
 
 Parse an amount written for a locale exactly, without a float (or get `null` for an invalid one), and serialize money
@@ -147,7 +156,9 @@ Money::EUR('19.99')->toJson(); // => '{"decimal":"19.99","currency":"EUR"}'
 Money::fromJson('{"decimal":"19.99","currency":"EUR"}'); // => 19.99 EUR
 ```
 
-See [creating money values](docs/creating-money.md) for decimals, cents and custom currencies.
+A localized amount from a form is validated by the rule `money` with a locale, see
+[validation](docs/validation.md#localized-input). See [creating money values](docs/creating-money.md) for decimals,
+cents and custom currencies.
 
 ### Arithmetic, rounding and allocation
 

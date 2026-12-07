@@ -2,16 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Tests\Application\Filament;
+namespace Tests\Unit;
 
 use JosefTraxler\LaravelMoney\Currency;
-use JosefTraxler\LaravelMoney\Integrations\Filament\CurrencyWithPrecision;
+use JosefTraxler\LaravelMoney\Support\CurrencyWithPrecision;
+use Tests\TestCase;
 
 /**
- * The currency with another precision, by which MoneyInput reads an input with more decimal places than the currency
- * for the message of the validation; the parser uses only its code and precision.
+ * The currency with another precision, by which MoneyInput and the rule MoneyAmount with a locale read an input
+ * with more decimal places than the currency for the message of the validation; the parser uses only its code
+ * and precision.
  */
-final class CurrencyWithPrecisionTest extends FilamentTestCase
+final class CurrencyWithPrecisionTest extends TestCase
 {
     public function testIsTheCurrencyWithAnotherPrecision(): void
     {
