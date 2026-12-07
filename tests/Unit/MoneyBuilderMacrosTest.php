@@ -220,8 +220,14 @@ final class MoneyBuilderMacrosTest extends TestCase
             ['price' => '4.00', 'paid' => '4.00', 'currency' => 'EUR', 'note' => 'b'],
         );
 
-        // the bindings of the columns are removed with them, so they are not bound to the conditions
-        $query = TestExampleInvoiceModel::query()->select('note')->selectRaw('? as label', ['b'])->where('note', 'a')->orderByDesc('id');
+        // the bindings of the columns and the order are removed with them, so they are not bound to the conditions;
+        // the order by the selected label would fail without the label
+        $query = TestExampleInvoiceModel::query()
+            ->select('note')
+            ->selectRaw('? as label', ['b'])
+            ->where('note', 'a')
+            ->orderByRaw('label = ?', ['c'])
+            ->orderByDesc('id');
 
         $this->assertSame('3.00', $query->sumMoney('price')?->getDecimal());
         $this->assertSame('1.50', $query->avgMoney('paid')?->getDecimal());
