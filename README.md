@@ -20,6 +20,8 @@ Exact money values for Laravel – Eloquent casts, validation, arithmetic, alloc
 
 [Installation](#installation) · [Why](#why) · [Usage](#usage) · [Features](#features) · [Documentation](docs/README.md)
 
+<img src="docs/images/tinker.gif" alt="Money in tinker: exact addition unlike floats, allocation without losing a cent, a percentage and a German amount printed in English" width="800">
+
 </div>
 
 ## Installation
@@ -202,6 +204,10 @@ $items->sumMoney('price'); // => 12.50 EUR
 $items->maxMoney('price'); // => 10.00 EUR
 ```
 
+Together with the validation rule and the casts, an order is created from its validated items in a few lines:
+
+![An order controller validating the prices of items by the money rule and setting the total by sumMoney(), and its JSON response](docs/images/order.gif)
+
 ### Blade
 
 `Money` is `Htmlable`, so it is printed formatted for the current locale:
@@ -252,6 +258,8 @@ MoneyInput::make('price')
     ->greaterThan(0)
     ->maxValue(10000);
 ```
+
+![MoneyInput in a Filament form: an amount with more decimal places than EUR is reported, an amount in the German format is saved as money](docs/images/money-input.gif)
 
 See [Filament](docs/integrations/filament.md) for the currency, the input and the bounds.
 
