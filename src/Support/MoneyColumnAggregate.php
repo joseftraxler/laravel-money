@@ -73,27 +73,16 @@ final class MoneyColumnAggregate
     {
         self::assertAggregable($base, $function);
 
-        $grammar = $base->getGrammar();
-        $amount = $grammar->wrap($model->qualifyColumn($column));
-        // the number of the amounts for the average
-        $selects = [
-            sprintf('%s(%s) as %s', $function === 'avg' ? 'sum' : $function, $amount, $grammar->wrap('aggregate')),
-            sprintf('count(%s) as %s', $amount, $grammar->wrap('count')),
-        ];
-
-        // a clone without the columns and the order, which do not apply to the aggregate, so the query
-        // of the builder is not changed
-        $query = $base->cloneWithout(['columns', 'orders'])->cloneWithoutBindings(['select', 'order']);
-        if ($currencyColumn !== null) {
-            $currency = $model->qualifyColumn($currencyColumn);
-            $selects[] = sprintf('%s as %s', $grammar->wrap($currency), $grammar->wrap('currency'));
+        // a clone without the order, which does not apply to the aggregate, so the query of the builder is not changed;
+        // the columns and their bindings are replaced by select() below
+        $query = $base->cloneWithout(['orders'])->cloneWithoutBindings(['order']);
+        $currency = $currencyColumn !== null ? $model->qualifyColumn($currencyColumn) : null;
+        if ($currency !== null) {
             // ordered, so that different currencies are reported the same every time
             $query->groupBy($currency)->orderBy($currency);
         }
 
-        // the columns are of the model and wrapped by the grammar, so the expression is not a literal string only
-        /** @phpstan-ignore argument.type */
-        $rows = $query->selectRaw(implode(', ', $selects))->get()->all();
+        $rows = $query->select(new AggregateColumns($function, $model->qualifyColumn($column), $currency))->get()->all();
 
         // the keys in lower case, as some drivers return them in upper case (as in Builder::aggregate())
         /** @var list<array{aggregate: mixed, count: int|numeric-string, currency?: mixed}> the count by the driver */

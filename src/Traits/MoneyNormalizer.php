@@ -48,7 +48,9 @@ trait MoneyNormalizer
             return '0';
         }
         $sign = $decimal[0] === '-' ? '-' : '';
-        /** @phpstan-ignore return.type */
+
+        // the digits of the decimal without the leading zeros, a non-empty integer
+        /** @var numeric-string */
         return $sign . $value;
     }
 
@@ -118,7 +120,8 @@ trait MoneyNormalizer
             $parts[0] = '0';
         }
 
-        /** @phpstan-ignore-next-line return.type */
-        return $parts[0] . '.' . $parts[1];
+        // the integer part and the fraction padded to the precision
+        /** @var numeric-string */
+        return implode('.', $parts);
     }
 }
